@@ -3279,3 +3279,41 @@ body.theme-liquid-glass .eq-preset-btn.active {
   border: 1px solid rgba(255, 255, 255, 0.36);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
+
+.fx-link-row {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 2px;
+}
+
+.btn-link-fx {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-light);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-link-fx svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.btn-link-fx:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.btn-link-fx.active {
+  background: var(--accent-primary);
+  color: #000000;
+  border-color: var(--accent-primary);
+}
