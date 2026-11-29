@@ -2,6 +2,19 @@
 
 Pemutar musik berbasis web bebas iklan dengan streaming YouTube/YouTube Music, efek audio (Speed, Pitch, Reverb, 8D, EQ), lirik tersinkronisasi 60 FPS, tema **Default / Liquid Glass / Doff Putih**, serta algoritma rekomendasi personal **Yang Mungkin Anda Suka**.
 
+> **Penting (Jika Sebelumnya Pernah Install / Masih Muncul Versi Lama):**
+> 1. Matikan server lama terlebih dahulu (`Ctrl + C` di terminal lama, atau jalankan `pkill -f "node server.js" || true`).
+> 2. Hapus folder lama sebelum clone ulang agar tidak masuk ke folder versi lama:
+>    ```bash
+>    pkill -f "node server.js" || true
+>    rm -rf Mirave-music
+>    git clone https://github.com/arknmirzy/Mirave-music.git
+>    cd Mirave-music
+>    chmod +x start.sh
+>    ./start.sh
+>    ```
+> 3. Setelah browser terbuka, tekan **`Ctrl + Shift + R`** (`Cmd + Shift + R` di macOS) untuk membersihkan cache Service Worker lama.
+
 ---
 
 ## Kebutuhan Sistem
@@ -23,7 +36,7 @@ Pemutar musik berbasis web bebas iklan dengan streaming YouTube/YouTube Music, e
   git clone https://github.com/arknmirzy/Mirave-music.git
   cd Mirave-music
   ```
-- **Jika sudah pernah clone sebelumnya (Update ke versi terbaru):**
+- **Update dari clone yang sudah ada:**
   ```bash
   cd Mirave-music
   git pull origin main
@@ -56,22 +69,6 @@ npm install
 npm start
 ```
 Setelah server aktif, buka **`http://localhost:3000`** di browser (jika tidak terbuka otomatis).
-
----
-
-## Jika Masih Muncul Versi Lama
-
-1. **Matikan server lama** sebelum menjalankan versi baru (tekan `Ctrl + C` di terminal lama, atau di Linux/macOS jalankan `pkill -f "node server.js" || true`).
-2. **Pastikan tidak masuk ke folder clone lama** — jika ingin install ulang bersih lewat Git, hapus folder lama dulu:
-   ```bash
-   pkill -f "node server.js" || true
-   rm -rf Mirave-music
-   git clone https://github.com/arknmirzy/Mirave-music.git
-   cd Mirave-music
-   chmod +x start.sh
-   ./start.sh
-   ```
-3. **Hard Refresh browser** (`Ctrl + Shift + R` di Windows/Linux atau `Cmd + Shift + R` di macOS) agar cache Service Worker versi lama langsung terganti dengan tampilan terbaru.
 
 ---
 
