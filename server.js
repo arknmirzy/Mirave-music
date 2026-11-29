@@ -49,9 +49,7 @@ function getLocalNetworkIp() {
 }
 
 // ----------------------------------------------------
-// 1. STREAM ENDPOINT
-// On Vercel/serverless → 302 redirect to YouTube CDN (completes in <100ms, no timeout)
-// On local → proxy stream through server for CORS compatibility
+// 1. STREAM ENDPOINT (Proxy stream for local playback)
 // ----------------------------------------------------
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
@@ -62,11 +60,6 @@ app.get('/api/stream', async (req, res) => {
   // CORS headers for all responses
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
-
-  // On Vercel (or any cloud serverless), use redirect mode to bypass timeout limits.
-  // The browser/PWA fetches audio directly from YouTube CDN.
-  const isServerless = !!(process.env.VERCEL || process.env.VERCEL_URL ||
-                          process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.FUNCTION_TARGET);
 
   try {
     let cached = streamUrlCache.get(videoId);
@@ -103,15 +96,7 @@ app.get('/api/stream', async (req, res) => {
       streamUrlCache.set(videoId, cached);
     }
 
-    // ── SERVERLESS MODE: 302 Redirect ──────────────────────────────────────
-    // Vercel function completes instantly (<100ms). The browser connects
-    // directly to Google/YouTube CDN (rr*.googlevideo.com) to stream audio.
-    if (isServerless) {
-      res.setHeader('Cache-Control', 'private, no-store');
-      return res.redirect(302, cached.url);
-    }
-
-    // ── LOCAL / VPS MODE: Proxy stream ─────────────────────────────────────
+    // Stream proxy with Range support for seeking
     const rangeHeader = req.headers.range;
     const fetchHeaders = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -474,16 +459,14 @@ function formatViews(num) {
 }
 
 // Start Server on all interfaces (0.0.0.0) so phone and PC can connect
-if (!process.env.VERCEL) {
-  app.listen(PORT, '0.0.0.0', () => {
-    const localIp = getLocalNetworkIp();
-    console.log(`\n======================================================`);
-    console.log(`  AURA - MODERN AD-FREE MUSIC (MOBILE & PC)           `);
-    console.log(`======================================================`);
-    console.log(`  Desktop (PC):  http://localhost:${PORT}`);
-    console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
-    console.log(`======================================================\n`);
-  });
-}
+app.listen(PORT, '0.0.0.0', () => {
+  const localIp = getLocalNetworkIp();
+  console.log(`\n======================================================`);
+  console.log(`  AURA - MODERN AD-FREE MUSIC (MOBILE & PC)           `);
+  console.log(`======================================================`);
+  console.log(`  Desktop (PC):  http://localhost:${PORT}`);
+  console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
+  console.log(`======================================================\n`);
+});
 
 export default app;
