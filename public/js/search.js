@@ -111,6 +111,10 @@ class SearchManager {
       chip.addEventListener('click', (e) => {
         document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
         e.currentTarget.classList.add('active');
+        const genreLabel = e.currentTarget.textContent.trim();
+        if (window.library && genreLabel && genreLabel !== 'Global Viral') {
+          window.library.recordTasteSignal(null, 2, genreLabel);
+        }
         const q = e.currentTarget.dataset.query;
         this.searchQuery(q);
       });
