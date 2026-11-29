@@ -767,17 +767,22 @@ class UIManager {
     return fallback;
   }
 
-  createMusicCard(song, queue) {
+  createMusicCard(song, queue, rank = null) {
     const card = document.createElement('div');
     card.className = 'music-card';
     const safeTitle = this.escapeHtml(song.title || 'Tanpa Judul');
     const safeArtist = this.escapeHtml(song.artist || 'Artis Tidak Diketahui');
     const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
+    const isLiked = window.library?.isLiked?.(song.id);
 
     card.innerHTML = `
       <div class="card-thumb-wrap">
         <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
-        <button class="card-play-btn" title="Putar">
+        ${rank ? `<span class="card-rank-badge">${rank}</span>` : ''}
+        <button type="button" class="card-like-btn ${isLiked ? 'liked' : ''}" title="Sukai lagu">
+          <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        </button>
+        <button type="button" class="card-play-btn" title="Putar">
           <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         </button>
       </div>
@@ -785,12 +790,67 @@ class UIManager {
       <div class="card-artist" title="${safeArtist}">${safeArtist}</div>
     `;
 
+    const likeBtn = card.querySelector('.card-like-btn');
+    if (likeBtn) {
+      likeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.library) return;
+        const liked = window.library.toggleLike(song);
+        likeBtn.classList.toggle('liked', liked);
+        this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
+      });
+    }
+
     card.addEventListener('click', () => {
       if (window.player) {
         window.player.playSong(song, queue);
       }
     });
     return card;
+  }
+
+  createChartRow(song, queue, rank) {
+    const row = document.createElement('div');
+    row.className = 'chart-row';
+    const safeTitle = this.escapeHtml(song.title || 'Tanpa Judul');
+    const safeArtist = this.escapeHtml(song.artist || 'Artis Tidak Diketahui');
+    const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
+    const safeDur = this.escapeHtml(song.duration || '');
+    const isLiked = window.library?.isLiked?.(song.id);
+
+    row.innerHTML = `
+      <span class="chart-rank ${rank <= 3 ? 'top3' : ''}">${String(rank).padStart(2, '0')}</span>
+      <div class="chart-thumb-wrap">
+        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+        <div class="chart-play-overlay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+      </div>
+      <div class="chart-meta">
+        <div class="chart-title" title="${safeTitle}">${safeTitle}</div>
+        <div class="chart-artist" title="${safeArtist}">${safeArtist}</div>
+      </div>
+      <span class="chart-dur">${safeDur}</span>
+      <button type="button" class="chart-like-btn ${isLiked ? 'liked' : ''}" title="Sukai">
+        <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </button>
+    `;
+
+    const likeBtn = row.querySelector('.chart-like-btn');
+    if (likeBtn) {
+      likeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!window.library) return;
+        const liked = window.library.toggleLike(song);
+        likeBtn.classList.toggle('liked', liked);
+        this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
+      });
+    }
+
+    row.addEventListener('click', () => {
+      if (window.player) {
+        window.player.playSong(song, queue);
+      }
+    });
+    return row;
   }
 
   // --- Render Personalized "Yang Mungkin Anda Suka" Album ---
@@ -869,7 +929,7 @@ class UIManager {
     });
   }
 
-  // --- Render Home Shelves & Cards ---
+  // --- Render Home Shelves & Ranked Charts ---
   renderHomeShelves(data) {
     const container = document.getElementById('home-shelves-container');
     if (!container || !data || !Array.isArray(data.sections)) return;
@@ -878,19 +938,45 @@ class UIManager {
     const fragment = document.createDocumentFragment();
 
     data.sections.forEach(section => {
+      if (!Array.isArray(section.items) || section.items.length === 0) return;
+
       const shelf = document.createElement('div');
       shelf.className = 'shelf-section';
 
+      const subHtml = section.subtitle
+        ? `<p class="shelf-subtitle">${this.escapeHtml(section.subtitle)}</p>`
+        : '';
+
       shelf.innerHTML = `
         <div class="shelf-header">
-          <h2 class="shelf-title">${this.escapeHtml(section.title)}</h2>
+          <div class="shelf-header-text">
+            <h2 class="shelf-title">${this.escapeHtml(section.title)}</h2>
+            ${subHtml}
+          </div>
+          <button type="button" class="btn-shelf-play" title="Putar semua di ${this.escapeHtml(section.title)}">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span>Putar Semua</span>
+          </button>
         </div>
-        <div class="shelf-grid"></div>
+        <div class="${section.layout === 'chart' ? 'chart-list-grid' : 'shelf-carousel'}"></div>
       `;
 
-      const grid = shelf.querySelector('.shelf-grid');
-      section.items.forEach(song => {
-        grid.appendChild(this.createMusicCard(song, section.items));
+      const playAllBtn = shelf.querySelector('.btn-shelf-play');
+      if (playAllBtn) {
+        playAllBtn.addEventListener('click', () => {
+          if (window.player && section.items.length > 0) {
+            window.player.playSong(section.items[0], section.items);
+          }
+        });
+      }
+
+      const body = shelf.querySelector(section.layout === 'chart' ? '.chart-list-grid' : '.shelf-carousel');
+      section.items.forEach((song, idx) => {
+        if (section.layout === 'chart') {
+          body.appendChild(this.createChartRow(song, section.items, idx + 1));
+        } else {
+          body.appendChild(this.createMusicCard(song, section.items));
+        }
       });
 
       fragment.appendChild(shelf);

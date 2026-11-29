@@ -955,6 +955,31 @@
     gap: 10px;
   }
 
+  .chart-list-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .chart-like-btn,
+  .card-like-btn {
+    opacity: 1;
+  }
+
+  .shelf-carousel {
+    grid-auto-columns: minmax(144px, 44vw);
+    gap: 10px;
+    scrollbar-width: none;
+  }
+
+  .shelf-carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .btn-shelf-play {
+    padding: 5px 11px;
+    font-size: 0.74rem;
+  }
+
   .lyrics-header-track {
     flex-wrap: wrap;
     gap: 8px;
