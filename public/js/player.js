@@ -366,6 +366,9 @@ class AudioPlayer {
     if (!song || !song.id) return;
 
     this.initWebAudio();
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
 
     this.currentSong = song;
     if (queueContext && Array.isArray(queueContext)) {
