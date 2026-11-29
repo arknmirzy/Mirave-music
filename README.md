@@ -61,8 +61,17 @@ Setelah server aktif, buka **`http://localhost:3000`** di browser (jika tidak te
 
 ## Jika Masih Muncul Versi Lama
 
-1. **Pastikan server lama sudah dimatikan** sebelum menjalankan versi baru (tekan `Ctrl + C` di terminal lama, atau di Linux/macOS jalankan `pkill -f "node server.js"`).
-2. **Hard Refresh browser** (`Ctrl + Shift + R` di Windows/Linux atau `Cmd + Shift + R` di macOS) agar cache Service Worker versi lama langsung terganti dengan tampilan terbaru.
+1. **Matikan server lama** sebelum menjalankan versi baru (tekan `Ctrl + C` di terminal lama, atau di Linux/macOS jalankan `pkill -f "node server.js" || true`).
+2. **Pastikan tidak masuk ke folder clone lama** — jika ingin install ulang bersih lewat Git, hapus folder lama dulu:
+   ```bash
+   pkill -f "node server.js" || true
+   rm -rf Mirave-music
+   git clone https://github.com/arknmirzy/Mirave-music.git
+   cd Mirave-music
+   chmod +x start.sh
+   ./start.sh
+   ```
+3. **Hard Refresh browser** (`Ctrl + Shift + R` di Windows/Linux atau `Cmd + Shift + R` di macOS) agar cache Service Worker versi lama langsung terganti dengan tampilan terbaru.
 
 ---
 
