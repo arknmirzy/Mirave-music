@@ -32,7 +32,9 @@ class UIManager {
   }
 
   applyTheme(theme, save = true) {
-    const isGlass = theme === 'liquid-glass';
+    const validThemes = ['default', 'liquid-glass', 'doff-white'];
+    const target = validThemes.includes(theme) ? theme : 'default';
+
     if (save) {
       document.body.classList.add('theme-transitioning');
       clearTimeout(this._themeTransTimer);
@@ -40,26 +42,35 @@ class UIManager {
         document.body.classList.remove('theme-transitioning');
       }, 720);
     }
-    document.body.classList.toggle('theme-liquid-glass', isGlass);
+
+    document.body.classList.toggle('theme-liquid-glass', target === 'liquid-glass');
+    document.body.classList.toggle('theme-doff-white', target === 'doff-white');
 
     const btn = document.getElementById('btn-theme-toggle');
     const label = document.getElementById('theme-toggle-label');
-    if (btn) btn.classList.toggle('active', isGlass);
-    if (label) label.textContent = isGlass ? 'Glass ON' : 'Glass';
+    if (btn) btn.classList.toggle('active', target !== 'default');
+    if (label) {
+      label.textContent = target === 'liquid-glass' ? 'Glass' : (target === 'doff-white' ? 'Doff' : 'Default');
+    }
 
-    const checkbox = document.getElementById('fx-liquid-glass');
-    if (checkbox) checkbox.checked = isGlass;
+    document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+      opt.classList.toggle('active', opt.dataset.themeOpt === target);
+    });
 
     if (save && window.library) {
-      window.library.updateSettings({ theme: isGlass ? 'liquid-glass' : 'default' });
+      window.library.updateSettings({ theme: target });
     }
   }
 
   toggleTheme() {
-    const isGlass = document.body.classList.contains('theme-liquid-glass');
-    const next = isGlass ? 'default' : 'liquid-glass';
+    const cur = document.body.classList.contains('theme-liquid-glass')
+      ? 'liquid-glass'
+      : (document.body.classList.contains('theme-doff-white') ? 'doff-white' : 'default');
+    const order = ['default', 'liquid-glass', 'doff-white'];
+    const next = order[(order.indexOf(cur) + 1) % order.length];
     this.applyTheme(next, true);
-    this.showToast(next === 'liquid-glass' ? 'Tema Liquid Glass aktif!' : 'Tema Default aktif.');
+    const names = { default: 'Tema Default aktif.', 'liquid-glass': 'Tema Liquid Glass aktif!', 'doff-white': 'Tema Doff Putih aktif!' };
+    this.showToast(names[next]);
   }
 
   // --- Views Navigation ---
@@ -1047,7 +1058,12 @@ class UIManager {
       setCheck('fx-link-pitch', fx.linkSpeedPitch);
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
-      setCheck('fx-liquid-glass', document.body.classList.contains('theme-liquid-glass'));
+      const activeTheme = document.body.classList.contains('theme-liquid-glass')
+        ? 'liquid-glass'
+        : (document.body.classList.contains('theme-doff-white') ? 'doff-white' : 'default');
+      document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+        opt.classList.toggle('active', opt.dataset.themeOpt === activeTheme);
+      });
 
       document.querySelectorAll('.fx-preset-chip').forEach(c => {
         c.classList.toggle('active', c.dataset.fxPreset === fx.fxPreset);
@@ -1129,9 +1145,13 @@ class UIManager {
       window.player._lastAmbientThumb = null;
       window.player.updateAmbientAlbumTheme(window.player.currentSong?.thumbnail || '');
     });
-    document.getElementById('fx-liquid-glass')?.addEventListener('change', (e) => {
-      this.applyTheme(e.target.checked ? 'liquid-glass' : 'default', true);
-      this.showToast(e.target.checked ? 'Tema Liquid Glass aktif!' : 'Tema Default aktif.');
+    document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+      opt.addEventListener('click', (e) => {
+        const chosen = e.currentTarget.dataset.themeOpt;
+        this.applyTheme(chosen, true);
+        const names = { default: 'Tema Default aktif.', 'liquid-glass': 'Tema Liquid Glass aktif!', 'doff-white': 'Tema Doff Putih aktif!' };
+        this.showToast(names[chosen] || 'Tema diperbarui.');
+      });
     });
 
     // Reset FX

@@ -4228,3 +4228,309 @@ body.theme-liquid-glass.music-playing .glass-3d-grid {
   display: block;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+
+
+/* ==========================================================================
+   3-WAY THEME PICKER, REFINED LIQUID GLASS (NO SLOP), & DOFF PUTIH THEME
+   ========================================================================== */
+
+.fx-theme-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-color);
+}
+
+.fx-theme-picker-label {
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.fx-theme-segmented {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  padding: 3px;
+  gap: 3px;
+}
+
+.fx-theme-opt {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.fx-theme-opt.active {
+  background: var(--accent-primary);
+  color: #000000;
+}
+
+/* ---- Refined Liquid Glass (Smoked Frosted Depth, Zero Visual Clutter) ---- */
+body.theme-liquid-glass .glass-3d-grid,
+body.theme-liquid-glass .glass-3d-ring {
+  display: none !important;
+}
+
+body.theme-liquid-glass .glass-3d-orb {
+  filter: blur(75px);
+  opacity: 0.75;
+}
+
+body.theme-liquid-glass .spotify-layout {
+  background:
+    radial-gradient(ellipse 65% 55% at 18% 15%, rgba(var(--album-rgb-1), 0.38) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 55% at 82% 80%, rgba(var(--album-rgb-2), 0.32) 0%, transparent 60%),
+    #090a0f !important;
+}
+
+body.theme-liquid-glass .sidebar,
+body.theme-liquid-glass .main-container,
+body.theme-liquid-glass .right-drawer {
+  background: rgba(16, 18, 24, 0.56) !important;
+  backdrop-filter: blur(40px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 44px rgba(0, 0, 0, 0.34) !important;
+}
+
+body.theme-liquid-glass .player-bar,
+body.theme-liquid-glass .mobile-mini-player,
+body.theme-liquid-glass .mobile-bottom-nav {
+  background: rgba(14, 16, 22, 0.64) !important;
+  backdrop-filter: blur(42px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(42px) saturate(175%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 32px rgba(0, 0, 0, 0.36) !important;
+}
+
+body.theme-liquid-glass .music-card,
+body.theme-liquid-glass .sidebar-engine-box,
+body.theme-liquid-glass .fx-toggles-list,
+body.theme-liquid-glass .soundcard-box,
+body.theme-liquid-glass .soundcard-art-card,
+body.theme-liquid-glass .soundcard-upnext-box {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+body.theme-liquid-glass .card-thumb-wrap,
+body.theme-liquid-glass .playlist-cover-large,
+body.theme-liquid-glass .player-thumb-wrapper,
+body.theme-liquid-glass .soundcard-art-wrap {
+  border: none !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+body.theme-liquid-glass .modal-box,
+body.theme-liquid-glass .modal-fx-box {
+  background: rgba(20, 22, 29, 0.72) !important;
+  backdrop-filter: blur(44px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(44px) saturate(175%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 24px 64px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* ---- DOFF PUTIH (Matte Porcelain White Theme) ---- */
+body.theme-doff-white {
+  --bg-base: #f2f2f5;
+  --bg-dark: #ededf0;
+  --bg-surface: #ffffff;
+  --bg-surface-hover: #e7e7ec;
+  --bg-elevated: #e8e8ed;
+  --bg-glass: rgba(242, 242, 245, 0.92);
+
+  --accent-primary: #141418;
+  --accent-secondary: #2c2c34;
+  --accent-cyan: #141418;
+  --accent-gradient: #141418;
+  --accent-gradient-hover: #2c2c34;
+  --accent-glow: rgba(20, 20, 24, 0.12);
+
+  --text-primary: #141418;
+  --text-secondary: #5a5a66;
+  --text-muted: #868694;
+  --text-subtle: #c4c4ce;
+
+  --border-color: rgba(0, 0, 0, 0.07);
+  --border-light: rgba(0, 0, 0, 0.12);
+  --border-strong: rgba(0, 0, 0, 0.22);
+}
+
+body.theme-doff-white,
+body.theme-doff-white .spotify-layout {
+  background: #ececef !important;
+  color: var(--text-primary);
+}
+
+body.theme-doff-white .sidebar {
+  background: #f5f5f7 !important;
+  border-right: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+body.theme-doff-white .brand-name {
+  background: none;
+  -webkit-text-fill-color: #141418;
+  color: #141418;
+}
+
+body.theme-doff-white .main-container {
+  background:
+    radial-gradient(ellipse 85% 42% at 50% 0%, rgba(var(--album-rgb-1), 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, #fafafc 0%, #f3f3f6 280px, #f0f0f4 100%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.theme-doff-white .top-header {
+  background: rgba(250, 250, 252, 0.86) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+body.theme-doff-white .topbar-search input {
+  background: #e9e9ee !important;
+  color: #141418 !important;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+body.theme-doff-white .topbar-search input::placeholder {
+  color: #7a7a88;
+}
+
+body.theme-doff-white .topbar-search input:focus {
+  background: #ffffff !important;
+  border-color: #141418;
+}
+
+body.theme-doff-white .music-card,
+body.theme-doff-white .sidebar-engine-box,
+body.theme-doff-white .soundcard-box,
+body.theme-doff-white .soundcard-art-card,
+body.theme-doff-white .soundcard-tuning-box,
+body.theme-doff-white .soundcard-upnext-box,
+body.theme-doff-white .modal-box,
+body.theme-doff-white .modal-fx-box,
+body.theme-doff-white .fx-toggles-list {
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+}
+
+body.theme-doff-white .music-card:hover,
+body.theme-doff-white .track-row:hover {
+  background: #e8e8ee !important;
+}
+
+body.theme-doff-white .card-thumb-wrap,
+body.theme-doff-white .playlist-cover-large,
+body.theme-doff-white .player-thumb-wrapper {
+  background: #e4e4ea !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+body.theme-doff-white .player-bar,
+body.theme-doff-white .right-drawer,
+body.theme-doff-white .mobile-mini-player,
+body.theme-doff-white .mobile-bottom-nav {
+  background: #f7f7f9 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #141418;
+}
+
+body.theme-doff-white .btn-play-primary,
+body.theme-doff-white .nav-item.active,
+body.theme-doff-white .engine-btn.active,
+body.theme-doff-white .fx-preset-chip.active,
+body.theme-doff-white .eq-preset-btn.active,
+body.theme-doff-white .fx-tab-btn.active,
+body.theme-doff-white .fx-theme-opt.active,
+body.theme-doff-white .btn-link-fx.active {
+  background: #141418 !important;
+  color: #ffffff !important;
+  border-color: #141418 !important;
+}
+
+body.theme-doff-white .btn-play-primary svg,
+body.theme-doff-white .nav-item.active svg {
+  fill: #ffffff !important;
+}
+
+body.theme-doff-white .btn-circle,
+body.theme-doff-white .btn-theme-pill,
+body.theme-doff-white .eq-preset-btn,
+body.theme-doff-white .sleep-opt-btn,
+body.theme-doff-white .fx-preset-chip,
+body.theme-doff-white .btn-secondary-sm,
+body.theme-doff-white .btn-link-fx {
+  background: #e9e9ee !important;
+  color: #141418 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+body.theme-doff-white .fx-theme-segmented {
+  background: #e6e6ec;
+}
+
+body.theme-doff-white .fx-val-badge {
+  background: #e4e4ea;
+  color: #141418;
+}
+
+body.theme-doff-white .progress-bar-bg,
+body.theme-doff-white .volume-bar-container {
+  background: rgba(0, 0, 0, 0.12) !important;
+}
+
+body.theme-doff-white .progress-bar-fill,
+body.theme-doff-white .volume-bar-fill,
+body.theme-doff-white .progress-handle {
+  background: #141418 !important;
+}
+
+body.theme-doff-white .toast {
+  background: #141418 !important;
+  color: #ffffff !important;
+}
+
+/* Lyrics inside normal drawer in Doff Putih */
+body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line {
+  color: rgba(20, 20, 24, 0.38);
+}
+
+body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.past {
+  color: rgba(20, 20, 24, 0.28);
+}
+
+body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line:hover {
+  color: rgba(20, 20, 24, 0.88);
+  background: rgba(0, 0, 0, 0.05);
+}
+
+body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.active {
+  color: #111115 !important;
+  text-shadow: none;
+}
+
+body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.plain {
+  color: rgba(20, 20, 24, 0.85);
+}
+
+body.theme-doff-white .fx-control-row input[type="range"],
+body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
+  accent-color: #141418;
+}
