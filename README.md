@@ -1,4 +1,4 @@
-# Mirave Music Player (`v1.3.0`)
+# Mirave Music Player (`v1.4.0`)
 
 
 > **Penting (Jika Sebelumnya Pernah Install / Masih Muncul Versi Lama):**
