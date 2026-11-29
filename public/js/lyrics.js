@@ -19,10 +19,70 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Vocal lead compensation (220ms lead eliminates perceptible audio pipeline & vocal onset delay)
-    this.syncLeadOffset = 0.22;
+    // Vocal lead compensation (140ms lead eliminates audio pipeline & vocal onset delay)
+    this.syncLeadOffset = 0.14;
+    this.userOffset = 0;
+    this.savedOffsets = this.loadSavedOffsets();
 
     this.initScrollListeners();
+    this.initSyncControls();
+  }
+
+  loadSavedOffsets() {
+    try {
+      return JSON.parse(localStorage.getItem('mirave_lyric_offsets') || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  saveSongOffset(songId, offset) {
+    if (!songId) return;
+    if (Math.abs(offset) < 0.01) {
+      delete this.savedOffsets[songId];
+    } else {
+      this.savedOffsets[songId] = Number(offset.toFixed(2));
+    }
+    try {
+      localStorage.setItem('mirave_lyric_offsets', JSON.stringify(this.savedOffsets));
+    } catch {}
+  }
+
+  initSyncControls() {
+    const minusBtn = document.getElementById('btn-lyric-sync-minus');
+    const resetBtn = document.getElementById('btn-lyric-sync-reset');
+    const plusBtn = document.getElementById('btn-lyric-sync-plus');
+
+    if (minusBtn) minusBtn.addEventListener('click', () => this.nudgeOffset(-0.5));
+    if (resetBtn) resetBtn.addEventListener('click', () => this.resetOffset());
+    if (plusBtn) plusBtn.addEventListener('click', () => this.nudgeOffset(0.5));
+    this.updateSyncBadge();
+  }
+
+  nudgeOffset(delta) {
+    this.userOffset = Number(Math.max(-15, Math.min(15, this.userOffset + delta)).toFixed(2));
+    this.saveSongOffset(this.currentSongId, this.userOffset);
+    this.updateSyncBadge();
+    if (window.player?.audio) {
+      this.updateTime(window.player.audio.currentTime || 0);
+    }
+  }
+
+  resetOffset() {
+    this.userOffset = 0;
+    this.saveSongOffset(this.currentSongId, 0);
+    this.updateSyncBadge();
+    if (window.player?.audio) {
+      this.updateTime(window.player.audio.currentTime || 0);
+    }
+  }
+
+  updateSyncBadge() {
+    const el = document.getElementById('btn-lyric-sync-reset');
+    if (!el) return;
+    const v = this.userOffset || 0;
+    el.textContent = v === 0 ? '0.0s' : `${v > 0 ? '+' : ''}${v.toFixed(1)}s`;
+    el.classList.toggle('modified', Math.abs(v) >= 0.05);
   }
 
   initScrollListeners() {
@@ -69,6 +129,8 @@ class LyricsManager {
     this.currentSongId = song.id;
     this.activeIndex = -1;
     this.currentLyrics = [];
+    this.userOffset = this.savedOffsets[song.id] || 0;
+    this.updateSyncBadge();
 
     if (this.titleEl) this.titleEl.textContent = song.title || 'Lagu';
     if (this.artistEl) this.artistEl.textContent = song.artist || 'Artis';
@@ -87,6 +149,9 @@ class LyricsManager {
       const res = await fetch(`${window.API_BASE || ''}/api/lyrics?${params.toString()}`);
       const data = await res.json();
 
+      // Guard against stale async responses if the user skipped to another song
+      if (this.currentSongId !== song.id) return;
+
       if (data.syncedLyrics) {
         this.renderSyncedLyrics(data.syncedLyrics);
       } else if (data.plainLyrics) {
@@ -97,6 +162,7 @@ class LyricsManager {
         }
       }
     } catch (err) {
+      if (this.currentSongId !== song.id) return;
       console.warn('Lyrics fetch failed:', err);
       if (this.lyricsContainer) {
         this.lyricsContainer.innerHTML = '<p class="lyrics-placeholder">Gagal memuat lirik.</p>';
@@ -107,7 +173,7 @@ class LyricsManager {
   parseLRC(lrcText) {
     const lines = lrcText.split('\n');
     const result = [];
-    const timeRegex = /\[(\d{2}):(\d{2})(?:\.(\d{2,3}))?\]/g;
+    const timeRegex = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
     const offsetRegex = /\[offset:\s*([+-]?\d+)\]/i;
     let globalOffsetSec = 0;
 
@@ -122,7 +188,7 @@ class LyricsManager {
 
     for (const line of lines) {
       // Skip metadata tags
-      if (/^\[(ti|ar|al|by|offset|length):/i.test(line.trim())) continue;
+      if (/^\[(ti|ar|al|by|offset|length|re|ve):/i.test(line.trim())) continue;
 
       const matches = [...line.matchAll(timeRegex)];
       const text = line.replace(timeRegex, '').trim();
@@ -133,9 +199,7 @@ class LyricsManager {
           const seconds = parseInt(m[2], 10);
           let ms = 0;
           if (m[3]) {
-            // If 2 digits, it's centiseconds (.50 = 500ms)
-            // If 3 digits, it's milliseconds (.500 = 500ms)
-            ms = m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10);
+            ms = parseInt(m[3], 10) * Math.pow(10, 3 - m[3].length);
           }
           const time = (minutes * 60) + seconds + (ms / 1000) + globalOffsetSec;
           result.push({ time: Math.max(0, time), text });
@@ -158,6 +222,7 @@ class LyricsManager {
     this.lyricsContainer.innerHTML = '';
     this.lyricsContainer.scrollTop = 0;
     this.currentLyrics = [];
+    this.activeIndex = -1;
 
     const fragment = document.createDocumentFragment();
 
@@ -214,20 +279,25 @@ class LyricsManager {
   updateTime(currentTime) {
     if (!this.currentLyrics || this.currentLyrics.length === 0) return;
 
-    // Apply vocal onset lead compensation
-    const targetTime = currentTime + this.syncLeadOffset;
+    // Apply vocal onset lead compensation + per-song user offset
+    const targetTime = currentTime + this.syncLeadOffset + (this.userOffset || 0);
 
-    // Binary search or linear scan for current line
+    // Binary search for the latest line at or before targetTime
+    let lo = 0;
+    let hi = this.currentLyrics.length - 1;
     let newIndex = -1;
-    for (let i = 0; i < this.currentLyrics.length; i++) {
-      if (targetTime >= this.currentLyrics[i].time) {
-        newIndex = i;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (targetTime >= this.currentLyrics[mid].time) {
+        newIndex = mid;
+        lo = mid + 1;
       } else {
-        break;
+        hi = mid - 1;
       }
     }
 
     if (newIndex !== this.activeIndex) {
+      const prevIndex = this.activeIndex;
       this.activeIndex = newIndex;
 
       // Apply dramatic proximity depth classes (active, near, mid, far, past)
@@ -248,10 +318,11 @@ class LyricsManager {
         }
       });
 
-      // Smooth centered auto-scroll (only if user is not manually scrolling)
+      // Smooth centered auto-scroll (also recenter immediately on seek jumps > 2 lines)
+      const isJump = prevIndex >= 0 && Math.abs(newIndex - prevIndex) > 2;
       if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
         const activeEl = this.currentLyrics[this.activeIndex].el;
-        if (!this.userInteracting && this.lyricsContainer) {
+        if ((!this.userInteracting || isJump) && this.lyricsContainer) {
           this.scrollToActiveLine(activeEl);
         }
       }

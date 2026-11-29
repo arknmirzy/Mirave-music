@@ -1609,18 +1609,27 @@ class AudioPlayer {
     }
   }
 
-  // --- High Precision Realtime Lyrics Synchronizer ---
+  // --- High Precision Realtime Lyrics Synchronizer (60fps+ rAF) ---
   startLyricsSync() {
-    if (this.lyricsTicker) clearInterval(this.lyricsTicker);
-    // 35ms interval (~28fps) for instant, lag-free lyrics update
-    this.lyricsTicker = setInterval(() => {
+    this.stopLyricsSync();
+    const tick = () => {
       if (this.isPlaying && window.lyricsManager && this.audio && !this.audio.paused) {
         window.lyricsManager.updateTime(this.audio.currentTime || 0);
       }
-    }, 35);
+      if (this.isPlaying) {
+        this.lyricsRaf = requestAnimationFrame(tick);
+      } else {
+        this.lyricsRaf = null;
+      }
+    };
+    this.lyricsRaf = requestAnimationFrame(tick);
   }
 
   stopLyricsSync() {
+    if (this.lyricsRaf) {
+      cancelAnimationFrame(this.lyricsRaf);
+      this.lyricsRaf = null;
+    }
     if (this.lyricsTicker) {
       clearInterval(this.lyricsTicker);
       this.lyricsTicker = null;
