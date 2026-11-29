@@ -582,6 +582,43 @@ html, body {
   margin-bottom: 22px;
 }
 
+/* Editorial Home Header */
+.home-editorial-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 6px 2px 22px 2px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.home-greeting {
+  font-size: 2.05rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  margin: 0 0 6px 0;
+}
+
+.home-greeting-sub {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.home-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+body.theme-doff-white .home-editorial-header {
+  border-bottom-color: rgba(15, 20, 30, 0.08);
+}
+
 /* Hero Spotlight Banner */
 .hero-banner {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(14, 14, 18, 0.95) 100%);
@@ -778,11 +815,10 @@ html, body {
 }
 
 .for-you-badge {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
 }
 
 .for-you-title {
@@ -841,9 +877,9 @@ body.theme-doff-white .for-you-album-card {
 }
 
 .shelf-title {
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.3px;
+  font-size: 1.24rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .shelf-grid {
@@ -853,29 +889,28 @@ body.theme-doff-white .for-you-album-card {
 }
 
 .music-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid transparent;
+  border-radius: 12px;
   padding: 12px;
   position: relative;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .music-card:hover {
   background-color: var(--bg-surface-hover);
-  border-color: var(--border-light);
-  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .card-thumb-wrap {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   overflow: hidden;
   margin-bottom: 10px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
   background: #181822;
 }
 
@@ -883,29 +918,29 @@ body.theme-doff-white .for-you-album-card {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform var(--transition-normal);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .music-card:hover .card-thumb-wrap img {
-  transform: scale(1.03);
+  transform: scale(1.025);
 }
 
 .card-play-btn {
   position: absolute;
   right: 8px;
   bottom: 8px;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: #ffffff;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
   opacity: 0;
-  transform: translateY(6px);
-  transition: all var(--transition-fast);
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
   cursor: pointer;
 }
 
@@ -922,12 +957,13 @@ body.theme-doff-white .for-you-album-card {
 }
 
 .card-play-btn:hover {
-  transform: scale(1.08) !important;
+  transform: scale(1.06) !important;
 }
 
 .card-title {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -935,7 +971,7 @@ body.theme-doff-white .for-you-album-card {
 }
 
 .card-artist {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;

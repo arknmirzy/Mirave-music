@@ -814,7 +814,7 @@ class UIManager {
             ${covers.map(src => `<img src="${this.escapeHtml(src)}" alt="" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">`).join('')}
           </div>
           <div class="for-you-meta">
-            <span class="for-you-badge">MIX PERSONAL • ${album.items.length} LAGU</span>
+            <span class="for-you-badge">Mix Personal • ${album.items.length} lagu</span>
             <h2 class="for-you-title">${safeTitle}</h2>
             <p class="for-you-subtitle">${safeSubtitle}</p>
             <div class="for-you-actions">
