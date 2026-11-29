@@ -45,17 +45,27 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
-// Helper: Get local network IP
+// Helper: Get local network IP (prioritize real Wi-Fi/LAN over Docker/VPN/virtual adapters)
 function getLocalNetworkIp() {
   const nets = os.networkInterfaces();
+  const candidates = [];
+  const skipRegex = /^(docker|br-|veth|vbox|vmnet|virbr|tun|tap|wg|tailscale|zt)/i;
+
   for (const name of Object.keys(nets)) {
     for (const net of nets[name]) {
-      if (net.family === 'IPv4' && !net.internal) {
-        return net.address;
-      }
+      if (net.family !== 'IPv4' || net.internal) continue;
+      let score = 0;
+      if (skipRegex.test(name)) score -= 100;
+      if (/^(wlan|wlp|wi-?fi|en0|eth|enp|eno)/i.test(name)) score += 30;
+      if (net.address.startsWith('192.168.')) score += 20;
+      else if (net.address.startsWith('10.')) score += 10;
+      else if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(net.address)) score += 2;
+      candidates.push({ address: net.address, score });
     }
   }
-  return 'localhost';
+
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.address || 'localhost';
 }
 
 // ----------------------------------------------------
@@ -1137,10 +1147,11 @@ app.get('/api/network-info', async (req, res) => {
   const mobileUrl = `http://${ip}:${PORT}`;
   try {
     const qrCodeDataUrl = await QRCode.toDataURL(mobileUrl, {
-      margin: 1,
+      margin: 2,
+      errorCorrectionLevel: 'M',
       color: {
-        dark: '#6366f1',
-        light: '#121217'
+        dark: '#000000',
+        light: '#ffffff'
       },
       width: 256
     });

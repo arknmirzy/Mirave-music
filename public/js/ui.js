@@ -1179,7 +1179,8 @@ class UIManager {
     const openQR = async () => {
       this.openModal('modal-qr');
       try {
-        const res = await fetch(`${window.API_BASE}/api/network-info`);
+        const res = await fetch(`${window.API_BASE || ''}/api/network-info`);
+        if (!res.ok) throw new Error('Gagal memuat QR');
         const data = await res.json();
         const img = document.getElementById('qr-code-img');
         const urlText = document.getElementById('qr-mobile-url');
