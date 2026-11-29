@@ -71,6 +71,33 @@ function getLocalNetworkIp() {
 // ----------------------------------------------------
 // 1. STREAM ENDPOINT (Proxy stream for local playback)
 // ----------------------------------------------------
+async function resolveAudioStreamInfo(videoId, forceRefresh = false) {
+  const now = Date.now();
+  let cached = !forceRefresh ? streamUrlCache.get(videoId) : null;
+  if (cached && cached.expiresAt >= now) return cached;
+
+  const info = await ytdlClient.getInfo(videoId);
+  let format = info.formats.find(f => f.itag === 140 && f.url);
+  if (!format) {
+    const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
+    audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
+    format = audioOnly[0];
+  }
+  if (!format) {
+    format = info.formats.find(f => f.hasAudio && f.url);
+  }
+  if (!format || !format.url) return null;
+
+  cached = {
+    url: format.url,
+    mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
+    contentLength: format.contentLength,
+    expiresAt: now + (3 * 60 * 60 * 1000)
+  };
+  streamUrlCache.set(videoId, cached);
+  return cached;
+}
+
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
   if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
@@ -82,38 +109,9 @@ app.get('/api/stream', async (req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
   try {
-    let cached = streamUrlCache.get(videoId);
-    const now = Date.now();
-
-    if (!cached || cached.expiresAt < now) {
-      const info = await ytdlClient.getInfo(videoId);
-      
-      // Prefer standard m4a (AAC 128kbps) — universally supported on all devices
-      let format = info.formats.find(f => f.itag === 140 && f.url);
-      
-      // Fallback: best audio-only stream (webm opus 160/130kbps)
-      if (!format) {
-        const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
-        audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
-        format = audioOnly[0];
-      }
-
-      // Final fallback: any format with audio
-      if (!format) {
-        format = info.formats.find(f => f.hasAudio && f.url);
-      }
-
-      if (!format || !format.url) {
-        return res.status(404).json({ error: 'Audio stream format not available' });
-      }
-
-      cached = {
-        url: format.url,
-        mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
-        contentLength: format.contentLength,
-        expiresAt: now + (3 * 60 * 60 * 1000) // 3 hours cache
-      };
-      streamUrlCache.set(videoId, cached);
+    let cached = await resolveAudioStreamInfo(videoId);
+    if (!cached) {
+      return res.status(404).json({ error: 'Audio stream format not available' });
     }
 
     // Stream proxy with Range support for seeking
@@ -130,19 +128,10 @@ app.get('/api/stream', async (req, res) => {
     // If cached URL expired, re-fetch once
     if (!streamResponse.ok && streamResponse.status !== 206) {
       streamUrlCache.delete(videoId);
-      const freshInfo = await ytdlClient.getInfo(videoId);
-      const freshFormat = freshInfo.formats.find(f => f.itag === 140 && f.url) ||
-                          freshInfo.formats.find(f => f.hasAudio && f.url);
-      if (!freshFormat || !freshFormat.url) {
+      cached = await resolveAudioStreamInfo(videoId, true);
+      if (!cached) {
         return res.status(502).json({ error: 'Audio stream format not available' });
       }
-      cached = {
-        url: freshFormat.url,
-        mimeType: freshFormat.mimeType?.split(';')[0] || 'audio/mp4',
-        contentLength: freshFormat.contentLength,
-        expiresAt: now + (3 * 60 * 60 * 1000)
-      };
-      streamUrlCache.set(videoId, cached);
       streamResponse = await fetch(cached.url, { headers: fetchHeaders });
     }
 
@@ -184,6 +173,93 @@ app.get('/api/stream', async (req, res) => {
     if (!res.headersSent) {
       res.status(500).json({ error: 'Failed to process audio stream', details: err.message });
     }
+  }
+});
+
+// Download audio file (.m4a / .webm) for offline listening
+app.get('/api/download', async (req, res) => {
+  const videoId = req.query.id;
+  if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+    return res.status(400).json({ error: 'Missing or invalid video ID' });
+  }
+  const rawTitle = (req.query.title || 'Mirave Track').toString();
+  const rawArtist = (req.query.artist || '').toString();
+  const safeName = `${rawArtist ? rawArtist + ' - ' : ''}${rawTitle}`
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100) || `mirave-${videoId}`;
+
+  try {
+    let cached = await resolveAudioStreamInfo(videoId);
+    if (!cached) {
+      return res.status(404).json({ error: 'Audio stream not available' });
+    }
+    const fetchHeaders = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+    };
+    let streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+    if (!streamResponse.ok) {
+      cached = await resolveAudioStreamInfo(videoId, true);
+      if (!cached) return res.status(502).json({ error: 'Audio stream unavailable' });
+      streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+    }
+    if (!streamResponse.ok) {
+      return res.status(502).json({ error: 'Failed to fetch audio for download' });
+    }
+    const ext = cached.mimeType.includes('webm') ? 'webm' : 'm4a';
+    res.setHeader('Content-Type', cached.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}.${ext}"`);
+    if (streamResponse.headers.has('content-length')) {
+      res.setHeader('Content-Length', streamResponse.headers.get('content-length'));
+    }
+    const nodeStream = Readable.fromWeb(streamResponse.body);
+    req.on('close', () => {
+      if (!nodeStream.destroyed) nodeStream.destroy();
+    });
+    nodeStream.pipe(res);
+  } catch (err) {
+    console.error(`Download error for [${videoId}]:`, err.message);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Download failed' });
+    }
+  }
+});
+
+// Artist detail & top tracks endpoint
+app.get('/api/artist', async (req, res) => {
+  const artistName = (req.query.name || '').toString().trim();
+  if (!artistName || artistName.length > 120) {
+    return res.status(400).json({ error: 'Nama artis tidak valid' });
+  }
+  try {
+    const rawHits = await searchYouTubeMusic(artistName, artistName);
+    const normQuery = artistName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tracks = rawHits.filter(isCleanSingleTrack);
+    // Prioritize tracks whose artist matches the requested artist
+    tracks.sort((a, b) => {
+      const aNorm = (a.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const bNorm = (b.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const aMatch = aNorm.includes(normQuery) || normQuery.includes(aNorm) ? 1 : 0;
+      const bMatch = bNorm.includes(normQuery) || normQuery.includes(bNorm) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+    const unique = [];
+    const seen = new Set();
+    for (const t of tracks) {
+      if (!seen.has(t.id)) {
+        seen.add(t.id);
+        unique.push(t);
+      }
+    }
+    res.json({
+      artist: artistName,
+      thumbnail: unique[0]?.thumbnail || '',
+      tracks: unique.slice(0, 20)
+    });
+  } catch (err) {
+    console.error('Artist endpoint error:', err.message);
+    res.status(500).json({ error: 'Gagal memuat lagu artis' });
   }
 });
 

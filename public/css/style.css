@@ -5635,3 +5635,127 @@ button:active:not(:disabled),
   line-height: 1.45;
   padding: 2px 2px;
 }
+
+/* ============================================================
+   LIBRARY STATS, ARTIST VIEW, QUEUE REORDER & CROSSFADE UI
+   ============================================================ */
+.library-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.stat-pill {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-pill strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: rgb(var(--album-accent-rgb));
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-pill span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .library-stats-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.play-count-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--album-accent-rgb), 0.14);
+  color: rgb(var(--album-accent-rgb));
+  margin-right: 6px;
+}
+
+.artist-link {
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.artist-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.artist-avatar-large {
+  border-radius: 50% !important;
+  overflow: hidden;
+}
+
+.queue-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.queue-move-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.queue-move-btn:hover:not(:disabled) {
+  background: rgba(var(--album-accent-rgb), 0.22);
+  color: #ffffff;
+  border-color: rgba(var(--album-accent-rgb), 0.45);
+}
+
+.queue-move-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.fx-crossfade-segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.fx-crossfade-opt {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 7px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fx-crossfade-opt.active {
+  background: rgba(var(--album-accent-rgb), 0.2);
+  border-color: rgba(var(--album-accent-rgb), 0.55);
+  color: rgb(var(--album-accent-rgb));
+}

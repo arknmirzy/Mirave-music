@@ -27,6 +27,9 @@ class AudioPlayer {
     this.volume = 0.8;
     this.repeatMode = 'off'; // 'off', 'all', 'one'
     this.isShuffle = false;
+    this.crossfadeSeconds = 0;
+    this._crossfadeTriggered = false;
+    this._fadeRaf = null;
 
     // Web Audio API context & nodes (lazily created)
     this.audioCtx = null;
@@ -197,6 +200,7 @@ class AudioPlayer {
     this.setVolume(s.volume !== undefined ? s.volume : 0.8);
     this.setRepeat(s.repeat || 'off', false);
     if (s.shuffle) this.toggleShuffle(false);
+    this.crossfadeSeconds = typeof s.crossfade === 'number' ? s.crossfade : 0;
 
     this.fxState = {
       speed: typeof s.speed === 'number' ? s.speed : 1.0,
@@ -1021,12 +1025,26 @@ class AudioPlayer {
       window.openAppDrawer('nowplaying');
     }
 
-    // Set audio source to streaming endpoint
+    // Reset crossfade & set audio source to streaming endpoint
+    this._crossfadeTriggered = false;
+    if (this._fadeRaf) {
+      cancelAnimationFrame(this._fadeRaf);
+      this._fadeRaf = null;
+    }
+    if (this.crossfadeSeconds > 0 && !this.isMuted) {
+      this.audio.volume = 0.04;
+    } else {
+      this.audio.volume = this.isMuted ? 0 : this.volume;
+    }
+
     this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}`;
     this.audio.load();
 
     try {
       await this.audio.play();
+      if (this.crossfadeSeconds > 0 && !this.isMuted) {
+        this.runVolumeFade(0.04, this.volume, Math.min(this.crossfadeSeconds, 3) * 1000);
+      }
     } catch (err) {
       console.warn('Playback play request error:', err);
     }
@@ -1158,6 +1176,25 @@ class AudioPlayer {
       window.lyricsManager.updateTime(cur);
     }
 
+    // Crossfade out near end of track
+    if (
+      this.crossfadeSeconds > 0 &&
+      !this.audio.loop &&
+      !this._crossfadeTriggered &&
+      this.isPlaying &&
+      dur > this.crossfadeSeconds + 3 &&
+      (dur - cur) <= this.crossfadeSeconds &&
+      (dur - cur) > 0.15
+    ) {
+      this._crossfadeTriggered = true;
+      const fadeMs = Math.max(400, (dur - cur) * 1000);
+      this.runVolumeFade(this.isMuted ? 0 : this.audio.volume, 0.01, fadeMs, () => {
+        if (this.isPlaying) {
+          this.playNext();
+        }
+      });
+    }
+
     // Update MediaSession lockscreen position state
     if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession && dur > 0) {
       if (!this._lastMediaPosUpdate || Date.now() - this._lastMediaPosUpdate > 2000) {
@@ -1173,7 +1210,79 @@ class AudioPlayer {
     }
   }
 
-  // --- Volume & Repeat/Shuffle Controls ---
+  // --- Volume, Crossfade, Queue Reorder & Repeat/Shuffle Controls ---
+  runVolumeFade(fromVol, toVol, durationMs, onDone) {
+    if (this._fadeRaf) {
+      cancelAnimationFrame(this._fadeRaf);
+      this._fadeRaf = null;
+    }
+    if (this.isMuted) {
+      this.audio.volume = 0;
+      if (onDone) onDone();
+      return;
+    }
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / Math.max(100, durationMs));
+      const eased = t * (2 - t);
+      this.audio.volume = Math.max(0, Math.min(1, fromVol + (toVol - fromVol) * eased));
+      if (t < 1) {
+        this._fadeRaf = requestAnimationFrame(step);
+      } else {
+        this._fadeRaf = null;
+        if (onDone) onDone();
+      }
+    };
+    this._fadeRaf = requestAnimationFrame(step);
+  }
+
+  setCrossfade(sec, save = true) {
+    this.crossfadeSeconds = Math.max(0, Math.min(8, Number(sec) || 0));
+    if (save && window.library) {
+      window.library.updateSettings({ crossfade: this.crossfadeSeconds });
+    }
+  }
+
+  playNextInQueue(song) {
+    if (!song || !song.id) return;
+    if (!this.currentSong || this.queue.length === 0) {
+      this.playSong(song, 'radio');
+      return;
+    }
+    if (this.currentSong.id === song.id) {
+      window.ui?.showToast('Lagu ini sedang diputar.');
+      return;
+    }
+    // Remove if already upcoming in queue
+    for (let i = this.queue.length - 1; i > this.queueIndex; i--) {
+      if (this.queue[i].id === song.id) {
+        this.queue.splice(i, 1);
+      }
+    }
+    const insertAt = Math.max(0, this.queueIndex + 1);
+    this.queue.splice(insertAt, 0, song);
+    if (window.ui) {
+      window.ui.updateQueueUI();
+      window.ui.showToast(`Akan diputar berikutnya: ${song.title}`, 'success');
+    }
+  }
+
+  moveQueueItem(fromIndex, toIndex) {
+    if (
+      fromIndex <= this.queueIndex ||
+      toIndex <= this.queueIndex ||
+      fromIndex >= this.queue.length ||
+      toIndex >= this.queue.length ||
+      fromIndex === toIndex
+    ) {
+      return false;
+    }
+    const [item] = this.queue.splice(fromIndex, 1);
+    this.queue.splice(toIndex, 0, item);
+    if (window.ui) window.ui.updateQueueUI();
+    return true;
+  }
+
   setVolume(val) {
     this.volume = Math.max(0, Math.min(1, val));
     this.audio.volume = this.volume;
