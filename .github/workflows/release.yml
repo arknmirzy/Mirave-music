@@ -17,15 +17,21 @@ jobs:
 
       - name: Package Mirave-Music.zip
         run: |
-          mkdir -p dist/Mirave-Music
-          cp -r server.js package.json package-lock.json start.bat start.sh README.md public dist/Mirave-Music/
+          PKG_NAME="Mirave-Music-${GITHUB_REF_NAME}"
+          mkdir -p "dist/${PKG_NAME}"
+          cp -r server.js package.json package-lock.json start.bat start.sh README.md public "dist/${PKG_NAME}/"
           cd dist
-          zip -r ../Mirave-Music.zip Mirave-Music
+          zip -r "../${PKG_NAME}.zip" "${PKG_NAME}"
 
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" Mirave-Music.zip \
-            --title "Mirave Music ${GITHUB_REF_NAME}" \
-            --notes "Download **Mirave-Music.zip**, ekstrak foldernya, lalu jalankan \`start.bat\` (Windows) atau \`start.sh\` (Linux/Mac)."
+          ZIP_FILE="Mirave-Music-${GITHUB_REF_NAME}.zip"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "${ZIP_FILE}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "${ZIP_FILE}" \
+              --title "Mirave Music ${GITHUB_REF_NAME}" \
+              --notes "Download **${ZIP_FILE}**, ekstrak foldernya, lalu jalankan \`start.bat\` (Windows) atau \`./start.sh\` (Linux/macOS)."
+          fi
