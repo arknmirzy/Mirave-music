@@ -1,0 +1,31 @@
+name: Release Aura Music
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package Aura-Music.zip
+        run: |
+          mkdir -p dist/Aura-Music
+          cp -r server.js package.json package-lock.json start.bat start.sh README.md public dist/Aura-Music/
+          cd dist
+          zip -r ../Aura-Music.zip Aura-Music
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" Aura-Music.zip \
+            --title "Aura Music ${GITHUB_REF_NAME}" \
+            --notes "Download **Aura-Music.zip**, ekstrak foldernya, lalu jalankan \`start.bat\` (Windows) atau \`start.sh\` (Linux/Mac)."
