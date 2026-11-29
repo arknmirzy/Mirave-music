@@ -87,19 +87,19 @@ class PWAInstaller {
 
     // 5. Successful install event
     window.addEventListener('appinstalled', () => {
-      console.log('[PWA] Aura App successfully installed!');
+      console.log('[PWA] Mirave App successfully installed!');
       this.deferredPrompt = null;
       window.deferredPWAInstallPrompt = null;
       if (this.mobileBanner) this.mobileBanner.style.display = 'none';
       if (this.topbarInstallBtn) {
         this.topbarInstallBtn.innerHTML = `
           <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-          <span class="btn-install-text">Aura Terpasang</span>
+          <span class="btn-install-text">Mirave Terpasang</span>
         `;
         this.topbarInstallBtn.classList.add('installed');
       }
       if (window.ui) {
-        window.ui.showToast('Aura berhasil dipasang di layar utama perangkat Anda!', 'info');
+        window.ui.showToast('Mirave berhasil dipasang di layar utama perangkat Anda!', 'info');
       }
     });
 
@@ -133,7 +133,7 @@ class PWAInstaller {
       const choice = await this.deferredPrompt.userChoice;
       console.log('[PWA] User choice:', choice.outcome);
       if (choice.outcome === 'accepted') {
-        if (window.ui) window.ui.showToast('Memasang Aura di perangkat Anda...', 'info');
+        if (window.ui) window.ui.showToast('Memasang Mirave di perangkat Anda...', 'info');
         if (this.mobileBanner) this.mobileBanner.style.display = 'none';
       }
       this.deferredPrompt = null;
@@ -146,7 +146,7 @@ class PWAInstaller {
     } else {
       // Already installed or Desktop non-prompting browser
       if (this.isStandalone) {
-        if (window.ui) window.ui.showToast('Aura sudah berjalan dalam mode aplikasi penuh.', 'info');
+        if (window.ui) window.ui.showToast('Mirave sudah berjalan dalam mode aplikasi penuh.', 'info');
       } else {
         // Fallback: Guide user to browser menu
         if (window.ui) {

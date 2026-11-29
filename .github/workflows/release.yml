@@ -1,4 +1,4 @@
-name: Release Aura Music
+name: Release Mirave Music
 
 on:
   push:
@@ -15,17 +15,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Package Aura-Music.zip
+      - name: Package Mirave-Music.zip
         run: |
-          mkdir -p dist/Aura-Music
-          cp -r server.js package.json package-lock.json start.bat start.sh README.md public dist/Aura-Music/
+          mkdir -p dist/Mirave-Music
+          cp -r server.js package.json package-lock.json start.bat start.sh README.md public dist/Mirave-Music/
           cd dist
-          zip -r ../Aura-Music.zip Aura-Music
+          zip -r ../Mirave-Music.zip Mirave-Music
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" Aura-Music.zip \
-            --title "Aura Music ${GITHUB_REF_NAME}" \
-            --notes "Download **Aura-Music.zip**, ekstrak foldernya, lalu jalankan \`start.bat\` (Windows) atau \`start.sh\` (Linux/Mac)."
+          gh release create "${GITHUB_REF_NAME}" Mirave-Music.zip \
+            --title "Mirave Music ${GITHUB_REF_NAME}" \
+            --notes "Download **Mirave-Music.zip**, ekstrak foldernya, lalu jalankan \`start.bat\` (Windows) atau \`start.sh\` (Linux/Mac)."

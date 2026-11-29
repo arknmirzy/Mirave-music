@@ -1,9 +1,9 @@
 @echo off
-title Aura Music Player
+title Mirave Music Player
 cd /d "%~dp0"
 
 echo ======================================================
-echo   AURA MUSIC PLAYER (PC ^& HP)
+echo   MIRAVE MUSIC PLAYER (PC ^& HP)
 echo ======================================================
 echo.
 

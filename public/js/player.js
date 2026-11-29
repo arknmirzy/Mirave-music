@@ -677,7 +677,7 @@ class AudioPlayer {
 
     if (this.scArtImg) this.scArtImg.src = thumb;
     if (this.scTitle) this.scTitle.textContent = song.title || 'Pilih Lagu';
-    if (this.scArtist) this.scArtist.textContent = song.artist || 'Aura Sound System';
+    if (this.scArtist) this.scArtist.textContent = song.artist || 'Mirave Sound System';
 
     const engineText = song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music';
     if (this.scEngineBadge) this.scEngineBadge.textContent = engineText;
@@ -765,7 +765,7 @@ class AudioPlayer {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: song.title,
       artist: song.artist,
-      album: 'Aura Music',
+      album: 'Mirave Music',
       artwork: [
         { src: thumbUrl, sizes: '192x192', type: 'image/png' },
         { src: thumbUrl, sizes: '512x512', type: 'image/png' },
@@ -1190,7 +1190,7 @@ class AudioPlayer {
       btnShare.addEventListener('click', () => {
         const cur = this.currentSong;
         if (cur) {
-          const text = `${cur.title} - ${cur.artist} • Dengarkan di Aura`;
+          const text = `${cur.title} - ${cur.artist} • Dengarkan di Mirave`;
           if (navigator.clipboard) {
             navigator.clipboard.writeText(text).then(() => {
               if (window.ui) window.ui.showToast('Info lagu disalin ke clipboard!');
