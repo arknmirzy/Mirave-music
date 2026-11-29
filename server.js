@@ -430,6 +430,44 @@ app.get('/api/lyrics', async (req, res) => {
 });
 
 // ----------------------------------------------------
+// 4b. IMAGE PROXY (For Canvas Album Color Extraction)
+// ----------------------------------------------------
+const ALLOWED_IMAGE_HOSTS = new Set([
+  'i.ytimg.com',
+  'i9.ytimg.com',
+  'img.youtube.com',
+  'yt3.ggpht.com',
+  'lh3.googleusercontent.com'
+]);
+
+app.get('/api/image-proxy', async (req, res) => {
+  const rawUrl = req.query.url;
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return res.status(400).json({ error: 'Missing url parameter' });
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) {
+      return res.status(403).json({ error: 'Image host not allowed' });
+    }
+    const imgRes = await fetch(parsed.toString(), {
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    if (!imgRes.ok) {
+      return res.status(imgRes.status).end();
+    }
+    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to proxy image' });
+  }
+});
+
+// ----------------------------------------------------
 // 5. NETWORK INFO & QR CODE (For Easy Mobile Pairing)
 // ----------------------------------------------------
 app.get('/api/network-info', async (req, res) => {

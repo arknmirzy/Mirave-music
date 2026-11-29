@@ -192,12 +192,20 @@ class UIManager {
     const desc = document.getElementById('detail-desc');
     const count = document.getElementById('detail-track-count');
     const delBtn = document.getElementById('btn-detail-delete-playlist');
+    const changeCoverBtn = document.getElementById('btn-detail-change-cover');
+    const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
     const tracklist = document.getElementById('detail-tracklist');
 
-    if (cover) cover.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#ffffff;"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+    if (cover) {
+      cover.classList.remove('editable-cover');
+      cover.onclick = null;
+      cover.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#ffffff;"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+    }
     if (title) title.textContent = 'Lagu yang Disukai';
     if (desc) desc.textContent = 'Koleksi seluruh lagu favorit Anda yang tersimpan di perangkat ini.';
     if (delBtn) delBtn.style.display = 'none';
+    if (changeCoverBtn) changeCoverBtn.style.display = 'none';
+    if (resetCoverBtn) resetCoverBtn.style.display = 'none';
 
     const songs = window.library.getLikedSongs();
     if (count) count.textContent = `${songs.length} lagu`;
@@ -223,12 +231,67 @@ class UIManager {
     const desc = document.getElementById('detail-desc');
     const count = document.getElementById('detail-track-count');
     const delBtn = document.getElementById('btn-detail-delete-playlist');
+    const changeCoverBtn = document.getElementById('btn-detail-change-cover');
+    const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
+    const coverInput = document.getElementById('playlist-cover-input');
     const tracklist = document.getElementById('detail-tracklist');
 
-    if (cover) cover.innerHTML = `<svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
+    const renderCover = (coverUrl) => {
+      if (!cover) return;
+      cover.classList.add('editable-cover');
+      const imgOrIcon = coverUrl
+        ? `<img src="${coverUrl}" alt="Playlist Cover" class="detail-cover-img">`
+        : `<svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
+      cover.innerHTML = `${imgOrIcon}<div class="cover-edit-overlay"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>Ubah Foto</span></div>`;
+    };
+
+    renderCover(pl.cover);
     if (title) title.textContent = pl.name;
     if (desc) desc.textContent = `Dibuat pada ${new Date(pl.createdAt).toLocaleDateString('id-ID')}`;
     if (count) count.textContent = `${pl.songs.length} lagu`;
+
+    const triggerCoverPicker = () => {
+      if (coverInput) {
+        coverInput.value = '';
+        coverInput.click();
+      }
+    };
+
+    if (cover) cover.onclick = triggerCoverPicker;
+    if (changeCoverBtn) {
+      changeCoverBtn.style.display = 'flex';
+      changeCoverBtn.onclick = triggerCoverPicker;
+    }
+    if (resetCoverBtn) {
+      resetCoverBtn.style.display = pl.cover ? 'flex' : 'none';
+      resetCoverBtn.onclick = () => {
+        window.library.updatePlaylistCover(pl.id, null);
+        renderCover(null);
+        resetCoverBtn.style.display = 'none';
+        this.updateSidebarPlaylists();
+        this.updateLibraryView();
+        this.showToast('Foto playlist direset ke default.');
+      };
+    }
+
+    if (coverInput) {
+      coverInput.onchange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await this.compressPlaylistImage(file, 512);
+          window.library.updatePlaylistCover(pl.id, dataUrl);
+          renderCover(dataUrl);
+          if (resetCoverBtn) resetCoverBtn.style.display = 'flex';
+          this.updateSidebarPlaylists();
+          this.updateLibraryView();
+          this.showToast('Foto playlist berhasil diperbarui!');
+        } catch (err) {
+          console.error(err);
+          this.showToast('Gagal memproses gambar.', 'error');
+        }
+      };
+    }
 
     if (delBtn) {
       delBtn.style.display = 'flex';
@@ -618,7 +681,18 @@ class UIManager {
     playlists.forEach(pl => {
       const li = document.createElement('li');
       li.className = `playlist-item ${this.activePlaylistId === pl.id ? 'active' : ''}`;
-      li.textContent = pl.name;
+      if (pl.cover) {
+        const img = document.createElement('img');
+        img.src = pl.cover;
+        img.alt = '';
+        img.className = 'sidebar-playlist-thumb';
+        const span = document.createElement('span');
+        span.textContent = pl.name;
+        li.appendChild(img);
+        li.appendChild(span);
+      } else {
+        li.textContent = pl.name;
+      }
       li.addEventListener('click', () => {
         this.openPlaylistDetail(pl.id);
       });
@@ -640,9 +714,12 @@ class UIManager {
       playlists.forEach(pl => {
         const card = document.createElement('div');
         card.className = 'music-card';
+        const thumbMarkup = pl.cover
+          ? `<img src="${pl.cover}" alt="${pl.name}" loading="lazy">`
+          : `<svg viewBox="0 0 24 24" style="width:48px;height:48px;fill:#b3b3b3;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
         card.innerHTML = `
           <div class="card-thumb-wrap" style="background:#282828; display:flex; align-items:center; justify-content:center;">
-            <svg viewBox="0 0 24 24" style="width:48px;height:48px;fill:#b3b3b3;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+            ${thumbMarkup}
             <button class="card-play-btn" title="Putar">
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
             </button>
@@ -810,17 +887,128 @@ class UIManager {
       closeAddModal.addEventListener('click', () => this.closeModal('modal-add-to-playlist'));
     }
 
-    // Equalizer Modal
+    // Equalizer & Audio FX Modal
     const btnOpenEQ = document.getElementById('btn-equalizer-modal');
+    const btnOpenFsFX = document.getElementById('fs-fx-btn');
     const closeEQ = document.getElementById('btn-close-eq-modal');
-    if (btnOpenEQ) {
-      btnOpenEQ.addEventListener('click', () => {
-        this.openModal('modal-equalizer');
+
+    const syncFXUI = () => {
+      const fx = window.player?.fxState;
+      if (!fx) return;
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      };
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+      const setCheck = (id, checked) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = !!checked;
+      };
+
+      setVal('fx-speed', fx.speed);
+      setText('fx-val-speed', `${Number(fx.speed).toFixed(2)}x`);
+      setVal('fx-pitch', fx.pitch);
+      setText('fx-val-pitch', fx.linkSpeedPitch ? 'Linked' : `${fx.pitch > 0 ? '+' : ''}${fx.pitch} st`);
+      const pitchSlider = document.getElementById('fx-pitch');
+      if (pitchSlider) pitchSlider.disabled = !!fx.linkSpeedPitch;
+
+      setVal('fx-reverb', fx.reverb);
+      setText('fx-val-reverb', `${fx.reverb}%`);
+      setVal('fx-decay', fx.reverbDecay);
+      setText('fx-val-decay', `${Number(fx.reverbDecay).toFixed(1)}s`);
+      setVal('fx-bass', fx.bassBoost);
+      setText('fx-val-bass', `${fx.bassBoost > 0 ? '+' : ''}${fx.bassBoost} dB`);
+      setVal('fx-treble', fx.trebleBoost);
+      setText('fx-val-treble', `${fx.trebleBoost > 0 ? '+' : ''}${fx.trebleBoost} dB`);
+      setVal('fx-lowpass', fx.lowpass);
+      setText('fx-val-lowpass', fx.lowpass >= 19500 ? 'Off' : `${fx.lowpass} Hz`);
+
+      setCheck('fx-link-pitch', fx.linkSpeedPitch);
+      setCheck('fx-8d', fx.spatial8d);
+      setCheck('fx-ambient-bg', fx.ambientBg);
+
+      document.querySelectorAll('.fx-preset-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.fxPreset === fx.fxPreset);
       });
-    }
-    if (closeEQ) {
-      closeEQ.addEventListener('click', () => this.closeModal('modal-equalizer'));
-    }
+    };
+
+    const openFXModal = () => {
+      syncFXUI();
+      this.openModal('modal-equalizer');
+    };
+
+    if (btnOpenEQ) btnOpenEQ.addEventListener('click', openFXModal);
+    if (btnOpenFsFX) btnOpenFsFX.addEventListener('click', openFXModal);
+    if (closeEQ) closeEQ.addEventListener('click', () => this.closeModal('modal-equalizer'));
+
+    // FX Tabs
+    document.querySelectorAll('.fx-tab-btn').forEach(tab => {
+      tab.addEventListener('click', (e) => {
+        const target = e.currentTarget.dataset.fxTab;
+        document.querySelectorAll('.fx-tab-btn').forEach(t => t.classList.toggle('active', t.dataset.fxTab === target));
+        document.getElementById('fx-panel-fx')?.classList.toggle('active', target === 'fx');
+        document.getElementById('fx-panel-eq')?.classList.toggle('active', target === 'eq');
+      });
+    });
+
+    // FX Presets
+    document.querySelectorAll('.fx-preset-chip').forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        const preset = e.currentTarget.dataset.fxPreset;
+        if (window.player) {
+          window.player.applyFXPreset(preset);
+          syncFXUI();
+          this.showToast(`Efek Suara: ${e.currentTarget.textContent}`);
+        }
+      });
+    });
+
+    // FX Sliders
+    const bindSlider = (id, key, parseFn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', (e) => {
+        if (!window.player) return;
+        window.player.setAudioFX({ [key]: parseFn(e.target.value), fxPreset: 'custom' });
+        syncFXUI();
+      });
+    };
+    bindSlider('fx-speed', 'speed', parseFloat);
+    bindSlider('fx-pitch', 'pitch', (v) => parseInt(v, 10));
+    bindSlider('fx-reverb', 'reverb', (v) => parseInt(v, 10));
+    bindSlider('fx-decay', 'reverbDecay', parseFloat);
+    bindSlider('fx-bass', 'bassBoost', (v) => parseInt(v, 10));
+    bindSlider('fx-treble', 'trebleBoost', (v) => parseInt(v, 10));
+    bindSlider('fx-lowpass', 'lowpass', (v) => parseInt(v, 10));
+
+    // FX Toggles
+    document.getElementById('fx-link-pitch')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.setAudioFX({ linkSpeedPitch: e.target.checked, fxPreset: 'custom' });
+      syncFXUI();
+    });
+    document.getElementById('fx-8d')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.setAudioFX({ spatial8d: e.target.checked, fxPreset: 'custom' });
+      syncFXUI();
+    });
+    document.getElementById('fx-ambient-bg')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.setAudioFX({ ambientBg: e.target.checked });
+      window.player._lastAmbientThumb = null;
+      window.player.updateAmbientAlbumTheme(window.player.currentSong?.thumbnail || '');
+    });
+
+    // Reset FX
+    document.getElementById('btn-reset-fx')?.addEventListener('click', () => {
+      if (!window.player) return;
+      window.player.resetAudioFX();
+      syncFXUI();
+      this.showToast('Semua efek suara direset ke Normal.');
+    });
 
     document.querySelectorAll('.eq-preset-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -967,6 +1155,27 @@ class UIManager {
       toast.style.transition = 'all 0.25s ease';
       setTimeout(() => toast.remove(), 250);
     }, 2800);
+  }
+  compressPlaylistImage(file, maxSize = 512) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1);
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 }
 

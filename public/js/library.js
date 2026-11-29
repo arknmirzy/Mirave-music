@@ -23,7 +23,18 @@ class MusicLibrary {
       volume: 0.8,
       repeat: 'off',
       shuffle: false,
-      eqPreset: 'flat'
+      eqPreset: 'flat',
+      speed: 1.0,
+      pitch: 0,
+      linkSpeedPitch: false,
+      reverb: 0,
+      reverbDecay: 2.2,
+      bassBoost: 0,
+      trebleBoost: 0,
+      lowpass: 20000,
+      spatial8d: false,
+      fxPreset: 'normal',
+      ambientBg: true
     });
   }
 
@@ -127,6 +138,18 @@ class MusicLibrary {
   deletePlaylist(id) {
     this.playlists = this.playlists.filter(p => p.id !== id);
     this.save(this.STORAGE_KEYS.PLAYLISTS, this.playlists);
+  }
+
+  updatePlaylistCover(playlistId, coverDataUrl) {
+    const pl = this.getPlaylist(playlistId);
+    if (!pl) return false;
+    if (coverDataUrl) {
+      pl.cover = coverDataUrl;
+    } else {
+      delete pl.cover;
+    }
+    this.save(this.STORAGE_KEYS.PLAYLISTS, this.playlists);
+    return true;
   }
 
   addSongToPlaylist(playlistId, song) {

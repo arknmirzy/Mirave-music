@@ -25,8 +25,39 @@ class AudioPlayer {
     this.lowFilter = null;
     this.midFilter = null;
     this.highFilter = null;
+    this.fxBassFilter = null;
+    this.fxTrebleFilter = null;
+    this.fxLowpassFilter = null;
+    this.fxConvolver = null;
+    this.fxDryGain = null;
+    this.fxWetGain = null;
+    this.fxPanner = null;
+    this.fxPannerLfo = null;
+    this.fxPannerDepth = null;
+    this.fxPitchDry = null;
+    this.fxPitchWet = null;
+    this.fxPitchLfo1 = null;
+    this.fxPitchLfo2 = null;
+    this.fxPitchMod1 = null;
+    this.fxPitchMod2 = null;
     this.visualizerActive = false;
     this.visAnimFrame = null;
+
+    // Audio FX State (Speed, Pitch, Reverb, etc.)
+    this.fxState = {
+      speed: 1.0,
+      pitch: 0,
+      linkSpeedPitch: false,
+      reverb: 0,
+      reverbDecay: 2.2,
+      bassBoost: 0,
+      trebleBoost: 0,
+      lowpass: 20000,
+      spatial8d: false,
+      fxPreset: 'normal',
+      ambientBg: true
+    };
+    this._lastAmbientThumb = null;
 
     // Ambient Player Visualizer & High-precision Lyrics Sync
     this.ambientCanvas = null;
@@ -154,6 +185,21 @@ class AudioPlayer {
     this.setVolume(s.volume !== undefined ? s.volume : 0.8);
     this.setRepeat(s.repeat || 'off', false);
     if (s.shuffle) this.toggleShuffle(false);
+
+    this.fxState = {
+      speed: typeof s.speed === 'number' ? s.speed : 1.0,
+      pitch: typeof s.pitch === 'number' ? s.pitch : 0,
+      linkSpeedPitch: !!s.linkSpeedPitch,
+      reverb: typeof s.reverb === 'number' ? s.reverb : 0,
+      reverbDecay: typeof s.reverbDecay === 'number' ? s.reverbDecay : 2.2,
+      bassBoost: typeof s.bassBoost === 'number' ? s.bassBoost : 0,
+      trebleBoost: typeof s.trebleBoost === 'number' ? s.trebleBoost : 0,
+      lowpass: typeof s.lowpass === 'number' ? s.lowpass : 20000,
+      spatial8d: !!s.spatial8d,
+      fxPreset: s.fxPreset || 'normal',
+      ambientBg: s.ambientBg !== undefined ? !!s.ambientBg : true
+    };
+    this.applyPlaybackRateAndPitch();
   }
 
   // --- Web Audio API Initialization (EQ & Spectrum) ---
@@ -182,17 +228,132 @@ class AudioPlayer {
       this.highFilter.type = 'highshelf';
       this.highFilter.frequency.value = 4000;
 
-      // Connect graph: Source -> Low -> Mid -> High -> Analyser -> Destination
+      // Extra Tone Shaping: Bass Boost, Treble & Lo-Fi Lowpass
+      this.fxBassFilter = this.audioCtx.createBiquadFilter();
+      this.fxBassFilter.type = 'lowshelf';
+      this.fxBassFilter.frequency.value = 110;
+
+      this.fxTrebleFilter = this.audioCtx.createBiquadFilter();
+      this.fxTrebleFilter.type = 'highshelf';
+      this.fxTrebleFilter.frequency.value = 6000;
+
+      this.fxLowpassFilter = this.audioCtx.createBiquadFilter();
+      this.fxLowpassFilter.type = 'lowpass';
+      this.fxLowpassFilter.frequency.value = 20000;
+      this.fxLowpassFilter.Q.value = 0.7;
+
+      // Reverb (Convolver + Dry/Wet)
+      this.fxConvolver = this.audioCtx.createConvolver();
+      this.fxConvolver.buffer = this.createReverbImpulse(this.fxState.reverbDecay || 2.2);
+      this.fxDryGain = this.audioCtx.createGain();
+      this.fxWetGain = this.audioCtx.createGain();
+      const reverbMerge = this.audioCtx.createGain();
+
+      // Dual-Delay Pitch Shifter (Bypassed when pitch === 0 or linkSpeedPitch === true)
+      const pitchInput = this.audioCtx.createGain();
+      this.fxPitchDry = this.audioCtx.createGain();
+      this.fxPitchWet = this.audioCtx.createGain();
+      const pitchMerge = this.audioCtx.createGain();
+
+      const delay1 = this.audioCtx.createDelay(0.2);
+      const delay2 = this.audioCtx.createDelay(0.2);
+      const winGain1 = this.audioCtx.createGain();
+      const winGain2 = this.audioCtx.createGain();
+
+      // Triangle windowing & sawtooth delay modulation (180 deg phase offset)
+      const bufLen = 4096;
+      const sawWave1 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
+      const sawWave2 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
+      const winWave1 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
+      const winWave2 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
+      const s1 = sawWave1.getChannelData(0);
+      const s2 = sawWave2.getChannelData(0);
+      const w1 = winWave1.getChannelData(0);
+      const w2 = winWave2.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        const p1 = i / bufLen;
+        const p2 = (p1 + 0.5) % 1;
+        s1[i] = p1;
+        s2[i] = p2;
+        w1[i] = 1 - Math.abs(2 * p1 - 1);
+        w2[i] = 1 - Math.abs(2 * p2 - 1);
+      }
+
+      const mkLoopBuf = (buf) => {
+        const src = this.audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.start();
+        return src;
+      };
+
+      this.fxPitchLfo1 = mkLoopBuf(sawWave1);
+      this.fxPitchLfo2 = mkLoopBuf(sawWave2);
+      const winLfo1 = mkLoopBuf(winWave1);
+      const winLfo2 = mkLoopBuf(winWave2);
+
+      this.fxPitchMod1 = this.audioCtx.createGain();
+      this.fxPitchMod2 = this.audioCtx.createGain();
+      this.fxPitchLfo1.connect(this.fxPitchMod1);
+      this.fxPitchLfo2.connect(this.fxPitchMod2);
+      this.fxPitchMod1.connect(delay1.delayTime);
+      this.fxPitchMod2.connect(delay2.delayTime);
+
+      winGain1.gain.value = 0;
+      winGain2.gain.value = 0;
+      winLfo1.connect(winGain1.gain);
+      winLfo2.connect(winGain2.gain);
+      this.fxPitchWinLfo1 = winLfo1;
+      this.fxPitchWinLfo2 = winLfo2;
+
+      // 8D Spatial Stereo Panner
+      this.fxPanner = this.audioCtx.createStereoPanner();
+      this.fxPannerLfo = this.audioCtx.createOscillator();
+      this.fxPannerLfo.type = 'sine';
+      this.fxPannerLfo.frequency.value = 0.18;
+      this.fxPannerDepth = this.audioCtx.createGain();
+      this.fxPannerDepth.gain.value = 0;
+      this.fxPannerLfo.connect(this.fxPannerDepth);
+      this.fxPannerDepth.connect(this.fxPanner.pan);
+      this.fxPannerLfo.start();
+
+      // Connect graph:
+      // Source -> EQ (Low -> Mid -> High) -> FX Tone (Bass -> Treble -> Lowpass)
+      // -> Reverb (Dry/Wet) -> Pitch (Dry/Wet) -> 8D Panner -> Analyser -> Destination
       this.audioSource.connect(this.lowFilter);
       this.lowFilter.connect(this.midFilter);
       this.midFilter.connect(this.highFilter);
-      this.highFilter.connect(this.analyser);
+      this.highFilter.connect(this.fxBassFilter);
+      this.fxBassFilter.connect(this.fxTrebleFilter);
+      this.fxTrebleFilter.connect(this.fxLowpassFilter);
+
+      this.fxLowpassFilter.connect(this.fxDryGain);
+      this.fxLowpassFilter.connect(this.fxConvolver);
+      this.fxConvolver.connect(this.fxWetGain);
+      this.fxDryGain.connect(reverbMerge);
+      this.fxWetGain.connect(reverbMerge);
+
+      reverbMerge.connect(pitchInput);
+      pitchInput.connect(this.fxPitchDry);
+      this.fxPitchDry.connect(pitchMerge);
+
+      pitchInput.connect(delay1);
+      pitchInput.connect(delay2);
+      delay1.connect(winGain1);
+      delay2.connect(winGain2);
+      winGain1.connect(this.fxPitchWet);
+      winGain2.connect(this.fxPitchWet);
+      this.fxPitchWet.connect(pitchMerge);
+
+      pitchMerge.connect(this.fxPanner);
+      this.fxPanner.connect(this.analyser);
       this.analyser.connect(this.audioCtx.destination);
 
-      // Restore EQ preset
+      // Restore EQ preset & Audio FX
       if (window.library) {
         this.setEqualizerPreset(window.library.getSettings().eqPreset || 'flat');
       }
+      this.applyAudioFX();
     } catch (e) {
       console.warn('Web Audio initialization error:', e);
     }
@@ -238,6 +399,258 @@ class AudioPlayer {
     }
   }
 
+  // --- Audio FX Engine (Speed, Pitch, Reverb, Bass, Treble, Lowpass, 8D) ---
+  createReverbImpulse(decaySec = 2.2) {
+    if (!this.audioCtx) return null;
+    const rate = this.audioCtx.sampleRate;
+    const length = Math.max(rate * 0.5, Math.floor(rate * decaySec));
+    const impulse = this.audioCtx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        const env = Math.pow(1 - i / length, 2.4);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+    }
+    return impulse;
+  }
+
+  applyPlaybackRateAndPitch() {
+    if (!this.audio) return;
+    const speed = Math.max(0.5, Math.min(2.0, Number(this.fxState.speed) || 1.0));
+    const preserve = !this.fxState.linkSpeedPitch;
+    this.audio.playbackRate = speed;
+    this.audio.defaultPlaybackRate = speed;
+    if ('preservesPitch' in this.audio) this.audio.preservesPitch = preserve;
+    if ('mozPreservesPitch' in this.audio) this.audio.mozPreservesPitch = preserve;
+    if ('webkitPreservesPitch' in this.audio) this.audio.webkitPreservesPitch = preserve;
+  }
+
+  applyAudioFX() {
+    this.applyPlaybackRateAndPitch();
+    if (!this.audioCtx) return;
+
+    const now = this.audioCtx.currentTime;
+    const fx = this.fxState;
+
+    if (this.fxBassFilter) {
+      this.fxBassFilter.gain.setTargetAtTime(fx.bassBoost || 0, now, 0.03);
+    }
+    if (this.fxTrebleFilter) {
+      this.fxTrebleFilter.gain.setTargetAtTime(fx.trebleBoost || 0, now, 0.03);
+    }
+    if (this.fxLowpassFilter) {
+      this.fxLowpassFilter.frequency.setTargetAtTime(
+        Math.max(400, Math.min(20000, fx.lowpass || 20000)),
+        now,
+        0.04
+      );
+    }
+
+    // Reverb dry/wet mix
+    const wet = Math.max(0, Math.min(1, (fx.reverb || 0) / 100));
+    if (this.fxDryGain && this.fxWetGain) {
+      this.fxDryGain.gain.setTargetAtTime(1 - wet * 0.4, now, 0.04);
+      this.fxWetGain.gain.setTargetAtTime(wet * 0.9, now, 0.04);
+    }
+
+    // 8D Spatial Pan
+    if (this.fxPannerDepth && this.fxPanner) {
+      if (fx.spatial8d) {
+        this.fxPannerDepth.gain.setTargetAtTime(0.85, now, 0.1);
+      } else {
+        this.fxPannerDepth.gain.setTargetAtTime(0, now, 0.08);
+        this.fxPanner.pan.setTargetAtTime(0, now, 0.08);
+      }
+    }
+
+    // Granular Pitch Shifter (active only when pitch != 0 and !linkSpeedPitch)
+    const semitones = fx.linkSpeedPitch ? 0 : (Number(fx.pitch) || 0);
+    if (this.fxPitchDry && this.fxPitchWet && this.fxPitchLfo1 && this.fxPitchLfo2 && this.fxPitchMod1 && this.fxPitchMod2) {
+      if (semitones === 0) {
+        this.fxPitchDry.gain.setTargetAtTime(1, now, 0.03);
+        this.fxPitchWet.gain.setTargetAtTime(0, now, 0.03);
+      } else {
+        const pitchRatio = Math.pow(2, semitones / 12);
+        const shiftFactor = pitchRatio - 1;
+        const grainDur = 0.075; // 75ms window
+        const lfoFreq = Math.abs(shiftFactor) / grainDur;
+        const modGain = shiftFactor >= 0 ? -grainDur : grainDur;
+
+        // Playback rate of BufferSource drives LFO frequency
+        const baseRate = (this.audioCtx.sampleRate / 4096) * lfoFreq;
+        this.fxPitchLfo1.playbackRate.setTargetAtTime(baseRate, now, 0.02);
+        this.fxPitchLfo2.playbackRate.setTargetAtTime(baseRate, now, 0.02);
+        if (this.fxPitchWinLfo1 && this.fxPitchWinLfo2) {
+          this.fxPitchWinLfo1.playbackRate.setTargetAtTime(baseRate, now, 0.02);
+          this.fxPitchWinLfo2.playbackRate.setTargetAtTime(baseRate, now, 0.02);
+        }
+        this.fxPitchMod1.gain.setTargetAtTime(modGain, now, 0.02);
+        this.fxPitchMod2.gain.setTargetAtTime(modGain, now, 0.02);
+
+        this.fxPitchDry.gain.setTargetAtTime(0, now, 0.03);
+        this.fxPitchWet.gain.setTargetAtTime(1, now, 0.03);
+      }
+    }
+  }
+
+  setAudioFX(partial, save = true) {
+    const prevDecay = this.fxState.reverbDecay;
+    this.fxState = { ...this.fxState, ...partial };
+    if (partial.reverbDecay !== undefined && partial.reverbDecay !== prevDecay && this.fxConvolver) {
+      this.fxConvolver.buffer = this.createReverbImpulse(this.fxState.reverbDecay);
+    }
+    this.applyAudioFX();
+    if (save && window.library) {
+      window.library.updateSettings(partial);
+    }
+  }
+
+  applyFXPreset(presetName) {
+    const presets = {
+      normal: {
+        speed: 1.0, pitch: 0, linkSpeedPitch: false,
+        reverb: 0, reverbDecay: 2.2, bassBoost: 0, trebleBoost: 0,
+        lowpass: 20000, spatial8d: false, fxPreset: 'normal'
+      },
+      slowed: {
+        speed: 0.85, pitch: 0, linkSpeedPitch: true,
+        reverb: 45, reverbDecay: 3.0, bassBoost: 3, trebleBoost: -1,
+        lowpass: 14000, spatial8d: false, fxPreset: 'slowed'
+      },
+      nightcore: {
+        speed: 1.22, pitch: 0, linkSpeedPitch: true,
+        reverb: 12, reverbDecay: 1.5, bassBoost: 2, trebleBoost: 4,
+        lowpass: 20000, spatial8d: false, fxPreset: 'nightcore'
+      },
+      '8d': {
+        speed: 1.0, pitch: 0, linkSpeedPitch: false,
+        reverb: 28, reverbDecay: 2.4, bassBoost: 2, trebleBoost: 1,
+        lowpass: 20000, spatial8d: true, fxPreset: '8d'
+      },
+      lofi: {
+        speed: 0.94, pitch: 0, linkSpeedPitch: true,
+        reverb: 30, reverbDecay: 2.0, bassBoost: 4, trebleBoost: -4,
+        lowpass: 1900, spatial8d: false, fxPreset: 'lofi'
+      }
+    };
+    const cfg = presets[presetName] || presets.normal;
+    this.setAudioFX(cfg, true);
+    return cfg;
+  }
+
+  resetAudioFX() {
+    return this.applyFXPreset('normal');
+  }
+
+  // --- Dynamic Album Color Background ---
+  updateAmbientAlbumTheme(thumbUrl) {
+    const root = document.documentElement;
+    const resetColors = () => {
+      root.style.setProperty('--album-rgb-1', '22, 22, 30');
+      root.style.setProperty('--album-rgb-2', '10, 10, 14');
+      document.body.classList.remove('album-ambient-active');
+    };
+
+    if (!this.fxState.ambientBg || !thumbUrl || thumbUrl.includes('cover-placeholder')) {
+      resetColors();
+      return;
+    }
+
+    if (this._lastAmbientThumb === thumbUrl) return;
+    this._lastAmbientThumb = thumbUrl;
+
+    const srcUrl = thumbUrl.startsWith('http')
+      ? `${window.API_BASE || ''}/api/image-proxy?url=${encodeURIComponent(thumbUrl)}`
+      : thumbUrl;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const size = 32;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+
+        const buckets = new Map();
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+          if (a < 128) continue;
+
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const lum = (max + min) / 2;
+          if (lum < 22 || lum > 235) continue;
+
+          const sat = max === min ? 0 : (max - min) / (lum > 127 ? (510 - max - min) : (max + min));
+          const qr = Math.round(r / 24) * 24;
+          const qg = Math.round(g / 24) * 24;
+          const qb = Math.round(b / 24) * 24;
+          const key = `${qr},${qg},${qb}`;
+
+          const weight = 1 + sat * 4.5;
+          const entry = buckets.get(key) || { r: 0, g: 0, b: 0, weight: 0, count: 0 };
+          entry.r += r;
+          entry.g += g;
+          entry.b += b;
+          entry.weight += weight;
+          entry.count += 1;
+          buckets.set(key, entry);
+        }
+
+        if (buckets.size === 0) {
+          resetColors();
+          return;
+        }
+
+        const sorted = Array.from(buckets.values()).sort((a, b) => b.weight - a.weight);
+        const clampColor = (entry) => {
+          let r = Math.round(entry.r / entry.count);
+          let g = Math.round(entry.g / entry.count);
+          let b = Math.round(entry.b / entry.count);
+          // Keep background rich and readable (avoid overly bright neon wash)
+          const maxC = Math.max(r, g, b);
+          if (maxC > 210) {
+            const scale = 210 / maxC;
+            r = Math.round(r * scale);
+            g = Math.round(g * scale);
+            b = Math.round(b * scale);
+          }
+          return [r, g, b];
+        };
+
+        const c1 = clampColor(sorted[0]);
+        let c2 = c1;
+        for (let i = 1; i < sorted.length; i++) {
+          const cand = clampColor(sorted[i]);
+          const dist = Math.abs(cand[0] - c1[0]) + Math.abs(cand[1] - c1[1]) + Math.abs(cand[2] - c1[2]);
+          if (dist > 90) {
+            c2 = cand;
+            break;
+          }
+        }
+        if (c2 === c1) {
+          c2 = [Math.round(c1[0] * 0.55), Math.round(c1[1] * 0.55), Math.round(c1[2] * 0.55)];
+        }
+
+        root.style.setProperty('--album-rgb-1', `${c1[0]}, ${c1[1]}, ${c1[2]}`);
+        root.style.setProperty('--album-rgb-2', `${c2[0]}, ${c2[1]}, ${c2[2]}`);
+        document.body.classList.add('album-ambient-active');
+      } catch (err) {
+        resetColors();
+      }
+    };
+    img.onerror = () => resetColors();
+    img.src = srcUrl;
+  }
+
   // --- Native HTML5 Audio Event Listeners ---
   bindAudioEvents() {
     this.audio.addEventListener('play', () => {
@@ -256,6 +669,7 @@ class AudioPlayer {
       if (this.audioCtx && this.audioCtx.state === 'suspended') {
         this.audioCtx.resume();
       }
+      this.applyPlaybackRateAndPitch();
       this.startAmbientVisualizer();
       this.startLyricsSync();
       if (this.visualizerActive) {
@@ -666,6 +1080,9 @@ class AudioPlayer {
       this.fsAmbientBg.style.backgroundImage = `url('${thumb}')`;
     }
     this.updateLikeButton(this.fsLikeBtn, song.id);
+
+    // Update Dynamic Album Color Background
+    this.updateAmbientAlbumTheme(thumb);
 
     // Update Right Drawer & Mobile Sound Card
     this.updateSoundCardUI(song);
