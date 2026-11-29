@@ -22,8 +22,16 @@ const searchCache = new Map();    // queryKey -> { data, expiresAt }
 const lyricsCache = new Map();    // trackKey -> { syncedLyrics, plainLyrics }
 const trendingCache = { data: null, expiresAt: 0 };
 
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '64kb' }));
 // Disable caching in development so browser always gets the newest CSS/JS immediately
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: 0,
@@ -55,7 +63,7 @@ function getLocalNetworkIp() {
 // ----------------------------------------------------
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
-  if (!videoId || typeof videoId !== 'string' || videoId.length < 5) {
+  if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
 
@@ -738,16 +746,23 @@ app.get('/api/image-proxy', async (req, res) => {
       return res.status(403).json({ error: 'Image host not allowed' });
     }
     const imgRes = await fetch(parsed.toString(), {
-      headers: { 'User-Agent': 'Mozilla/5.0' }
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(8000)
     });
     if (!imgRes.ok) {
       return res.status(imgRes.status).end();
     }
-    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+    const contentType = imgRes.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return res.status(415).json({ error: 'Upstream response is not an image' });
+    }
+    const buf = Buffer.from(await imgRes.arrayBuffer());
+    if (buf.length > 5 * 1024 * 1024) {
+      return res.status(413).json({ error: 'Image too large' });
+    }
     res.setHeader('Content-Type', contentType);
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    const buf = Buffer.from(await imgRes.arrayBuffer());
     res.send(buf);
   } catch (err) {
     res.status(500).json({ error: 'Failed to proxy image' });
