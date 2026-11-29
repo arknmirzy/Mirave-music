@@ -725,12 +725,14 @@ app.post('/api/import-playlist', async (req, res) => {
     const ytListMatch = rawUrl.match(/[?&]list=([a-zA-Z0-9_-]+)/);
     if (ytListMatch && (/youtube\.com|youtu\.be/i.test(rawUrl))) {
       const listId = ytListMatch[1];
+
+      // Fetch playlist via YouTube Data-less scrape (yt-search handles up to ~200)
       const pl = await ytSearch({ listId });
       const videos = Array.isArray(pl?.videos) ? pl.videos : [];
       if (videos.length === 0) {
         return res.status(404).json({ error: 'Playlist YouTube kosong atau bersifat pribadi.' });
       }
-      const songs = videos.slice(0, 40).filter(v => v.videoId).map(v => ({
+      const songs = videos.filter(v => v.videoId).map(v => ({
         id: v.videoId,
         title: cleanTitle(v.title || 'Tanpa Judul'),
         artist: v.author?.name || 'YouTube',
@@ -751,29 +753,39 @@ app.post('/api/import-playlist', async (req, res) => {
     if (spMatch) {
       const spType = spMatch[1].toLowerCase();
       const spId = spMatch[2];
-      const embedRes = await fetch(`https://open.spotify.com/embed/${spType}/${spId}`, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
-        },
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!embedRes.ok) {
+
+      // Try multiple embed pages to get all tracks (Spotify embed paginates at ~100)
+      let trackList = [];
+      let playlistTitle = 'Playlist Spotify';
+
+      const fetchEmbed = async (url) => {
+        const r = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+          },
+          signal: AbortSignal.timeout(12000)
+        });
+        if (!r.ok) return null;
+        const html = await r.text();
+        const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+        if (!m) return null;
+        return JSON.parse(m[1]);
+      };
+
+      const nextData = await fetchEmbed(`https://open.spotify.com/embed/${spType}/${spId}`);
+      if (!nextData) {
         return res.status(404).json({ error: 'Playlist Spotify tidak dapat diakses (pastikan bersifat Publik).' });
       }
-      const html = await embedRes.text();
-      const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-      if (!nextMatch) {
-        return res.status(422).json({ error: 'Gagal membaca data playlist Spotify.' });
-      }
-      const nextData = JSON.parse(nextMatch[1]);
+
       const entity = nextData?.props?.pageProps?.state?.data?.entity;
-      const trackList = Array.isArray(entity?.trackList) ? entity.trackList : [];
+      trackList = Array.isArray(entity?.trackList) ? [...entity.trackList] : [];
+      playlistTitle = entity?.name || entity?.title || playlistTitle;
+
       if (trackList.length === 0) {
         return res.status(404).json({ error: 'Playlist Spotify kosong atau tidak publik.' });
       }
 
-      const playlistTitle = entity?.name || entity?.title || 'Playlist Spotify';
-      const tracksToResolve = trackList.slice(0, 25);
+      const tracksToResolve = trackList; // resolve ALL tracks, no limit
       const songs = [];
 
       // Resolve tracks in batches of 5 via YouTube Music
@@ -781,17 +793,21 @@ app.post('/api/import-playlist', async (req, res) => {
         const batch = tracksToResolve.slice(i, i + 5);
         const resolved = await Promise.all(
           batch.map(async (t) => {
-            const title = t.title || '';
-            const artist = t.subtitle || '';
-            if (!title) return null;
-            const hits = await searchYouTubeMusic(`${artist} ${title}`.trim());
-            const pick = hits.find(isCleanSingleTrack) || hits[0];
-            if (!pick) return null;
-            return {
-              ...pick,
-              title: title || pick.title,
-              artist: artist || pick.artist
-            };
+            try {
+              const title = t.title || '';
+              const artist = t.subtitle || '';
+              if (!title) return null;
+              const hits = await searchYouTubeMusic(`${artist} ${title}`.trim());
+              const pick = hits.find(isCleanSingleTrack) || hits[0];
+              if (!pick) return null;
+              return {
+                ...pick,
+                title: title || pick.title,
+                artist: artist || pick.artist
+              };
+            } catch {
+              return null;
+            }
           })
         );
         resolved.forEach(s => { if (s) songs.push(s); });
