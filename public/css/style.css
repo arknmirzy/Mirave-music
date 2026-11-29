@@ -3269,12 +3269,17 @@ body.theme-liquid-glass .spotify-layout {
 body.theme-liquid-glass .sidebar,
 body.theme-liquid-glass .main-container,
 body.theme-liquid-glass .right-drawer {
-  position: relative;
-  background: linear-gradient(145deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.03) 38%,
-    rgba(12, 16, 30, 0.18) 72%,
-    rgba(255, 255, 255, 0.09) 100%) !important;
+  background:
+    linear-gradient(125deg,
+      rgba(255, 255, 255, 0.20) 0%,
+      rgba(255, 255, 255, 0.04) 24%,
+      transparent 48%,
+      rgba(255, 255, 255, 0.07) 100%),
+    linear-gradient(145deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 38%,
+      rgba(12, 16, 30, 0.18) 72%,
+      rgba(255, 255, 255, 0.09) 100%) !important;
   backdrop-filter: blur(44px) saturate(240%) contrast(1.06) brightness(1.12);
   -webkit-backdrop-filter: blur(44px) saturate(240%) contrast(1.06) brightness(1.12);
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
@@ -3284,31 +3289,6 @@ body.theme-liquid-glass .right-drawer {
     inset 0 -1.5px 2px rgba(255, 255, 255, 0.18),
     inset 0 0 32px rgba(255, 255, 255, 0.05),
     0 20px 56px rgba(0, 0, 0, 0.36);
-}
-
-body.theme-liquid-glass .sidebar::before,
-body.theme-liquid-glass .main-container::before,
-body.theme-liquid-glass .right-drawer::before,
-body.theme-liquid-glass .player-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(125deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.05) 22%,
-    transparent 48%,
-    rgba(255, 255, 255, 0.07) 100%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-body.theme-liquid-glass .sidebar > *,
-body.theme-liquid-glass .main-container > *,
-body.theme-liquid-glass .right-drawer > *,
-body.theme-liquid-glass .player-bar > * {
-  position: relative;
-  z-index: 1;
 }
 
 @media (min-width: 769px) {
@@ -3335,12 +3315,17 @@ body.theme-liquid-glass .player-bar > * {
 body.theme-liquid-glass .player-bar,
 body.theme-liquid-glass .mobile-mini-player,
 body.theme-liquid-glass .mobile-bottom-nav {
-  position: relative;
-  background: linear-gradient(135deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.04) 45%,
-    rgba(12, 16, 30, 0.2) 75%,
-    rgba(255, 255, 255, 0.13) 100%) !important;
+  background:
+    linear-gradient(125deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.04) 24%,
+      transparent 48%,
+      rgba(255, 255, 255, 0.08) 100%),
+    linear-gradient(135deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      rgba(12, 16, 30, 0.2) 75%,
+      rgba(255, 255, 255, 0.13) 100%) !important;
   backdrop-filter: blur(48px) saturate(250%) contrast(1.06) brightness(1.14);
   -webkit-backdrop-filter: blur(48px) saturate(250%) contrast(1.06) brightness(1.14);
   border: 1px solid rgba(255, 255, 255, 0.34) !important;
