@@ -18,12 +18,25 @@ Cukup klik dua kali (double click) file **`start.bat`**.
 - Browser akan langsung terbuka ke `http://localhost:3000`.
 
 ### 2. Di Linux / macOS
-Buka terminal di folder ini, lalu jalankan perintah:
+Pastikan **Node.js (>= 18)** sudah terpasang (cek dengan `node -v`). Jika belum:
+- **Ubuntu/Debian:** `sudo apt update && sudo apt install -y nodejs npm`
+- **Fedora:** `sudo dnf install -y nodejs npm`
+- **Arch Linux:** `sudo pacman -S nodejs npm`
+- **macOS (Homebrew):** `brew install node`
+
+Lalu buka terminal, clone repositori ini (jika belum), dan jalankan:
 ```bash
+git clone https://github.com/arknmirzy/Mirave-music.git
+cd Mirave-music
 chmod +x start.sh
 ./start.sh
 ```
-Browser akan otomatis terbuka menampilkan aplikasi pemutar musik.
+Atau jalankan secara manual tanpa skrip:
+```bash
+npm install
+npm start
+```
+Setelah server aktif, browser akan otomatis terbuka ke **`http://localhost:3000`** (jika tidak terbuka otomatis, buka alamat tersebut secara manual di browser).
 
 ---
 
