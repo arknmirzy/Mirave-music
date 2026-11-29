@@ -4221,3 +4221,10 @@ body.theme-liquid-glass.music-playing .glass-3d-grid {
     font-size: 1.5rem;
   }
 }
+
+.brand-icon-gif {
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}

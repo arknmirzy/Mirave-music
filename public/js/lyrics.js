@@ -30,17 +30,25 @@ class LyricsManager {
     const onUserScroll = () => {
       this.userInteracting = true;
       if (this.userScrollTimer) clearTimeout(this.userScrollTimer);
-      // Resume auto-scroll after 3.2 seconds of no user touch/wheel
+      // Resume auto-scroll after 2.4 seconds of no user touch/wheel
       this.userScrollTimer = setTimeout(() => {
         this.userInteracting = false;
-        if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
-          this.scrollToActiveLine(this.currentLyrics[this.activeIndex].el);
-        }
-      }, 3200);
+        this.recenter();
+      }, 2400);
     };
 
     this.lyricsContainer.addEventListener('wheel', onUserScroll, { passive: true });
     this.lyricsContainer.addEventListener('touchmove', onUserScroll, { passive: true });
+    if (this.lyricsContainer.parentElement) {
+      this.lyricsContainer.parentElement.addEventListener('wheel', onUserScroll, { passive: true });
+      this.lyricsContainer.parentElement.addEventListener('touchmove', onUserScroll, { passive: true });
+    }
+  }
+
+  recenter() {
+    if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
+      this.scrollToActiveLine(this.currentLyrics[this.activeIndex].el);
+    }
   }
 
   async loadLyrics(song) {
@@ -248,12 +256,15 @@ class LyricsManager {
   scrollToActiveLine(activeEl) {
     if (!this.lyricsContainer || !activeEl) return;
     const container = this.lyricsContainer;
-    const containerHeight = container.clientHeight;
-    const elOffsetTop = activeEl.offsetTop;
-    const elHeight = activeEl.clientHeight;
+    const parent = container.parentElement;
+    // Normal drawer scrolls on #drawer-lyrics-content (parent), Apple Zoom scrolls on #lyrics-container
+    const scrollEl = (container.scrollHeight > container.clientHeight + 4) ? container : (parent || container);
 
-    const targetTop = elOffsetTop - (containerHeight / 2) + (elHeight / 2);
-    container.scrollTo({
+    const cRect = scrollEl.getBoundingClientRect();
+    const eRect = activeEl.getBoundingClientRect();
+    const targetTop = scrollEl.scrollTop + (eRect.top - cRect.top) - (scrollEl.clientHeight / 2) + (eRect.height / 2);
+
+    scrollEl.scrollTo({
       top: Math.max(0, targetTop),
       behavior: 'smooth'
     });

@@ -379,6 +379,9 @@ class UIManager {
       if (btnQueue) btnQueue.classList.toggle('active', tabName === 'queue');
 
       if (tabName === 'queue') this.updateQueueUI();
+      if (tabName === 'lyrics' && window.lyricsManager) {
+        setTimeout(() => window.lyricsManager.recenter(), 80);
+      }
       if (tabName === 'nowplaying' && window.player) {
         window.player.updateSoundCardUI(window.player.currentSong);
       }
