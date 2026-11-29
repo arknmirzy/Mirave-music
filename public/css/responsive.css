@@ -85,7 +85,7 @@
 
   /* Track row on small laptop screens */
   .track-row {
-    grid-template-columns: 28px 40px 1fr 50px 36px;
+    grid-template-columns: 28px 40px minmax(0, 1fr) auto auto;
     gap: 8px;
     padding: 6px 8px;
   }
@@ -294,9 +294,18 @@
 
   /* Tracklist Row on Mobile (Fluid 4-column layout, zero overflow) */
   .track-row {
-    grid-template-columns: 44px 1fr 40px 32px;
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
     padding: 8px 6px;
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .track-action-col .btn-track-action {
+    padding: 4px;
+  }
+
+  .track-action-col .btn-track-action svg {
+    width: 15px;
+    height: 15px;
   }
 
   .track-num,

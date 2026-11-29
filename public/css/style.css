@@ -1223,7 +1223,7 @@ body.theme-doff-white .for-you-album-card {
 
 .track-row {
   display: grid;
-  grid-template-columns: 32px 48px 1fr 85px 56px 44px;
+  grid-template-columns: 32px 48px minmax(0, 1fr) auto auto auto;
   align-items: center;
   padding: 8px 12px;
   border-radius: var(--radius-sm);
@@ -1344,8 +1344,10 @@ body.album-ambient-active .track-source-pill.badge-yt {
 
 .track-action-col {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .btn-track-action {
@@ -3130,7 +3132,13 @@ body.theme-doff-white .modal-box input[type="url"] {
 
 .toast.toast-success {
   background: var(--accent-gradient);
+  color: #09090b;
+  font-weight: 700;
   border: none;
+}
+
+body.theme-liquid-glass .toast.toast-success {
+  color: #ffffff;
 }
 
 .toast.toast-error {
