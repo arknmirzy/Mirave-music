@@ -143,6 +143,7 @@ class LyricsManager {
 
     if (!this.lyricsContainer) return;
     this.lyricsContainer.innerHTML = '';
+    this.lyricsContainer.scrollTop = 0;
     this.currentLyrics = [];
 
     const fragment = document.createDocumentFragment();
@@ -179,6 +180,7 @@ class LyricsManager {
   renderPlainLyrics(plainText) {
     if (!this.lyricsContainer) return;
     this.lyricsContainer.innerHTML = '';
+    this.lyricsContainer.scrollTop = 0;
     this.currentLyrics = [];
 
     const lines = plainText.split('\n');

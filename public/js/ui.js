@@ -417,8 +417,58 @@ class UIManager {
       });
     }
 
+    const rightDrawer = document.getElementById('right-drawer');
+    const btnZoom = document.getElementById('btn-zoom-apple-music');
+    const btnLyricsZoom = document.getElementById('btn-lyrics-zoom');
+
+    const setAppleZoom = (enable) => {
+      if (!rightDrawer) return;
+      if (enable && !appLayout.classList.contains('drawer-open')) {
+        openDrawer('lyrics');
+      }
+      rightDrawer.classList.toggle('apple-zoom', enable);
+      document.body.classList.toggle('apple-zoom-open', enable);
+
+      const expandIcon = btnZoom?.querySelector('.icon-expand');
+      const collapseIcon = btnZoom?.querySelector('.icon-collapse');
+      if (expandIcon) expandIcon.style.display = enable ? 'none' : 'block';
+      if (collapseIcon) collapseIcon.style.display = enable ? 'block' : 'none';
+      if (btnZoom) btnZoom.classList.toggle('active', enable);
+
+      if (enable && window.player) {
+        window.player.updateSoundCardUI(window.player.currentSong);
+      }
+      setTimeout(() => {
+        if (window.lyricsManager && window.lyricsManager.activeIndex >= 0) {
+          const activeEl = window.lyricsManager.currentLyrics[window.lyricsManager.activeIndex]?.el;
+          if (activeEl) window.lyricsManager.scrollToActiveLine(activeEl);
+        }
+      }, 150);
+    };
+
+    if (btnZoom) {
+      btnZoom.addEventListener('click', () => {
+        const next = !rightDrawer?.classList.contains('apple-zoom');
+        setAppleZoom(next);
+      });
+    }
+
+    if (btnLyricsZoom) {
+      btnLyricsZoom.addEventListener('click', () => {
+        const next = !rightDrawer?.classList.contains('apple-zoom');
+        setAppleZoom(next);
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && rightDrawer?.classList.contains('apple-zoom')) {
+        setAppleZoom(false);
+      }
+    });
+
     if (btnClose) {
       btnClose.addEventListener('click', () => {
+        setAppleZoom(false);
         appLayout.classList.remove('drawer-open');
         if (btnNowPlaying) btnNowPlaying.classList.remove('active');
       });
@@ -426,6 +476,7 @@ class UIManager {
 
     if (backdrop) {
       backdrop.addEventListener('click', () => {
+        setAppleZoom(false);
         appLayout.classList.remove('drawer-open');
         if (btnNowPlaying) btnNowPlaying.classList.remove('active');
       });

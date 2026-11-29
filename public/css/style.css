@@ -3873,3 +3873,236 @@ body.theme-liquid-glass.music-playing .glass-3d-grid {
   0%   { background-position: 0 0; }
   100% { background-position: 0 56px; }
 }
+
+
+/* ==========================================================================
+   APPLE MUSIC ZOOM MODE (CARD + LYRICS) & ENHANCED DRAMATIC LYRICS
+   ========================================================================== */
+
+.drawer-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-zoom-drawer {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-zoom-drawer svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.btn-zoom-drawer:hover,
+.btn-zoom-drawer.active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.lyrics-header-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lyrics-header-meta {
+  min-width: 0;
+}
+
+.btn-lyrics-zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.btn-lyrics-zoom-pill svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.btn-lyrics-zoom-pill:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* Dramatic Active Lyric Pulse when Music is Playing */
+body.music-playing .lyric-line.active {
+  animation: lyricActivePulse 2.8s ease-in-out infinite;
+}
+
+@keyframes lyricActivePulse {
+  0%, 100% {
+    text-shadow:
+      0 2px 20px rgba(var(--album-rgb-1), 0.85),
+      0 0 36px rgba(255, 255, 255, 0.32);
+    transform: scale(1.035) translateX(5px);
+  }
+  50% {
+    text-shadow:
+      0 4px 32px rgba(var(--album-rgb-1), 1),
+      0 0 54px rgba(255, 255, 255, 0.52);
+    transform: scale(1.05) translateX(7px);
+  }
+}
+
+/* Apple Music Zoom Overlay */
+.right-drawer.apple-zoom {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  z-index: 280 !important;
+  display: grid !important;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(320px, 42%) 1fr;
+  grid-template-areas:
+    "zheader zheader"
+    "zcard zlyrics";
+  background:
+    radial-gradient(ellipse 65% 60% at 22% 40%, rgba(var(--album-rgb-1), 0.52) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 60% at 80% 65%, rgba(var(--album-rgb-2), 0.42) 0%, transparent 65%),
+    rgba(10, 10, 16, 0.88) !important;
+  backdrop-filter: blur(48px) saturate(195%) !important;
+  -webkit-backdrop-filter: blur(48px) saturate(195%) !important;
+  border: none !important;
+  animation: appleZoomIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes appleZoomIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.right-drawer.apple-zoom .drawer-drag-handle,
+.right-drawer.apple-zoom #drawer-queue-content {
+  display: none !important;
+}
+
+.right-drawer.apple-zoom .drawer-header {
+  grid-area: zheader;
+  padding: 18px 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.right-drawer.apple-zoom #drawer-nowplaying-content {
+  grid-area: zcard;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 36px;
+  overflow-y: auto;
+}
+
+.right-drawer.apple-zoom .soundcard-view-scroll {
+  width: 100%;
+  max-width: 400px;
+}
+
+.right-drawer.apple-zoom .soundcard-art-wrap {
+  max-width: 360px;
+  margin: 0 auto 16px auto;
+  border-radius: 20px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.55),
+    0 0 48px rgba(var(--album-rgb-1), 0.35);
+}
+
+.right-drawer.apple-zoom .soundcard-track-title {
+  font-size: 1.4rem;
+}
+
+.right-drawer.apple-zoom .soundcard-track-artist {
+  font-size: 1rem;
+}
+
+.right-drawer.apple-zoom #drawer-lyrics-content {
+  grid-area: zlyrics;
+  display: flex !important;
+  flex-direction: column;
+  padding: 24px 56px 24px 28px;
+  overflow: hidden;
+}
+
+.right-drawer.apple-zoom .lyrics-container {
+  flex: 1;
+  overflow-y: auto;
+  gap: 26px;
+  padding: 60px 12px 180px 12px;
+}
+
+.right-drawer.apple-zoom .lyric-line {
+  font-size: 1.65rem;
+  line-height: 1.35;
+}
+
+.right-drawer.apple-zoom .lyric-line.active {
+  font-size: 2.25rem;
+  font-weight: 900;
+}
+
+@media (max-width: 768px) {
+  .right-drawer.apple-zoom {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "zheader"
+      "zcard"
+      "zlyrics";
+  }
+
+  .right-drawer.apple-zoom #drawer-nowplaying-content {
+    padding: 12px 18px;
+    max-height: 36vh;
+  }
+
+  .right-drawer.apple-zoom .soundcard-art-wrap {
+    max-width: 150px;
+    margin-bottom: 8px;
+  }
+
+  .right-drawer.apple-zoom .soundcard-box,
+  .right-drawer.apple-zoom .soundcard-tuning-box,
+  .right-drawer.apple-zoom .soundcard-upnext-box {
+    display: none;
+  }
+
+  .right-drawer.apple-zoom #drawer-lyrics-content {
+    padding: 8px 18px 18px 18px;
+  }
+
+  .right-drawer.apple-zoom .lyric-line {
+    font-size: 1.25rem;
+  }
+
+  .right-drawer.apple-zoom .lyric-line.active {
+    font-size: 1.7rem;
+  }
+}
