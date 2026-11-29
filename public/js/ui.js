@@ -231,7 +231,9 @@ class UIManager {
     if (mainContainer) mainContainer.scrollTop = 0;
 
     // View specific updates
-    if (viewId === 'library') {
+    if (viewId === 'home') {
+      if (window.refreshHomeIfStale) window.refreshHomeIfStale();
+    } else if (viewId === 'library') {
       this.updateLibraryView();
     }
   }
@@ -742,6 +744,96 @@ class UIManager {
   highlightActiveSong(songId) {
     document.querySelectorAll('.track-row').forEach(row => {
       row.classList.toggle('active', row.dataset.id === songId);
+    });
+  }
+
+  // --- Render Personalized "Yang Mungkin Anda Suka" Album ---
+  renderForYouAlbum(album) {
+    const container = document.getElementById('home-for-you-container');
+    if (!container || !album || !Array.isArray(album.items) || album.items.length === 0) {
+      if (container) container.innerHTML = '';
+      return;
+    }
+
+    const covers = album.items.slice(0, 4).map(s => s.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0');
+    while (covers.length < 4) covers.push(covers[0] || 'icons/cover-placeholder.svg?v=4.3.0');
+
+    container.innerHTML = `
+      <div class="for-you-album-card">
+        <div class="for-you-album-top">
+          <div class="for-you-mosaic" aria-hidden="true">
+            ${covers.map(src => `<img src="${src}" alt="" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">`).join('')}
+          </div>
+          <div class="for-you-meta">
+            <span class="for-you-badge">MIX PERSONAL • ${album.items.length} LAGU</span>
+            <h2 class="for-you-title">${album.title || 'Yang Mungkin Anda Suka'}</h2>
+            <p class="for-you-subtitle">${album.subtitle || 'Diracik dari artis &amp; genre favoritmu'}</p>
+            <div class="for-you-actions">
+              <button type="button" class="btn-play-primary" id="btn-play-foryou-album">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Putar Album</span>
+              </button>
+              <button type="button" class="btn-secondary" id="btn-shuffle-foryou-album">Acak</button>
+              <button type="button" class="btn-secondary" id="btn-refresh-foryou-album" title="Racik ulang mix">Perbarui</button>
+            </div>
+          </div>
+        </div>
+        <div class="shelf-grid for-you-grid"></div>
+      </div>
+    `;
+
+    const playBtn = container.querySelector('#btn-play-foryou-album');
+    const shuffleBtn = container.querySelector('#btn-shuffle-foryou-album');
+    const refreshBtn = container.querySelector('#btn-refresh-foryou-album');
+
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        if (window.player && album.items.length > 0) {
+          window.player.playSong(album.items[0], album.items);
+        }
+      });
+    }
+    if (shuffleBtn) {
+      shuffleBtn.addEventListener('click', () => {
+        if (window.player && album.items.length > 0) {
+          const shuffled = [...album.items].sort(() => Math.random() - 0.5);
+          window.player.playSong(shuffled[0], shuffled);
+        }
+      });
+    }
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        if (window.refreshForYouAlbum) {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = 'Meracik...';
+          window.refreshForYouAlbum().finally(() => {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = 'Perbarui';
+          });
+        }
+      });
+    }
+
+    const grid = container.querySelector('.for-you-grid');
+    album.items.forEach(song => {
+      const card = document.createElement('div');
+      card.className = 'music-card';
+      card.innerHTML = `
+        <div class="card-thumb-wrap">
+          <img src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="${song.title}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+          <button class="card-play-btn" title="Putar">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+        </div>
+        <div class="card-title" title="${song.title}">${song.title}</div>
+        <div class="card-artist" title="${song.artist}">${song.artist}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (window.player) {
+          window.player.playSong(song, album.items);
+        }
+      });
+      grid.appendChild(card);
     });
   }
 

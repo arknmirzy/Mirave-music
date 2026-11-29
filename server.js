@@ -325,36 +325,158 @@ async function searchYouTubeStandard(query, limit = 25) {
 }
 
 // ----------------------------------------------------
-// 3. TRENDING / DISCOVERY ENDPOINT
+// 3. TRENDING / DISCOVERY ENDPOINT (Global + Auto-Refresh)
 // ----------------------------------------------------
+const GLOBAL_TRENDING_POOLS = {
+  globalViral: [
+    'billboard hot 100 songs trending now official audio',
+    'spotify global top 50 viral hits official audio',
+    'worldwide top pop hits trending this week official audio',
+    'global viral music hits 2025 2026 official audio'
+  ],
+  internationalMix: [
+    'top us uk pop rnb hits trending official audio',
+    'kpop jpop viral trending hits official audio',
+    'global indie alternative electronic hits trending',
+    'trending hip hop rnb soul hits official audio'
+  ],
+  indoHits: [
+    'top lagu indonesia viral terbaru official audio',
+    'lagu pop indie indonesia hits terpopuler official audio'
+  ],
+  chillLounge: [
+    'lofi hip hop chill beats relax study',
+    'late night rnb chill vibes playlist',
+    'acoustic indie chill hits global'
+  ]
+};
+
+function pickPoolQuery(pool, seedOffset = 0) {
+  const bucket = Math.floor(Date.now() / (5 * 60 * 1000)) + seedOffset;
+  return pool[Math.abs(bucket) % pool.length];
+}
+
 app.get('/api/trending', async (req, res) => {
   const now = Date.now();
-  if (trendingCache.data && trendingCache.expiresAt > now) {
+  const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+  if (!forceRefresh && trendingCache.data && trendingCache.expiresAt > now) {
     return res.json(trendingCache.data);
   }
 
   try {
-    // Fetch Indonesian Pop Hits & Global Top Hits
-    const [indoHits, globalHits, lofiHits] = await Promise.all([
-      searchYouTubeStandard('top lagu indonesia hits populer 2024 2025 official audio', 12),
-      searchYouTubeStandard('top billboard global 100 hits 2024 official audio', 12),
-      searchYouTubeStandard('lofi hip hop beats chill study relax music', 8)
+    const seed = forceRefresh ? Math.floor(Math.random() * 100) : 0;
+    const [globalHits, intlMix, indoHits, chillHits] = await Promise.all([
+      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.globalViral, seed), 12),
+      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.internationalMix, seed + 1), 12),
+      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.indoHits, seed + 2), 10),
+      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.chillLounge, seed + 3), 8)
     ]);
 
     const result = {
+      refreshedAt: now,
       sections: [
+        { title: 'Global Viral Top Hits', id: 'global-hits', items: globalHits },
+        { title: 'International Mix (Pop, R&B, K-Pop, Indie)', id: 'intl-mix', items: intlMix },
         { title: 'Top Hits Indonesia', id: 'indo-hits', items: indoHits },
-        { title: 'Global Viral Top 50', id: 'global-hits', items: globalHits },
-        { title: 'Lofi & Chill Lounge', id: 'lofi-hits', items: lofiHits }
+        { title: 'Chill & Lofi Global', id: 'lofi-hits', items: chillHits }
       ]
     };
 
     trendingCache.data = result;
-    trendingCache.expiresAt = now + (60 * 60 * 1000); // 1 hour cache
+    trendingCache.expiresAt = now + (5 * 60 * 1000); // 5-minute fresh cache
     res.json(result);
   } catch (err) {
     console.error('Trending fetch error:', err.message);
     res.status(500).json({ error: 'Failed to fetch trending', details: err.message });
+  }
+});
+
+// ----------------------------------------------------
+// 3b. PERSONALIZED "YANG MUNGKIN ANDA SUKA" ALBUM ENDPOINT
+// ----------------------------------------------------
+app.post('/api/recommendations', async (req, res) => {
+  try {
+    const artists = Array.isArray(req.body?.artists) ? req.body.artists.slice(0, 5) : [];
+    const genres = Array.isArray(req.body?.genres) ? req.body.genres.slice(0, 3) : [];
+    const excludeSet = new Set(Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []);
+
+    const queries = [];
+    if (artists.length > 0) {
+      artists.slice(0, 3).forEach((artist, idx) => {
+        const g = genres[idx % Math.max(1, genres.length)] || '';
+        queries.push(`${artist} ${g} official audio`.trim());
+      });
+      if (artists[0]) {
+        queries.push(`songs similar to ${artists[0]} ${genres[0] || ''}`.trim());
+      }
+    }
+    if (genres.length > 0) {
+      genres.slice(0, 2).forEach(g => {
+        queries.push(`best ${g} hits official audio`);
+      });
+    }
+
+    // Fallback when user has no listening history yet
+    if (queries.length === 0) {
+      queries.push(
+        'global indie pop rnb hits official audio',
+        'top global viral songs 2025 2026 official audio',
+        'chill rnb pop hits official audio'
+      );
+    }
+
+    const batches = await Promise.all(
+      queries.slice(0, 5).map(q => searchYouTubeStandard(q, 8).catch(() => []))
+    );
+
+    const seen = new Set();
+    const fresh = [];
+    const familiar = [];
+
+    for (const batch of batches) {
+      for (const item of batch) {
+        if (!item || !item.id || seen.has(item.id)) continue;
+        seen.add(item.id);
+        if (excludeSet.has(item.id)) {
+          familiar.push(item);
+        } else {
+          fresh.push(item);
+        }
+      }
+    }
+
+    // Mix fresh discoveries first + a few familiar tracks if needed, up to 16 tracks
+    const shuffle = (arr) => {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+
+    const combined = [...shuffle(fresh), ...shuffle(familiar)].slice(0, 16);
+
+    const parts = [];
+    if (artists.length > 0) parts.push(`Artis: ${artists.slice(0, 3).join(', ')}`);
+    if (genres.length > 0) parts.push(`Genre: ${genres.slice(0, 2).join(', ')}`);
+    const subtitle = parts.length > 0
+      ? `Diracik khusus untukmu • ${parts.join(' • ')}`
+      : 'Mix pilihan global & rilisan populer untukmu';
+
+    res.json({
+      album: {
+        id: 'for-you-mix',
+        title: 'Yang Mungkin Anda Suka',
+        subtitle,
+        artists,
+        genres,
+        items: combined
+      }
+    });
+  } catch (err) {
+    console.error('Recommendations error:', err.message);
+    res.status(500).json({ error: 'Failed to generate recommendations' });
   }
 });
 

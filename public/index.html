@@ -172,17 +172,25 @@
           </div>
         </div>
 
-        <!-- Quick Genre Pills -->
+        <!-- Quick Genre Pills + Refresh -->
         <div class="chips-container">
-          <button class="chip active" data-query="top hits indonesia 2024">Semua</button>
-          <button class="chip" data-query="lagu pop indonesia terbaru">Pop Indonesia</button>
-          <button class="chip" data-query="indie pop indonesia viral">Indie</button>
-          <button class="chip" data-query="billboard hot 100 global hits">Global 100</button>
+          <button class="chip active" data-query="top billboard global viral hits official audio">Global Viral</button>
+          <button class="chip" data-query="top global pop hits official audio">Pop</button>
+          <button class="chip" data-query="indie alternative hits global official audio">Indie</button>
+          <button class="chip" data-query="rnb soul chill hits official audio">R&amp;B / Soul</button>
+          <button class="chip" data-query="kpop viral hits official audio">K-Pop</button>
+          <button class="chip" data-query="jpop trending hits official audio">J-Pop</button>
           <button class="chip" data-query="lofi hip hop chill beats">Lofi Chill</button>
-          <button class="chip" data-query="rock classics hits">Rock</button>
-          <button class="chip" data-query="kpop viral 2024">K-Pop</button>
-          <button class="chip" data-query="lagu akustik santai">Akustik</button>
+          <button class="chip" data-query="rock classics alternative hits">Rock</button>
+          <button class="chip" data-query="lagu pop indonesia terbaru official audio">Pop Indonesia</button>
+          <button class="chip chip-refresh" id="btn-refresh-home" title="Segarkan trending &amp; rekomendasi">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            <span>Refresh</span>
+          </button>
         </div>
+
+        <!-- Personalized "Yang Mungkin Anda Suka" Album Section -->
+        <div class="for-you-container" id="home-for-you-container"></div>
 
         <!-- Dynamic Trending Shelves -->
         <div class="shelves-container" id="home-shelves-container">

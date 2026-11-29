@@ -19,8 +19,17 @@ document.addEventListener('DOMContentLoaded', () => {
     window.ui.updateSidebarPlaylists();
   }
 
-  // 5. Load Trending Music on Startup
+  // 5. Load Personalized "Yang Mungkin Anda Suka" & Global Trending on Startup
+  loadForYouAlbum();
   loadTrendingData();
+
+  document.getElementById('btn-refresh-home')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.classList.add('spinning');
+    await Promise.all([loadTrendingData(true), loadForYouAlbum()]);
+    btn.classList.remove('spinning');
+    window.ui?.showToast('Beranda diperbarui dengan lagu trending terbaru!');
+  });
 });
 
 function bindPlaybackButtons() {
@@ -140,10 +149,14 @@ function bindKeyboardShortcuts() {
   });
 }
 
-async function loadTrendingData() {
+let lastHomeRefreshAt = 0;
+
+async function loadTrendingData(forceRefresh = false) {
   try {
-    const res = await fetch(`${window.API_BASE || ''}/api/trending`);
+    const url = `${window.API_BASE || ''}/api/trending${forceRefresh ? '?refresh=1' : ''}`;
+    const res = await fetch(url);
     const data = await res.json();
+    lastHomeRefreshAt = Date.now();
     if (window.ui) {
       window.ui.renderHomeShelves(data);
     }
@@ -155,3 +168,29 @@ async function loadTrendingData() {
     }
   }
 }
+
+async function loadForYouAlbum() {
+  try {
+    const profile = window.library ? window.library.getTasteProfile() : { artists: [], genres: [], excludeIds: [] };
+    const res = await fetch(`${window.API_BASE || ''}/api/recommendations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(profile)
+    });
+    const data = await res.json();
+    if (data?.album && window.ui) {
+      window.ui.renderForYouAlbum(data.album);
+    }
+  } catch (err) {
+    console.warn('Failed to load personalized recommendations:', err);
+  }
+}
+
+window.refreshForYouAlbum = loadForYouAlbum;
+window.refreshHomeIfStale = () => {
+  const now = Date.now();
+  if (now - lastHomeRefreshAt > 3 * 60 * 1000) {
+    loadTrendingData(true);
+    loadForYouAlbum();
+  }
+};

@@ -9,7 +9,8 @@ class MusicLibrary {
       LIKED: 'aura_liked_songs',
       PLAYLISTS: 'aura_custom_playlists',
       HISTORY: 'aura_play_history',
-      SETTINGS: 'aura_user_settings'
+      SETTINGS: 'aura_user_settings',
+      TASTE: 'mirave_taste_profile'
     };
 
     // Migrate old keys if available
@@ -18,6 +19,7 @@ class MusicLibrary {
     this.likedSongs = this.load(this.STORAGE_KEYS.LIKED, []);
     this.playlists = this.load(this.STORAGE_KEYS.PLAYLISTS, []);
     this.history = this.load(this.STORAGE_KEYS.HISTORY, []);
+    this.tasteProfile = this.load(this.STORAGE_KEYS.TASTE, { artists: {}, genres: {} });
     this.settings = this.load(this.STORAGE_KEYS.SETTINGS, {
       engine: 'ytmusic',
       volume: 0.8,
@@ -104,6 +106,7 @@ class MusicLibrary {
         likedAt: Date.now()
       });
       liked = true;
+      this.recordTasteSignal(song, 3);
     }
     this.save(this.STORAGE_KEYS.LIKED, this.likedSongs);
     return liked;
@@ -195,10 +198,92 @@ class MusicLibrary {
     });
     if (this.history.length > 50) this.history.pop();
     this.save(this.STORAGE_KEYS.HISTORY, this.history);
+    this.recordTasteSignal(song, 1);
   }
 
   getHistory() {
     return this.history;
+  }
+
+  // --- Taste Profile & Recommendation Signals ---
+  inferGenresFromSong(song) {
+    const text = `${song?.title || ''} ${song?.artist || ''}`.toLowerCase();
+    const genreMap = [
+      { key: 'Lofi & Chill', re: /\b(lofi|lo-fi|chill|beats|study|sleep|ambient)\b/ },
+      { key: 'Indie', re: /\b(indie|folk|hindia|feast|tulus|nadin|pamungkas|fiersa|reality club|mac demarco|clairo|boy pablo|rex orange)\b/ },
+      { key: 'K-Pop', re: /\b(kpop|k-pop|bts|blackpink|newjeans|aespa|ive|stray kids|twice|seventeen|jungkook|iu)\b/ },
+      { key: 'J-Pop', re: /\b(jpop|j-pop|yoasobi|ado|kenshi|fujii kaze|vaundy|anime|radwimps|eve)\b/ },
+      { key: 'R&B / Soul', re: /\b(r&b|rnb|soul|sza|frank ocean|daniel caesar|niki|keshi|the weeknd|brent faiyaz|joji)\b/ },
+      { key: 'Hip-Hop / Rap', re: /\b(hip hop|hip-hop|rap|trap|kendrick|drake|travis scott|kanye|tyler|rich brian)\b/ },
+      { key: 'Rock / Alt', re: /\b(rock|metal|punk|grunge|alternative|arctic monkeys|radiohead|nirvana|linkin park|oasis|coldplay)\b/ },
+      { key: 'Electronic / EDM', re: /\b(edm|electronic|house|techno|synthwave|phonk|remix|dj|fred again|calvin harris|alan walker)\b/ },
+      { key: 'Acoustic', re: /\b(acoustic|akustik|unplugged|piano|guitar)\b/ },
+      { key: 'Pop', re: /\b(pop|billie eilish|taylor swift|ariana|dua lipa|bruno mars|sabrina|olivia rodrigo|mahalini|tiara|lyodra)\b/ }
+    ];
+    const matched = [];
+    for (const g of genreMap) {
+      if (g.re.test(text)) matched.push(g.key);
+    }
+    return matched;
+  }
+
+  recordTasteSignal(song, weight = 1, explicitGenre = null) {
+    if (!this.tasteProfile || typeof this.tasteProfile !== 'object') {
+      this.tasteProfile = { artists: {}, genres: {} };
+    }
+    if (!this.tasteProfile.artists) this.tasteProfile.artists = {};
+    if (!this.tasteProfile.genres) this.tasteProfile.genres = {};
+
+    if (song && song.artist) {
+      const cleanArtist = song.artist
+        .replace(/\s*-\s*Topic$/i, '')
+        .split(/[,&]|feat\.|ft\.|\bx\b/i)[0]
+        .trim();
+      if (cleanArtist && !/^(various artists|unknown|official)$/i.test(cleanArtist)) {
+        this.tasteProfile.artists[cleanArtist] = (this.tasteProfile.artists[cleanArtist] || 0) + weight;
+      }
+    }
+
+    if (explicitGenre) {
+      this.tasteProfile.genres[explicitGenre] = (this.tasteProfile.genres[explicitGenre] || 0) + weight;
+    } else if (song) {
+      const inferred = this.inferGenresFromSong(song);
+      inferred.forEach(g => {
+        this.tasteProfile.genres[g] = (this.tasteProfile.genres[g] || 0) + weight;
+      });
+    }
+
+    this.save(this.STORAGE_KEYS.TASTE, this.tasteProfile);
+  }
+
+  getTasteProfile() {
+    // Backfill from existing likedSongs & history if profile is empty
+    const hasArtists = Object.keys(this.tasteProfile?.artists || {}).length > 0;
+    if (!hasArtists && (this.likedSongs.length > 0 || this.history.length > 0)) {
+      this.likedSongs.slice(0, 30).forEach(s => this.recordTasteSignal(s, 3));
+      this.history.slice(0, 30).forEach(s => this.recordTasteSignal(s, 1));
+    }
+
+    const topArtists = Object.entries(this.tasteProfile?.artists || {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name]) => name);
+
+    const topGenres = Object.entries(this.tasteProfile?.genres || {})
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([name]) => name);
+
+    const excludeIds = [
+      ...this.history.slice(0, 12).map(s => s.id),
+      ...this.likedSongs.slice(0, 8).map(s => s.id)
+    ].filter(Boolean);
+
+    return {
+      artists: topArtists,
+      genres: topGenres,
+      excludeIds: [...new Set(excludeIds)]
+    };
   }
 
   // --- Settings ---
