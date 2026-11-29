@@ -46,6 +46,10 @@
 
   --transition-fast: 0.16s cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 0.26s cubic-bezier(0.25, 0.8, 0.25, 1);
+
+  /* Dynamic Album Ambient Colors */
+  --album-rgb-1: 22, 22, 30;
+  --album-rgb-2: 10, 10, 14;
 }
 
 *, *::before, *::after {
@@ -370,7 +374,11 @@ html, body {
 
 .main-container {
   grid-area: main;
-  background: linear-gradient(180deg, #111115 0%, #060608 240px, #000000 100%);
+  background:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(var(--album-rgb-1), 0.36) 0%, transparent 72%),
+    radial-gradient(ellipse 70% 40% at 85% 15%, rgba(var(--album-rgb-2), 0.24) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(var(--album-rgb-1), 0.18) 0%, #060608 320px, #000000 100%);
+  transition: background 0.9s ease;
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   margin: 8px 8px 0 0;
   overflow-y: auto;
@@ -2907,4 +2915,234 @@ html, body {
 
 .ios-confirm-btn:active {
   transform: scale(0.98);
+}
+
+
+/* ==========================================================================
+   DYNAMIC ALBUM AMBIENT BACKGROUND, PLAYLIST COVER & AUDIO FX MODAL
+   ========================================================================== */
+
+body.album-ambient-active .right-drawer {
+  background: linear-gradient(180deg, rgba(var(--album-rgb-1), 0.18) 0%, var(--bg-surface) 280px);
+}
+
+body.album-ambient-active .player-bar {
+  background: linear-gradient(90deg, rgba(var(--album-rgb-1), 0.14) 0%, rgba(8, 8, 12, 0.96) 50%, rgba(var(--album-rgb-2), 0.14) 100%);
+  border-top-color: rgba(var(--album-rgb-1), 0.28);
+}
+
+/* Editable Playlist Cover */
+.playlist-cover-large.editable-cover {
+  position: relative;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.playlist-cover-large .detail-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.playlist-cover-large .cover-edit-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.58);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.playlist-cover-large .cover-edit-overlay svg {
+  width: 28px;
+  height: 28px;
+  fill: #ffffff;
+}
+
+.playlist-cover-large.editable-cover:hover .cover-edit-overlay {
+  opacity: 1;
+}
+
+.playlist-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-playlist-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* Audio FX & Equalizer Modal */
+.modal-fx-box {
+  max-width: 500px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.fx-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 4px;
+  border-radius: var(--radius-md);
+}
+
+.fx-tab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.fx-tab-btn.active {
+  background: var(--accent-primary);
+  color: #000000;
+}
+
+.fx-tab-panel {
+  display: none;
+}
+
+.fx-tab-panel.active {
+  display: block;
+}
+
+.fx-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.fx-preset-chip {
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-light);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.fx-preset-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.fx-preset-chip.active {
+  background: var(--accent-primary);
+  color: #000000;
+  border-color: var(--accent-primary);
+}
+
+.fx-sliders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.fx-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fx-control-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.fx-val-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.09);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.fx-control-row input[type="range"] {
+  width: 100%;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.fx-control-row input[type="range"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fx-toggles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  margin-bottom: 14px;
+}
+
+.fx-toggle-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  gap: 12px;
+}
+
+.fx-toggle-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+.fx-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-secondary-sm {
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-light);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-secondary-sm:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
