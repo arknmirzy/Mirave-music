@@ -1099,6 +1099,10 @@ class AudioPlayer {
     if (this.fsAmbientBg) {
       this.fsAmbientBg.style.backgroundImage = `url('${thumb}')`;
     }
+    const appleZoomBg = document.getElementById('apple-zoom-bg');
+    if (appleZoomBg) {
+      appleZoomBg.style.backgroundImage = `url('${thumb}')`;
+    }
     this.updateLikeButton(this.fsLikeBtn, song.id);
 
     // Update Dynamic Album Color Background
@@ -1152,6 +1156,12 @@ class AudioPlayer {
     // Mobile Fullscreen
     if (this.fsPlayIcon) this.fsPlayIcon.style.display = playing ? 'none' : 'block';
     if (this.fsPauseIcon) this.fsPauseIcon.style.display = playing ? 'block' : 'none';
+
+    // Apple Music Zoom Controls
+    const zoomPlay = document.querySelector('#zoom-play-pause .zoom-icon-play');
+    const zoomPause = document.querySelector('#zoom-play-pause .zoom-icon-pause');
+    if (zoomPlay) zoomPlay.style.display = playing ? 'none' : 'block';
+    if (zoomPause) zoomPause.style.display = playing ? 'block' : 'none';
 
     // Interactive Sound Card Artwork glow
     const artWrap = document.querySelector('.soundcard-art-wrap');

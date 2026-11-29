@@ -460,6 +460,25 @@ class UIManager {
       });
     }
 
+    // Clicking album art card in Sound Card opens Apple Music Fullscreen Zoom
+    const scArtWrap = document.querySelector('.soundcard-art-wrap');
+    if (scArtWrap) {
+      scArtWrap.style.cursor = 'pointer';
+      scArtWrap.title = 'Klik untuk tampilan Fullscreen Apple Music';
+      scArtWrap.addEventListener('click', () => {
+        if (!rightDrawer?.classList.contains('apple-zoom')) {
+          setAppleZoom(true);
+        }
+      });
+    }
+
+    document.getElementById('btn-apple-zoom-close')?.addEventListener('click', () => setAppleZoom(false));
+    document.getElementById('zoom-play-pause')?.addEventListener('click', () => window.player?.togglePlayPause());
+    document.getElementById('zoom-prev')?.addEventListener('click', () => window.player?.playPrev());
+    document.getElementById('zoom-next')?.addEventListener('click', () => window.player?.playNext());
+    document.getElementById('zoom-shuffle')?.addEventListener('click', () => window.player?.toggleShuffle());
+    document.getElementById('zoom-repeat')?.addEventListener('click', () => window.player?.cycleRepeat());
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && rightDrawer?.classList.contains('apple-zoom')) {
         setAppleZoom(false);

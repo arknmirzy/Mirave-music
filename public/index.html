@@ -349,6 +349,10 @@
 
     <!-- ==================== DESKTOP RIGHT DRAWER (NOW PLAYING SOUND CARD / LYRICS / QUEUE) ==================== -->
     <aside class="right-drawer" id="right-drawer">
+      <div class="apple-zoom-bg" id="apple-zoom-bg"></div>
+      <button class="btn-apple-zoom-close" id="btn-apple-zoom-close" title="Keluar Fullscreen (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
       <div class="drawer-drag-handle"></div>
       <div class="drawer-header">
         <div class="drawer-tabs">
@@ -492,6 +496,26 @@
             <p class="empty-text">Antrean kosong.</p>
           </div>
         </div>
+      </div>
+
+      <!-- Minimal Bottom Controls for Apple Music Zoom Mode -->
+      <div class="apple-zoom-controls" id="apple-zoom-controls">
+        <button class="zoom-ctrl-btn" id="zoom-shuffle" title="Acak">
+          <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+        </button>
+        <button class="zoom-ctrl-btn" id="zoom-prev" title="Sebelumnya">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button class="zoom-ctrl-btn zoom-play-btn" id="zoom-play-pause" title="Putar / Jeda">
+          <svg class="zoom-icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="zoom-icon-pause" viewBox="0 0 24 24" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button class="zoom-ctrl-btn" id="zoom-next" title="Berikutnya">
+          <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button class="zoom-ctrl-btn" id="zoom-repeat" title="Ulangi">
+          <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+        </button>
       </div>
     </aside>
 
