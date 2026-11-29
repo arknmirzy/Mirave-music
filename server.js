@@ -359,25 +359,76 @@ app.get('/api/trending', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// 4. LYRICS ENDPOINT (Synced & Plain via LRCLIB)
+// 4. LYRICS ENDPOINT (Synced & Plain via LRCLIB + Fallback)
 // ----------------------------------------------------
+function cleanLyricsText(str = '') {
+  return str
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\((official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|terjemahan|remaster(ed)?|live|explicit|visualizer|album version|mv|hd|4k|slowed|reverb|speed\s*up|nightcore|cover)[^)]*\)/gi, ' ')
+    .replace(/\b(feat\.?|ft\.?|prod\.?\s*by)\s+[^-\(\]\[]+/gi, ' ')
+    .replace(/[-–—]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|mv|hd|4k)\b.*/gi, '')
+    .replace(/\|.*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanArtistName(str = '') {
+  return str
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/[-–—]\s*topic/gi, '')
+    .replace(/vevo$/i, '')
+    .replace(/\bofficial\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pickBestLyricMatch(items, targetDuration) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const withLyrics = items.filter(it => (it.syncedLyrics && it.syncedLyrics.trim()) || (it.plainLyrics && it.plainLyrics.trim()));
+  if (withLyrics.length === 0) return null;
+
+  const synced = withLyrics.filter(it => it.syncedLyrics && it.syncedLyrics.trim());
+  const pool = synced.length > 0 ? synced : withLyrics;
+
+  if (targetDuration && !isNaN(targetDuration) && Number(targetDuration) > 0) {
+    const dur = Number(targetDuration);
+    pool.sort((a, b) => Math.abs((a.duration || dur) - dur) - Math.abs((b.duration || dur) - dur));
+  }
+  return {
+    syncedLyrics: pool[0].syncedLyrics || null,
+    plainLyrics: pool[0].plainLyrics || null
+  };
+}
+
+async function fetchLrcLibJson(url) {
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'MiraveMusic/1.0' }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  }
+}
+
 app.get('/api/lyrics', async (req, res) => {
   const { track, artist, duration } = req.query;
   if (!track) {
     return res.status(400).json({ error: 'Track name required' });
   }
 
-  // Clean track and artist for highest accuracy match on LRCLIB
-  const cleanTrack = track
-    .replace(/\[[^\]]*\]/g, '')
-    .replace(/\((official\s*(music\s*)?video|audio|lyrics?|remaster(ed)?|live|explicit|visualizer|album version)\)/gi, '')
-    .replace(/(feat\.|ft\.)\s+[^-\(\]]+/gi, '')
-    .replace(/[-–—]\s*(official\s*(music\s*)?video|audio|lyrics?)/gi, '')
-    .trim();
-  const cleanArtist = (artist || '')
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
-    .replace(/[-–—]\s*topic/gi, '')
-    .trim();
+  const cleanTrack = cleanLyricsText(track);
+  const cleanArtist = cleanArtistName(artist || '');
+  const primaryArtist = cleanArtist.split(/[,&\/]|\bx\b/i)[0].trim();
+  const durNum = duration && !isNaN(duration) && Number(duration) > 0 ? Math.round(Number(duration)) : 0;
+
+  // Detect "Artist - Title" pattern inside YouTube video titles
+  let splitArtist = '';
+  let splitTitle = '';
+  const dashMatch = cleanTrack.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (dashMatch) {
+    splitArtist = cleanArtistName(dashMatch[1]);
+    splitTitle = cleanLyricsText(dashMatch[2]);
+  }
 
   const cacheKey = `${cleanTrack.toLowerCase()}|${cleanArtist.toLowerCase()}`;
   if (lyricsCache.has(cacheKey)) {
@@ -385,44 +436,76 @@ app.get('/api/lyrics', async (req, res) => {
   }
 
   try {
-    let url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTrack)}`;
-    if (cleanArtist) url += `&artist_name=${encodeURIComponent(cleanArtist)}`;
-    if (duration && !isNaN(duration) && Number(duration) > 0) {
-      url += `&duration=${encodeURIComponent(Math.round(Number(duration)))}`;
+    let found = null;
+
+    // 1. Exact LRCLIB /api/get (with duration, then without duration)
+    const getUrls = [];
+    if (cleanTrack) {
+      let u1 = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTrack)}`;
+      if (primaryArtist) u1 += `&artist_name=${encodeURIComponent(primaryArtist)}`;
+      if (durNum > 0) u1 += `&duration=${durNum}`;
+      getUrls.push(u1);
+
+      if (durNum > 0) {
+        let u2 = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTrack)}`;
+        if (primaryArtist) u2 += `&artist_name=${encodeURIComponent(primaryArtist)}`;
+        getUrls.push(u2);
+      }
     }
 
-    let response = await fetch(url, { headers: { 'User-Agent': 'MiraveMusic/1.0' } });
-    
-    // If exact get failed, fallback to search endpoint
-    if (!response.ok) {
-      const query = cleanArtist ? `${cleanTrack} ${cleanArtist}` : cleanTrack;
-      const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
-      const searchRes = await fetch(searchUrl, { headers: { 'User-Agent': 'MiraveMusic/1.0' } });
-      if (searchRes.ok) {
-        const searchData = await searchRes.json();
-        if (Array.isArray(searchData) && searchData.length > 0) {
-          // Prioritize result that has synced lyrics
-          const match = searchData.find(item => item.syncedLyrics) || searchData.find(item => item.plainLyrics) || searchData[0];
-          const result = {
-            syncedLyrics: match.syncedLyrics || null,
-            plainLyrics: match.plainLyrics || null
-          };
-          lyricsCache.set(cacheKey, result);
-          return res.json(result);
+    for (const u of getUrls) {
+      const data = await fetchLrcLibJson(u);
+      if (data && ((data.syncedLyrics && data.syncedLyrics.trim()) || (data.plainLyrics && data.plainLyrics.trim()))) {
+        found = { syncedLyrics: data.syncedLyrics || null, plainLyrics: data.plainLyrics || null };
+        break;
+      }
+    }
+
+    // 2. Structured & fuzzy LRCLIB /api/search fallbacks
+    if (!found) {
+      const searchUrls = [];
+      if (splitTitle && splitArtist) {
+        searchUrls.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(splitTitle)}&artist_name=${encodeURIComponent(splitArtist)}`);
+        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${splitArtist} ${splitTitle}`)}`);
+        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(splitTitle)}`);
+      }
+      if (primaryArtist) {
+        searchUrls.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTrack)}&artist_name=${encodeURIComponent(primaryArtist)}`);
+        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTrack} ${primaryArtist}`)}`);
+      }
+      // Track-only search (crucial when YouTube uploader is a lyrics/fan channel)
+      searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`);
+
+      for (const sUrl of searchUrls) {
+        const items = await fetchLrcLibJson(sUrl);
+        const match = pickBestLyricMatch(items, durNum);
+        if (match) {
+          found = match;
+          break;
         }
       }
-      const emptyResult = { syncedLyrics: null, plainLyrics: null };
-      lyricsCache.set(cacheKey, emptyResult);
-      return res.json(emptyResult);
     }
 
-    const data = await response.json();
-    const result = {
-      syncedLyrics: data.syncedLyrics || null,
-      plainLyrics: data.plainLyrics || null
-    };
-    lyricsCache.set(cacheKey, result);
-    res.json(result);
+    // 3. Secondary plain-lyrics fallback via lyrics.ovh
+    if (!found) {
+      const ovhArtist = splitArtist || primaryArtist;
+      const ovhTitle = splitTitle || cleanTrack;
+      if (ovhArtist && ovhTitle) {
+        const ovhData = await fetchLrcLibJson(
+          `https://api.lyrics.ovh/v1/${encodeURIComponent(ovhArtist)}/${encodeURIComponent(ovhTitle)}`
+        );
+        if (ovhData && ovhData.lyrics && ovhData.lyrics.trim()) {
+          found = { syncedLyrics: null, plainLyrics: ovhData.lyrics.trim() };
+        }
+      }
+    }
+
+    if (found) {
+      lyricsCache.set(cacheKey, found);
+      return res.json(found);
+    }
+
+    return res.json({ syncedLyrics: null, plainLyrics: null });
   } catch (err) {
     console.error('Lyrics error:', err.message);
     res.json({ syncedLyrics: null, plainLyrics: null });
