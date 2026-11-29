@@ -1,4 +1,4 @@
-# Aura Music Player
+# Mirave Music Player
 
 Pemutar musik berbasis web untuk memutar lagu secara lokal di komputer (PC/laptop) dan HP dalam satu jaringan Wi-Fi tanpa iklan.
 

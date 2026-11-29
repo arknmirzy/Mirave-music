@@ -1,6 +1,6 @@
 {
-  "name": "Aura Music Player",
-  "short_name": "Aura",
+  "name": "Mirave Music Player",
+  "short_name": "Mirave",
   "description": "Pemutar musik ad-free resolusi tinggi untuk Mobile dan PC dengan dual-engine streaming.",
   "start_url": "/",
   "scope": "/",
@@ -47,7 +47,7 @@
     {
       "name": "Cari Lagu",
       "short_name": "Cari",
-      "description": "Buka pencarian musik Aura",
+      "description": "Buka pencarian musik Mirave",
       "url": "/#search",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },

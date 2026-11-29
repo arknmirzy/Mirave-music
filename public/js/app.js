@@ -4,7 +4,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-  console.log('Aura Music Initializing...');
+  console.log('Mirave Music Initializing...');
 
   // 1. Service Worker & PWA Installer initialized via js/pwa.js
 

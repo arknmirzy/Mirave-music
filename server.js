@@ -391,13 +391,13 @@ app.get('/api/lyrics', async (req, res) => {
       url += `&duration=${encodeURIComponent(Math.round(Number(duration)))}`;
     }
 
-    let response = await fetch(url, { headers: { 'User-Agent': 'AuraMusic/1.0' } });
+    let response = await fetch(url, { headers: { 'User-Agent': 'MiraveMusic/1.0' } });
     
     // If exact get failed, fallback to search endpoint
     if (!response.ok) {
       const query = cleanArtist ? `${cleanTrack} ${cleanArtist}` : cleanTrack;
       const searchUrl = `https://lrclib.net/api/search?q=${encodeURIComponent(query)}`;
-      const searchRes = await fetch(searchUrl, { headers: { 'User-Agent': 'AuraMusic/1.0' } });
+      const searchRes = await fetch(searchUrl, { headers: { 'User-Agent': 'MiraveMusic/1.0' } });
       if (searchRes.ok) {
         const searchData = await searchRes.json();
         if (Array.isArray(searchData) && searchData.length > 0) {
@@ -485,7 +485,7 @@ function formatViews(num) {
 app.listen(PORT, '0.0.0.0', () => {
   const localIp = getLocalNetworkIp();
   console.log(`\n======================================================`);
-  console.log(`  AURA - MODERN AD-FREE MUSIC (MOBILE & PC)           `);
+  console.log(`  MIRAVE - MODERN AD-FREE MUSIC (MOBILE & PC)         `);
   console.log(`======================================================`);
   console.log(`  Desktop (PC):  http://localhost:${PORT}`);
   console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);

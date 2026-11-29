@@ -1,5 +1,5 @@
 {
-  "name": "aura-music",
+  "name": "mirave-music",
   "version": "1.0.0",
   "description": "Pemutar musik web lokal bebas iklan untuk PC dan HP",
   "main": "server.js",

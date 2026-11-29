@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Aura Music Player - Startup Script for Linux & macOS
+# Mirave Music Player - Startup Script for Linux & macOS
 set -e
 
 # Pindah ke direktori script ini berada
 cd "$(dirname "$0")"
 
 echo "======================================================"
-echo "  AURA - MODERN AD-FREE MUSIC STREAMING (Linux/macOS) "
+echo "  MIRAVE - MODERN AD-FREE MUSIC STREAMING (Linux/macOS)"
 echo "======================================================"
 echo ""
 
@@ -49,7 +49,7 @@ else
     echo "💡 Silakan buka link berikut di browser: $URL"
 fi
 
-echo "🚀 [INFO] Menjalankan server Aura Music..."
+echo "🚀 [INFO] Menjalankan server Mirave Music..."
 echo "💡 Tekan Ctrl + C untuk mematikan server."
 echo "======================================================"
 echo ""
