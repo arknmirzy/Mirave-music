@@ -1195,6 +1195,75 @@ class UIManager {
       });
     }
 
+    // Import Playlist from Spotify / YouTube Modal
+    const btnImportSidebar = document.getElementById('btn-import-playlist-sidebar');
+    const btnImportLibUrl = document.getElementById('btn-library-import-url');
+    const closeImportPlModal = document.getElementById('btn-close-import-playlist-modal');
+    const cancelImportPlModal = document.getElementById('btn-cancel-import-playlist');
+    const confirmImportPlModal = document.getElementById('btn-confirm-import-playlist');
+    const inputImportUrl = document.getElementById('input-import-playlist-url');
+    const inputImportName = document.getElementById('input-import-playlist-name');
+    const importStatusEl = document.getElementById('import-playlist-status');
+
+    const openImportPlModal = () => {
+      if (inputImportUrl) inputImportUrl.value = '';
+      if (inputImportName) inputImportName.value = '';
+      if (importStatusEl) importStatusEl.textContent = '';
+      if (confirmImportPlModal) {
+        confirmImportPlModal.disabled = false;
+        confirmImportPlModal.textContent = 'Impor Sekarang';
+      }
+      this.openModal('modal-import-playlist');
+      if (inputImportUrl) inputImportUrl.focus();
+    };
+
+    if (btnImportSidebar) btnImportSidebar.addEventListener('click', openImportPlModal);
+    if (btnImportLibUrl) btnImportLibUrl.addEventListener('click', openImportPlModal);
+    if (closeImportPlModal) closeImportPlModal.addEventListener('click', () => this.closeModal('modal-import-playlist'));
+    if (cancelImportPlModal) cancelImportPlModal.addEventListener('click', () => this.closeModal('modal-import-playlist'));
+
+    if (confirmImportPlModal) {
+      confirmImportPlModal.addEventListener('click', async () => {
+        const url = inputImportUrl?.value.trim();
+        if (!url) {
+          if (importStatusEl) importStatusEl.textContent = 'Masukkan link playlist Spotify atau YouTube terlebih dahulu.';
+          return;
+        }
+        confirmImportPlModal.disabled = true;
+        confirmImportPlModal.textContent = 'Mengimpor...';
+        if (importStatusEl) importStatusEl.textContent = 'Mengambil daftar lagu & mencocokkan stream...';
+
+        try {
+          const res = await fetch(`${window.API_BASE || ''}/api/import-playlist`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+          });
+          const data = await res.json();
+          if (!res.ok || !Array.isArray(data.songs) || data.songs.length === 0) {
+            throw new Error(data.error || 'Gagal mengimpor playlist.');
+          }
+
+          const customName = inputImportName?.value.trim();
+          const finalName = customName || data.title || 'Playlist Impor';
+          const pl = window.library.createPlaylist(finalName);
+          if (pl) {
+            data.songs.forEach(s => window.library.addSongToPlaylist(pl.id, s));
+            this.updateSidebarPlaylists();
+            this.updateLibraryView();
+            this.closeModal('modal-import-playlist');
+            this.openPlaylistView(pl.id);
+            this.showToast(`Berhasil mengimpor ${data.songs.length} lagu ke "${finalName}"!`);
+          }
+        } catch (err) {
+          if (importStatusEl) importStatusEl.textContent = err.message || 'Gagal mengimpor playlist.';
+        } finally {
+          confirmImportPlModal.disabled = false;
+          confirmImportPlModal.textContent = 'Impor Sekarang';
+        }
+      });
+    }
+
     // Add To Playlist Modal close
     const closeAddModal = document.getElementById('btn-close-add-modal');
     if (closeAddModal) {

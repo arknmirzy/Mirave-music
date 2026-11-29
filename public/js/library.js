@@ -227,6 +227,14 @@ class MusicLibrary {
     return matched;
   }
 
+  isValidTasteArtist(name = '') {
+    const clean = name.trim();
+    if (!clean || clean.length < 2) return false;
+    if (/^(various artists|unknown|unknown artist|youtube|official|topic|lyrics|music|audio|vevo|record|records)$/i.test(clean)) return false;
+    if (/\b(lyrics|lyric video|official channel|music channel|topic|karaoke|playlist)\b/i.test(clean)) return false;
+    return true;
+  }
+
   recordTasteSignal(song, weight = 1, explicitGenre = null) {
     if (!this.tasteProfile || typeof this.tasteProfile !== 'object') {
       this.tasteProfile = { artists: {}, genres: {} };
@@ -239,7 +247,7 @@ class MusicLibrary {
         .replace(/\s*-\s*Topic$/i, '')
         .split(/[,&]|feat\.|ft\.|\bx\b/i)[0]
         .trim();
-      if (cleanArtist && !/^(various artists|unknown|official)$/i.test(cleanArtist)) {
+      if (this.isValidTasteArtist(cleanArtist)) {
         this.tasteProfile.artists[cleanArtist] = (this.tasteProfile.artists[cleanArtist] || 0) + weight;
       }
     }
@@ -265,6 +273,7 @@ class MusicLibrary {
     }
 
     const topArtists = Object.entries(this.tasteProfile?.artists || {})
+      .filter(([name]) => this.isValidTasteArtist(name))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
       .map(([name]) => name);
@@ -274,6 +283,11 @@ class MusicLibrary {
       .slice(0, 3)
       .map(([name]) => name);
 
+    const seedTracks = [...this.likedSongs.slice(0, 3), ...this.history.slice(0, 3)]
+      .filter(s => s && s.title && this.isValidTasteArtist(s.artist || ''))
+      .slice(0, 5)
+      .map(s => ({ title: s.title, artist: s.artist }));
+
     const excludeIds = [
       ...this.history.slice(0, 12).map(s => s.id),
       ...this.likedSongs.slice(0, 8).map(s => s.id)
@@ -282,6 +296,7 @@ class MusicLibrary {
     return {
       artists: topArtists,
       genres: topGenres,
+      seedTracks,
       excludeIds: [...new Set(excludeIds)]
     };
   }
