@@ -3238,66 +3238,96 @@ body.album-ambient-active .player-bar {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(255, 255, 255, 0.12);
 }
 
-/* Liquid Glass Mode */
+/* Liquid Glass Mode — Authentic Optical Refraction & Specular Rim */
 
-/* Root: Override ALL dark CSS variables to transparent glass equivalents */
+/* Root: Crystal-clear glass variables */
 body.theme-liquid-glass {
   --bg-base: transparent;
   --bg-dark: transparent;
-  --bg-surface: rgba(255, 255, 255, 0.07);
-  --bg-surface-hover: rgba(255, 255, 255, 0.12);
+  --bg-surface: rgba(255, 255, 255, 0.06);
+  --bg-surface-hover: rgba(255, 255, 255, 0.13);
   --bg-elevated: rgba(255, 255, 255, 0.09);
-  --bg-glass: rgba(255, 255, 255, 0.08);
-  --border-color: rgba(255, 255, 255, 0.16);
-  --border-light: rgba(255, 255, 255, 0.24);
-  --border-strong: rgba(255, 255, 255, 0.36);
+  --bg-glass: rgba(255, 255, 255, 0.07);
+  --border-color: rgba(255, 255, 255, 0.24);
+  --border-light: rgba(255, 255, 255, 0.36);
+  --border-strong: rgba(255, 255, 255, 0.55);
 }
 
-/* Full-screen animated gradient backdrop behind everything */
+/* Luminous fluid backdrop behind glass so backdrop-filter actually refracts rich light & color */
 body.theme-liquid-glass .spotify-layout {
   background:
-    radial-gradient(ellipse 60% 55% at 10% 10%, rgba(var(--album-rgb-1), 0.55) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 50% at 90% 15%, rgba(var(--album-rgb-2), 0.48) 0%, transparent 55%),
-    radial-gradient(ellipse 50% 50% at 50% 95%, rgba(var(--album-rgb-1), 0.35) 0%, transparent 55%),
-    radial-gradient(ellipse 45% 45% at 70% 60%, rgba(var(--album-rgb-2), 0.28) 0%, transparent 50%),
-    linear-gradient(145deg, #12101f 0%, #0a0918 50%, #0e0c1a 100%);
+    radial-gradient(ellipse 65% 58% at 12% 12%, rgba(var(--album-rgb-1), 0.72) 0%, transparent 58%),
+    radial-gradient(ellipse 58% 54% at 88% 16%, rgba(var(--album-rgb-2), 0.65) 0%, transparent 58%),
+    radial-gradient(ellipse 52% 52% at 50% 92%, rgba(var(--album-rgb-1), 0.48) 0%, transparent 58%),
+    radial-gradient(ellipse 46% 46% at 72% 58%, rgba(120, 210, 255, 0.26) 0%, transparent 54%),
+    radial-gradient(ellipse 40% 42% at 24% 68%, rgba(190, 145, 255, 0.22) 0%, transparent 54%),
+    linear-gradient(145deg, #161428 0%, #0b0c1c 48%, #131124 100%);
   transition: background 1.2s ease;
 }
 
-/* ---- Glass Mixin: Shared frosted glass surface ---- */
+/* ---- Primary Liquid Glass Panels (Optical Rim + Specular Sheen + High Saturation Refraction) ---- */
 body.theme-liquid-glass .sidebar,
 body.theme-liquid-glass .main-container,
 body.theme-liquid-glass .right-drawer {
-  background: linear-gradient(155deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.05) 40%,
-    rgba(255, 255, 255, 0.08) 100%) !important;
-  backdrop-filter: blur(32px) saturate(190%) brightness(1.08);
-  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.08);
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  position: relative;
+  background: linear-gradient(145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 38%,
+    rgba(12, 16, 30, 0.18) 72%,
+    rgba(255, 255, 255, 0.09) 100%) !important;
+  backdrop-filter: blur(44px) saturate(240%) contrast(1.06) brightness(1.12);
+  -webkit-backdrop-filter: blur(44px) saturate(240%) contrast(1.06) brightness(1.12);
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 48px rgba(0, 0, 0, 0.3);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    inset 1px 0 1px rgba(255, 255, 255, 0.26),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.18),
+    inset 0 0 32px rgba(255, 255, 255, 0.05),
+    0 20px 56px rgba(0, 0, 0, 0.36);
+}
+
+body.theme-liquid-glass .sidebar::before,
+body.theme-liquid-glass .main-container::before,
+body.theme-liquid-glass .right-drawer::before,
+body.theme-liquid-glass .player-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(125deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.05) 22%,
+    transparent 48%,
+    rgba(255, 255, 255, 0.07) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.theme-liquid-glass .sidebar > *,
+body.theme-liquid-glass .main-container > *,
+body.theme-liquid-glass .right-drawer > *,
+body.theme-liquid-glass .player-bar > * {
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 769px) {
   body.theme-liquid-glass .sidebar {
-    margin: 8px 0 8px 8px;
-    border-radius: 20px;
+    margin: 10px 0 10px 10px;
+    border-radius: 24px;
   }
   body.theme-liquid-glass .main-container {
-    margin: 8px;
-    border-radius: 20px;
+    margin: 10px;
+    border-radius: 24px;
   }
   body.theme-liquid-glass .right-drawer {
-    margin: 8px 8px 8px 0;
-    border-radius: 20px;
+    margin: 10px 10px 10px 0;
+    border-radius: 24px;
   }
   body.theme-liquid-glass .player-bar {
-    margin: 0 8px 8px 8px;
-    width: calc(100% - 16px);
-    border-radius: 20px;
+    margin: 0 10px 10px 10px;
+    width: calc(100% - 20px);
+    border-radius: 24px;
   }
 }
 
@@ -3305,17 +3335,21 @@ body.theme-liquid-glass .right-drawer {
 body.theme-liquid-glass .player-bar,
 body.theme-liquid-glass .mobile-mini-player,
 body.theme-liquid-glass .mobile-bottom-nav {
+  position: relative;
   background: linear-gradient(135deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(255, 255, 255, 0.12) 100%) !important;
-  backdrop-filter: blur(36px) saturate(200%) brightness(1.1);
-  -webkit-backdrop-filter: blur(36px) saturate(200%) brightness(1.1);
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  border-top-color: rgba(255, 255, 255, 0.32) !important;
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(12, 16, 30, 0.2) 75%,
+    rgba(255, 255, 255, 0.13) 100%) !important;
+  backdrop-filter: blur(48px) saturate(250%) contrast(1.06) brightness(1.14);
+  -webkit-backdrop-filter: blur(48px) saturate(250%) contrast(1.06) brightness(1.14);
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  border-top-color: rgba(255, 255, 255, 0.56) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 -4px 24px rgba(0, 0, 0, 0.18);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.68),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.2),
+    inset 0 0 28px rgba(255, 255, 255, 0.06),
+    0 10px 36px rgba(0, 0, 0, 0.28);
 }
 
 /* ---- Cards, modals, popups, engine-box, toast ---- */
@@ -3333,14 +3367,25 @@ body.theme-liquid-glass .eq-preset-btn,
 body.theme-liquid-glass .sleep-opt-btn,
 body.theme-liquid-glass .search-engine-pill-group {
   background: linear-gradient(145deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.05) 100%) !important;
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 55%,
+    rgba(255, 255, 255, 0.1) 100%) !important;
+  backdrop-filter: blur(36px) saturate(220%) brightness(1.1);
+  -webkit-backdrop-filter: blur(36px) saturate(220%) brightness(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 8px 28px rgba(0, 0, 0, 0.22);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.14),
+    0 12px 34px rgba(0, 0, 0, 0.26);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+body.theme-liquid-glass .music-card:hover {
+  border-color: rgba(255, 255, 255, 0.48) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+    inset 0 0 24px rgba(255, 255, 255, 0.09),
+    0 16px 40px rgba(0, 0, 0, 0.32);
 }
 
 /* Card thumb, playlist cover, ambient vis, soundcard - kill solid black bg */
@@ -3918,6 +3963,49 @@ body.theme-liquid-glass.music-playing .glass-3d-grid {
 
 .lyrics-header-meta {
   min-width: 0;
+}
+
+.lyrics-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lyrics-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.lyrics-sync-pill button {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 7px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.lyrics-sync-pill button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+}
+
+.lyrics-sync-pill .lyrics-sync-val {
+  min-width: 36px;
+  text-align: center;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lyrics-sync-pill .lyrics-sync-val.modified {
+  color: var(--accent);
 }
 
 .btn-lyrics-zoom-pill {
