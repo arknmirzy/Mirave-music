@@ -747,6 +747,52 @@ class UIManager {
     });
   }
 
+  escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  safeImgUrl(url) {
+    const fallback = 'icons/cover-placeholder.svg?v=4.3.0';
+    if (!url || typeof url !== 'string') return fallback;
+    if (url.startsWith('icons/') || url.startsWith('data:image/')) return url;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+    } catch {}
+    return fallback;
+  }
+
+  createMusicCard(song, queue) {
+    const card = document.createElement('div');
+    card.className = 'music-card';
+    const safeTitle = this.escapeHtml(song.title || 'Tanpa Judul');
+    const safeArtist = this.escapeHtml(song.artist || 'Artis Tidak Diketahui');
+    const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
+
+    card.innerHTML = `
+      <div class="card-thumb-wrap">
+        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+        <button class="card-play-btn" title="Putar">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+      </div>
+      <div class="card-title" title="${safeTitle}">${safeTitle}</div>
+      <div class="card-artist" title="${safeArtist}">${safeArtist}</div>
+    `;
+
+    card.addEventListener('click', () => {
+      if (window.player) {
+        window.player.playSong(song, queue);
+      }
+    });
+    return card;
+  }
+
   // --- Render Personalized "Yang Mungkin Anda Suka" Album ---
   renderForYouAlbum(album) {
     const container = document.getElementById('home-for-you-container');
@@ -755,19 +801,22 @@ class UIManager {
       return;
     }
 
-    const covers = album.items.slice(0, 4).map(s => s.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0');
+    const covers = album.items.slice(0, 4).map(s => this.safeImgUrl(s.thumbnail));
     while (covers.length < 4) covers.push(covers[0] || 'icons/cover-placeholder.svg?v=4.3.0');
+
+    const safeTitle = this.escapeHtml(album.title || 'Yang Mungkin Anda Suka');
+    const safeSubtitle = this.escapeHtml(album.subtitle || 'Diracik dari artis & genre favoritmu');
 
     container.innerHTML = `
       <div class="for-you-album-card">
         <div class="for-you-album-top">
           <div class="for-you-mosaic" aria-hidden="true">
-            ${covers.map(src => `<img src="${src}" alt="" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">`).join('')}
+            ${covers.map(src => `<img src="${this.escapeHtml(src)}" alt="" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">`).join('')}
           </div>
           <div class="for-you-meta">
             <span class="for-you-badge">MIX PERSONAL • ${album.items.length} LAGU</span>
-            <h2 class="for-you-title">${album.title || 'Yang Mungkin Anda Suka'}</h2>
-            <p class="for-you-subtitle">${album.subtitle || 'Diracik dari artis &amp; genre favoritmu'}</p>
+            <h2 class="for-you-title">${safeTitle}</h2>
+            <p class="for-you-subtitle">${safeSubtitle}</p>
             <div class="for-you-actions">
               <button type="button" class="btn-play-primary" id="btn-play-foryou-album">
                 <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -816,24 +865,7 @@ class UIManager {
 
     const grid = container.querySelector('.for-you-grid');
     album.items.forEach(song => {
-      const card = document.createElement('div');
-      card.className = 'music-card';
-      card.innerHTML = `
-        <div class="card-thumb-wrap">
-          <img src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="${song.title}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
-          <button class="card-play-btn" title="Putar">
-            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-          </button>
-        </div>
-        <div class="card-title" title="${song.title}">${song.title}</div>
-        <div class="card-artist" title="${song.artist}">${song.artist}</div>
-      `;
-      card.addEventListener('click', () => {
-        if (window.player) {
-          window.player.playSong(song, album.items);
-        }
-      });
-      grid.appendChild(card);
+      grid.appendChild(this.createMusicCard(song, album.items));
     });
   }
 
@@ -851,36 +883,14 @@ class UIManager {
 
       shelf.innerHTML = `
         <div class="shelf-header">
-          <h2 class="shelf-title">${section.title}</h2>
+          <h2 class="shelf-title">${this.escapeHtml(section.title)}</h2>
         </div>
         <div class="shelf-grid"></div>
       `;
 
       const grid = shelf.querySelector('.shelf-grid');
-
       section.items.forEach(song => {
-        const card = document.createElement('div');
-        card.className = 'music-card';
-        card.dataset.song = JSON.stringify(song);
-
-        card.innerHTML = `
-          <div class="card-thumb-wrap">
-            <img src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="${song.title}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
-            <button class="card-play-btn" title="Putar">
-              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            </button>
-          </div>
-          <div class="card-title" title="${song.title}">${song.title}</div>
-          <div class="card-artist" title="${song.artist}">${song.artist}</div>
-        `;
-
-        card.addEventListener('click', () => {
-          if (window.player) {
-            window.player.playSong(song, section.items);
-          }
-        });
-
-        grid.appendChild(card);
+        grid.appendChild(this.createMusicCard(song, section.items));
       });
 
       fragment.appendChild(shelf);

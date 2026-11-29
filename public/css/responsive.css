@@ -891,4 +891,84 @@
     backdrop-filter: blur(36px) saturate(190%);
     -webkit-backdrop-filter: blur(36px) saturate(190%);
   }
+
+  /* Home Chips, "Yang Mungkin Anda Suka" & Lyrics Controls on Mobile */
+  .chips-container {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 6px;
+  }
+
+  .chips-container::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 7px 13px;
+  }
+
+  .for-you-album-card {
+    padding: 14px;
+    border-radius: 16px;
+    gap: 14px;
+  }
+
+  .for-you-album-top {
+    gap: 14px;
+  }
+
+  .for-you-mosaic {
+    width: 84px;
+    height: 84px;
+    border-radius: 12px;
+  }
+
+  .for-you-title {
+    font-size: 1.18rem;
+  }
+
+  .for-you-subtitle {
+    font-size: 0.78rem;
+  }
+
+  .for-you-actions .btn-play-primary {
+    padding: 8px 14px;
+    font-size: 0.82rem;
+  }
+
+  .for-you-grid,
+  .shelf-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .lyrics-header-track {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lyrics-sync-pill button {
+    padding: 6px 9px;
+    font-size: 0.76rem;
+  }
+
+  /* Doff Putih Mobile Overrides */
+  body.theme-doff-white .right-drawer {
+    background: #dcdde2 !important;
+    border-top-color: rgba(15, 20, 30, 0.14);
+    box-shadow: 0 -12px 36px rgba(15, 20, 30, 0.18);
+  }
+
+  body.theme-doff-white .mobile-mini-player,
+  body.theme-doff-white .mobile-bottom-nav {
+    background: rgba(226, 227, 232, 0.94) !important;
+    border-color: rgba(15, 20, 30, 0.12) !important;
+  }
+
+  body.theme-doff-white .fullscreen-player-modal {
+    background: linear-gradient(165deg, #e5e6eb 0%, #d8d9e0 100%) !important;
+  }
 }

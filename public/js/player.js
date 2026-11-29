@@ -1630,10 +1630,6 @@ class AudioPlayer {
       cancelAnimationFrame(this.lyricsRaf);
       this.lyricsRaf = null;
     }
-    if (this.lyricsTicker) {
-      clearInterval(this.lyricsTicker);
-      this.lyricsTicker = null;
-    }
   }
 
   initSoundCardInteractions() {
