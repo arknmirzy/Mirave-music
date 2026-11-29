@@ -213,19 +213,29 @@ class LyricsManager {
     }
 
     if (newIndex !== this.activeIndex) {
-      // Remove active class from previous line
-      if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
-        this.currentLyrics[this.activeIndex].el.classList.remove('active');
-      }
-
       this.activeIndex = newIndex;
 
-      // Add active class to new line
+      // Apply dramatic proximity depth classes (active, near, mid, far, past)
+      this.currentLyrics.forEach((item, idx) => {
+        const el = item.el;
+        if (!el) return;
+        el.classList.remove('active', 'near', 'mid', 'far', 'past');
+        if (this.activeIndex < 0) return;
+
+        const dist = Math.abs(idx - this.activeIndex);
+        if (idx === this.activeIndex) {
+          el.classList.add('active');
+        } else {
+          if (idx < this.activeIndex) el.classList.add('past');
+          if (dist === 1) el.classList.add('near');
+          else if (dist === 2) el.classList.add('mid');
+          else el.classList.add('far');
+        }
+      });
+
+      // Smooth centered auto-scroll (only if user is not manually scrolling)
       if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
         const activeEl = this.currentLyrics[this.activeIndex].el;
-        activeEl.classList.add('active');
-
-        // Smooth centered auto-scroll (only if user is not manually scrolling)
         if (!this.userInteracting && this.lyricsContainer) {
           this.scrollToActiveLine(activeEl);
         }
