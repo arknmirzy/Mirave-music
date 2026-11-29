@@ -496,13 +496,31 @@ class AudioPlayer {
 
   setAudioFX(partial, save = true) {
     const prevDecay = this.fxState.reverbDecay;
-    this.fxState = { ...this.fxState, ...partial };
+    const next = { ...this.fxState, ...partial };
+
+    // Bi-directional Link Speed <-> Pitch (Vinyl / Tape mode)
+    if (next.linkSpeedPitch) {
+      if (partial.pitch !== undefined && partial.speed === undefined) {
+        const clampedSpeed = Math.max(0.5, Math.min(1.75, Math.pow(2, next.pitch / 12)));
+        next.speed = Number(clampedSpeed.toFixed(2));
+      } else if (partial.speed !== undefined || partial.linkSpeedPitch === true) {
+        const linkedPitch = 12 * Math.log2(Math.max(0.5, next.speed || 1.0));
+        next.pitch = Number(Math.max(-12, Math.min(12, linkedPitch)).toFixed(1));
+      }
+    }
+
+    this.fxState = next;
     if (partial.reverbDecay !== undefined && partial.reverbDecay !== prevDecay && this.fxConvolver) {
       this.fxConvolver.buffer = this.createReverbImpulse(this.fxState.reverbDecay);
     }
     this.applyAudioFX();
     if (save && window.library) {
-      window.library.updateSettings(partial);
+      window.library.updateSettings({
+        speed: next.speed,
+        pitch: next.pitch,
+        linkSpeedPitch: next.linkSpeedPitch,
+        ...partial
+      });
     }
   }
 
@@ -514,12 +532,12 @@ class AudioPlayer {
         lowpass: 20000, spatial8d: false, fxPreset: 'normal'
       },
       slowed: {
-        speed: 0.85, pitch: 0, linkSpeedPitch: true,
+        speed: 0.85, pitch: -2.8, linkSpeedPitch: true,
         reverb: 45, reverbDecay: 3.0, bassBoost: 3, trebleBoost: -1,
         lowpass: 14000, spatial8d: false, fxPreset: 'slowed'
       },
       nightcore: {
-        speed: 1.22, pitch: 0, linkSpeedPitch: true,
+        speed: 1.22, pitch: 3.4, linkSpeedPitch: true,
         reverb: 12, reverbDecay: 1.5, bassBoost: 2, trebleBoost: 4,
         lowpass: 20000, spatial8d: false, fxPreset: 'nightcore'
       },
@@ -529,7 +547,7 @@ class AudioPlayer {
         lowpass: 20000, spatial8d: true, fxPreset: '8d'
       },
       lofi: {
-        speed: 0.94, pitch: 0, linkSpeedPitch: true,
+        speed: 0.94, pitch: -1.1, linkSpeedPitch: true,
         reverb: 30, reverbDecay: 2.0, bassBoost: 4, trebleBoost: -4,
         lowpass: 1900, spatial8d: false, fxPreset: 'lofi'
       }

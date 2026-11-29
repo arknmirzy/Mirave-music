@@ -946,9 +946,12 @@ class UIManager {
       setVal('fx-speed', fx.speed);
       setText('fx-val-speed', `${Number(fx.speed).toFixed(2)}x`);
       setVal('fx-pitch', fx.pitch);
-      setText('fx-val-pitch', fx.linkSpeedPitch ? 'Linked' : `${fx.pitch > 0 ? '+' : ''}${fx.pitch} st`);
-      const pitchSlider = document.getElementById('fx-pitch');
-      if (pitchSlider) pitchSlider.disabled = !!fx.linkSpeedPitch;
+      const pNum = Number(fx.pitch) || 0;
+      const pStr = pNum === 0 ? '0 st' : `${pNum > 0 ? '+' : ''}${Number.isInteger(pNum) ? pNum : pNum.toFixed(1)} st`;
+      setText('fx-val-pitch', pStr);
+
+      const linkBtn = document.getElementById('btn-link-speed-pitch');
+      if (linkBtn) linkBtn.classList.toggle('active', !!fx.linkSpeedPitch);
 
       setVal('fx-reverb', fx.reverb);
       setText('fx-val-reverb', `${fx.reverb}%`);
@@ -1013,12 +1016,21 @@ class UIManager {
       });
     };
     bindSlider('fx-speed', 'speed', parseFloat);
-    bindSlider('fx-pitch', 'pitch', (v) => parseInt(v, 10));
+    bindSlider('fx-pitch', 'pitch', parseFloat);
     bindSlider('fx-reverb', 'reverb', (v) => parseInt(v, 10));
     bindSlider('fx-decay', 'reverbDecay', parseFloat);
     bindSlider('fx-bass', 'bassBoost', (v) => parseInt(v, 10));
     bindSlider('fx-treble', 'trebleBoost', (v) => parseInt(v, 10));
     bindSlider('fx-lowpass', 'lowpass', (v) => parseInt(v, 10));
+
+    // Link Speed <-> Pitch button & checkbox
+    document.getElementById('btn-link-speed-pitch')?.addEventListener('click', () => {
+      if (!window.player) return;
+      const next = !window.player.fxState.linkSpeedPitch;
+      window.player.setAudioFX({ linkSpeedPitch: next, fxPreset: 'custom' });
+      syncFXUI();
+      this.showToast(next ? 'Speed & Pitch terhubung (Mode Vinyl).' : 'Speed & Pitch terpisah.');
+    });
 
     // FX Toggles
     document.getElementById('fx-link-pitch')?.addEventListener('change', (e) => {
