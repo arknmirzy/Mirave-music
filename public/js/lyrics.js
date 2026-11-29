@@ -17,6 +17,7 @@ class LyricsManager {
     // User manual scroll detection
     this.userInteracting = false;
     this.userScrollTimer = null;
+    this._scrollRaf = null;
 
     // Vocal lead compensation (220ms lead eliminates perceptible audio pipeline & vocal onset delay)
     this.syncLeadOffset = 0.22;
@@ -29,6 +30,10 @@ class LyricsManager {
 
     const onUserScroll = () => {
       this.userInteracting = true;
+      if (this._scrollRaf) {
+        cancelAnimationFrame(this._scrollRaf);
+        this._scrollRaf = null;
+      }
       if (this.userScrollTimer) clearTimeout(this.userScrollTimer);
       // Resume auto-scroll after 2.4 seconds of no user touch/wheel
       this.userScrollTimer = setTimeout(() => {
@@ -262,15 +267,43 @@ class LyricsManager {
 
     const cRect = scrollEl.getBoundingClientRect();
     const eRect = activeEl.getBoundingClientRect();
-    const targetTop = scrollEl.scrollTop + (eRect.top - cRect.top) - (scrollEl.clientHeight / 2) + (eRect.height / 2);
+    const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    const rawTarget = scrollEl.scrollTop + (eRect.top - cRect.top) - (scrollEl.clientHeight / 2) + (eRect.height / 2);
+    const targetTop = Math.max(0, Math.min(maxScroll, rawTarget));
 
-    scrollEl.scrollTo({
-      top: Math.max(0, targetTop),
-      behavior: 'smooth'
-    });
+    const startTop = scrollEl.scrollTop;
+    const dist = targetTop - startTop;
+    if (Math.abs(dist) < 1) return;
+
+    if (this._scrollRaf) {
+      cancelAnimationFrame(this._scrollRaf);
+      this._scrollRaf = null;
+    }
+
+    const duration = 380;
+    const startTime = performance.now();
+    // Smooth easeOutQuart curve at native 60fps+ display refresh rate
+    const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      scrollEl.scrollTop = startTop + dist * easeOutQuart(progress);
+      if (progress < 1) {
+        this._scrollRaf = requestAnimationFrame(step);
+      } else {
+        this._scrollRaf = null;
+      }
+    };
+
+    this._scrollRaf = requestAnimationFrame(step);
   }
 
   clear() {
+    if (this._scrollRaf) {
+      cancelAnimationFrame(this._scrollRaf);
+      this._scrollRaf = null;
+    }
     this.currentSongId = null;
     this.currentLyrics = [];
     this.activeIndex = -1;

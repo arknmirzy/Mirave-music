@@ -253,47 +253,59 @@ class AudioPlayer {
       const pitchInput = this.audioCtx.createGain();
       this.fxPitchDry = this.audioCtx.createGain();
       this.fxPitchWet = this.audioCtx.createGain();
+      this.fxPitchDry.gain.value = 1;
+      this.fxPitchWet.gain.value = 0;
       const pitchMerge = this.audioCtx.createGain();
 
-      const delay1 = this.audioCtx.createDelay(0.2);
-      const delay2 = this.audioCtx.createDelay(0.2);
+      const delay1 = this.audioCtx.createDelay(0.25);
+      const delay2 = this.audioCtx.createDelay(0.25);
+      delay1.delayTime.value = 0.085;
+      delay2.delayTime.value = 0.085;
       const winGain1 = this.audioCtx.createGain();
       const winGain2 = this.audioCtx.createGain();
 
-      // Triangle windowing & sawtooth delay modulation (180 deg phase offset)
+      // Sample-locked Hann windowing via WaveShaperNode driven by the exact sawtooth LFO
       const bufLen = 4096;
       const sawWave1 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
       const sawWave2 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
-      const winWave1 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
-      const winWave2 = this.audioCtx.createBuffer(1, bufLen, this.audioCtx.sampleRate);
       const s1 = sawWave1.getChannelData(0);
       const s2 = sawWave2.getChannelData(0);
-      const w1 = winWave1.getChannelData(0);
-      const w2 = winWave2.getChannelData(0);
       for (let i = 0; i < bufLen; i++) {
         const p1 = i / bufLen;
         const p2 = (p1 + 0.5) % 1;
-        s1[i] = p1;
-        s2[i] = p2;
-        w1[i] = 1 - Math.abs(2 * p1 - 1);
-        w2[i] = 1 - Math.abs(2 * p2 - 1);
+        s1[i] = p1 - 0.5;
+        s2[i] = p2 - 0.5;
+      }
+
+      const curveLen = 2049;
+      const hannCurve = new Float32Array(curveLen);
+      for (let i = 0; i < curveLen; i++) {
+        const x = (2 * i / (curveLen - 1)) - 1;
+        hannCurve[i] = Math.abs(x) <= 0.5 ? Math.pow(Math.cos(Math.PI * x), 2) : 0;
       }
 
       const mkLoopBuf = (buf) => {
         const src = this.audioCtx.createBufferSource();
         src.buffer = buf;
         src.loop = true;
+        src.playbackRate.value = 0;
         src.start();
         return src;
       };
 
       this.fxPitchLfo1 = mkLoopBuf(sawWave1);
       this.fxPitchLfo2 = mkLoopBuf(sawWave2);
-      const winLfo1 = mkLoopBuf(winWave1);
-      const winLfo2 = mkLoopBuf(winWave2);
+
+      const winShape1 = this.audioCtx.createWaveShaper();
+      const winShape2 = this.audioCtx.createWaveShaper();
+      winShape1.curve = hannCurve;
+      winShape2.curve = hannCurve;
 
       this.fxPitchMod1 = this.audioCtx.createGain();
       this.fxPitchMod2 = this.audioCtx.createGain();
+      this.fxPitchMod1.gain.value = 0;
+      this.fxPitchMod2.gain.value = 0;
+
       this.fxPitchLfo1.connect(this.fxPitchMod1);
       this.fxPitchLfo2.connect(this.fxPitchMod2);
       this.fxPitchMod1.connect(delay1.delayTime);
@@ -301,10 +313,10 @@ class AudioPlayer {
 
       winGain1.gain.value = 0;
       winGain2.gain.value = 0;
-      winLfo1.connect(winGain1.gain);
-      winLfo2.connect(winGain2.gain);
-      this.fxPitchWinLfo1 = winLfo1;
-      this.fxPitchWinLfo2 = winLfo2;
+      this.fxPitchLfo1.connect(winShape1);
+      this.fxPitchLfo2.connect(winShape2);
+      winShape1.connect(winGain1.gain);
+      winShape2.connect(winGain2.gain);
 
       // 8D Spatial Stereo Panner
       this.fxPanner = this.audioCtx.createStereoPanner();
@@ -419,11 +431,21 @@ class AudioPlayer {
     if (!this.audio) return;
     const speed = Math.max(0.5, Math.min(2.0, Number(this.fxState.speed) || 1.0));
     const preserve = !this.fxState.linkSpeedPitch;
-    this.audio.playbackRate = speed;
-    this.audio.defaultPlaybackRate = speed;
-    if ('preservesPitch' in this.audio) this.audio.preservesPitch = preserve;
-    if ('mozPreservesPitch' in this.audio) this.audio.mozPreservesPitch = preserve;
-    if ('webkitPreservesPitch' in this.audio) this.audio.webkitPreservesPitch = preserve;
+    if ('preservesPitch' in this.audio && this.audio.preservesPitch !== preserve) {
+      this.audio.preservesPitch = preserve;
+    }
+    if ('mozPreservesPitch' in this.audio && this.audio.mozPreservesPitch !== preserve) {
+      this.audio.mozPreservesPitch = preserve;
+    }
+    if ('webkitPreservesPitch' in this.audio && this.audio.webkitPreservesPitch !== preserve) {
+      this.audio.webkitPreservesPitch = preserve;
+    }
+    if (Math.abs((this.audio.defaultPlaybackRate || 1) - speed) > 0.001) {
+      this.audio.defaultPlaybackRate = speed;
+    }
+    if (Math.abs((this.audio.playbackRate || 1) - speed) > 0.001) {
+      this.audio.playbackRate = speed;
+    }
   }
 
   applyAudioFX() {
@@ -467,29 +489,28 @@ class AudioPlayer {
     // Granular Pitch Shifter (active only when pitch != 0 and !linkSpeedPitch)
     const semitones = fx.linkSpeedPitch ? 0 : (Number(fx.pitch) || 0);
     if (this.fxPitchDry && this.fxPitchWet && this.fxPitchLfo1 && this.fxPitchLfo2 && this.fxPitchMod1 && this.fxPitchMod2) {
-      if (semitones === 0) {
-        this.fxPitchDry.gain.setTargetAtTime(1, now, 0.03);
-        this.fxPitchWet.gain.setTargetAtTime(0, now, 0.03);
+      if (Math.abs(semitones) < 0.05) {
+        this.fxPitchDry.gain.setTargetAtTime(1, now, 0.015);
+        this.fxPitchWet.gain.setTargetAtTime(0, now, 0.015);
+        this.fxPitchLfo1.playbackRate.setTargetAtTime(0, now, 0.02);
+        this.fxPitchLfo2.playbackRate.setTargetAtTime(0, now, 0.02);
       } else {
         const pitchRatio = Math.pow(2, semitones / 12);
         const shiftFactor = pitchRatio - 1;
-        const grainDur = 0.075; // 75ms window
+        const grainDur = 0.085; // 85ms window centered at 0.085s base delay
         const lfoFreq = Math.abs(shiftFactor) / grainDur;
         const modGain = shiftFactor >= 0 ? -grainDur : grainDur;
 
-        // Playback rate of BufferSource drives LFO frequency
-        const baseRate = (this.audioCtx.sampleRate / 4096) * lfoFreq;
+        // Playback rate of BufferSource drives LFO frequency:
+        // 1.0 playbackRate = sampleRate / bufLen Hz, so desired lfoFreq = lfoFreq * (bufLen / sampleRate)
+        const baseRate = lfoFreq * (4096 / this.audioCtx.sampleRate);
         this.fxPitchLfo1.playbackRate.setTargetAtTime(baseRate, now, 0.02);
         this.fxPitchLfo2.playbackRate.setTargetAtTime(baseRate, now, 0.02);
-        if (this.fxPitchWinLfo1 && this.fxPitchWinLfo2) {
-          this.fxPitchWinLfo1.playbackRate.setTargetAtTime(baseRate, now, 0.02);
-          this.fxPitchWinLfo2.playbackRate.setTargetAtTime(baseRate, now, 0.02);
-        }
         this.fxPitchMod1.gain.setTargetAtTime(modGain, now, 0.02);
         this.fxPitchMod2.gain.setTargetAtTime(modGain, now, 0.02);
 
-        this.fxPitchDry.gain.setTargetAtTime(0, now, 0.03);
-        this.fxPitchWet.gain.setTargetAtTime(1, now, 0.03);
+        this.fxPitchDry.gain.setTargetAtTime(0, now, 0.015);
+        this.fxPitchWet.gain.setTargetAtTime(1, now, 0.015);
       }
     }
   }
@@ -507,6 +528,9 @@ class AudioPlayer {
         const linkedPitch = 12 * Math.log2(Math.max(0.5, next.speed || 1.0));
         next.pitch = Number(Math.max(-12, Math.min(12, linkedPitch)).toFixed(1));
       }
+    } else if (partial.linkSpeedPitch === false && partial.pitch === undefined) {
+      // When unlinking Speed & Pitch, reset pitch to 0 so granular shifter doesn't kick in unexpectedly
+      next.pitch = 0;
     }
 
     this.fxState = next;
