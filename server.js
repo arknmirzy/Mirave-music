@@ -565,19 +565,20 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
       }
     }
 
-    // Duration proximity check (prevents wrong song with same title)
+    // Duration proximity check (prevents wrong version / out-of-sync LRC)
     if (dur > 0 && it.duration > 0) {
       const diff = Math.abs(it.duration - dur);
-      if (diff <= 4) score += 25;
-      else if (diff <= 12) score += 10;
-      else if (diff > 25) {
+      if (diff <= 3) score += 35;
+      else if (diff <= 8) score += 18;
+      else if (diff <= 15) score += 4;
+      else if (diff > 20) {
         if (strictDuration) continue;
-        score -= 40;
+        score -= 50;
       }
     }
 
-    // Prefer synced lyrics when relevance is similar
-    if (it.syncedLyrics && it.syncedLyrics.trim()) score += 12;
+    // Strongly prefer synced lyrics over plain-only lyrics
+    if (it.syncedLyrics && it.syncedLyrics.trim()) score += 45;
 
     if (score > bestScore) {
       bestScore = score;
@@ -590,7 +591,8 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
 
   return {
     syncedLyrics: best.syncedLyrics || null,
-    plainLyrics: best.plainLyrics || null
+    plainLyrics: best.plainLyrics || null,
+    lrcDuration: best.duration || null
   };
 }
 
@@ -624,13 +626,15 @@ app.get('/api/lyrics', async (req, res) => {
     splitTitle = cleanLyricsText(dashMatch[2]);
   }
 
-  const cacheKey = `${cleanTrack.toLowerCase()}|${cleanArtist.toLowerCase()}`;
+  const durBucket = durNum > 0 ? Math.round(durNum / 5) : 0;
+  const cacheKey = `${cleanTrack.toLowerCase()}|${cleanArtist.toLowerCase()}|${durBucket}`;
   if (lyricsCache.has(cacheKey)) {
     return res.json(lyricsCache.get(cacheKey));
   }
 
   try {
     let found = null;
+    let plainFallback = null;
 
     // 1. Exact LRCLIB /api/get (with duration, then without duration)
     const getUrls = [];
@@ -649,13 +653,20 @@ app.get('/api/lyrics', async (req, res) => {
 
     for (const u of getUrls) {
       const data = await fetchLrcLibJson(u);
-      if (data && ((data.syncedLyrics && data.syncedLyrics.trim()) || (data.plainLyrics && data.plainLyrics.trim()))) {
-        found = { syncedLyrics: data.syncedLyrics || null, plainLyrics: data.plainLyrics || null };
+      if (data && data.syncedLyrics && data.syncedLyrics.trim()) {
+        // If duration is known and differs by > 18s on a non-duration URL, let /api/search find a closer match
+        if (durNum > 0 && data.duration > 0 && Math.abs(data.duration - durNum) > 18) {
+          plainFallback = plainFallback || { syncedLyrics: data.syncedLyrics, plainLyrics: data.plainLyrics || null, lrcDuration: data.duration };
+          continue;
+        }
+        found = { syncedLyrics: data.syncedLyrics, plainLyrics: data.plainLyrics || null, lrcDuration: data.duration || null };
         break;
+      } else if (!plainFallback && data && data.plainLyrics && data.plainLyrics.trim()) {
+        plainFallback = { syncedLyrics: null, plainLyrics: data.plainLyrics, lrcDuration: data.duration || null };
       }
     }
 
-    // 2. Structured & fuzzy LRCLIB /api/search fallbacks with strict relevance scoring
+    // 2. Structured & fuzzy LRCLIB /api/search fallbacks (prioritize syncedLyrics!)
     if (!found) {
       const searchPlans = [];
       if (splitTitle && splitArtist) {
@@ -691,11 +702,17 @@ app.get('/api/lyrics', async (req, res) => {
       for (const plan of searchPlans) {
         const items = await fetchLrcLibJson(plan.url);
         const match = pickBestLyricMatch(items, plan.t, plan.a, durNum, plan.strictDur);
-        if (match) {
+        if (match && match.syncedLyrics) {
           found = match;
           break;
+        } else if (match && !plainFallback) {
+          plainFallback = match;
         }
       }
+    }
+
+    if (!found && plainFallback) {
+      found = plainFallback;
     }
 
     // 3. Secondary plain-lyrics fallback via lyrics.ovh
