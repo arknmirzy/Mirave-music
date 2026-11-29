@@ -3672,3 +3672,204 @@ body.theme-liquid-glass.album-ambient-active .player-bar {
   color: #000000;
   border-color: var(--accent-primary);
 }
+
+
+/* ==========================================================================
+   SMOOTH THEME TRANSITION & 3D LIQUID GLASS MUSIC BACKGROUND
+   ========================================================================== */
+
+body.theme-transitioning .spotify-layout,
+body.theme-transitioning .sidebar,
+body.theme-transitioning .main-container,
+body.theme-transitioning .right-drawer,
+body.theme-transitioning .player-bar,
+body.theme-transitioning .music-card,
+body.theme-transitioning .sidebar-engine-box,
+body.theme-transitioning .topbar-search input,
+body.theme-transitioning .modal-box,
+body.theme-transitioning .mobile-mini-player,
+body.theme-transitioning .mobile-bottom-nav,
+body.theme-transitioning .btn-theme-pill {
+  transition:
+    background 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-backdrop-filter 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+body.theme-liquid-glass .main-container {
+  z-index: 2;
+}
+
+/* 3D Background Stage (Hidden in Default Theme, Visible in Liquid Glass) */
+.glass-3d-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.8s ease;
+}
+
+body.theme-liquid-glass .glass-3d-stage {
+  opacity: 0.45;
+  visibility: visible;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-stage {
+  opacity: 1;
+}
+
+.glass-3d-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(50px);
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: background 1.2s ease, opacity 0.8s ease;
+}
+
+.glass-3d-orb.orb-1 {
+  width: 420px;
+  height: 420px;
+  top: 8%;
+  left: 12%;
+  background: radial-gradient(circle at 30% 30%, rgba(var(--album-rgb-1), 0.72), rgba(var(--album-rgb-1), 0.12) 70%);
+}
+
+.glass-3d-orb.orb-2 {
+  width: 380px;
+  height: 380px;
+  bottom: 12%;
+  right: 10%;
+  background: radial-gradient(circle at 70% 30%, rgba(var(--album-rgb-2), 0.68), rgba(var(--album-rgb-2), 0.1) 70%);
+}
+
+.glass-3d-orb.orb-3 {
+  width: 300px;
+  height: 300px;
+  top: 45%;
+  left: 48%;
+  background: radial-gradient(circle, rgba(var(--album-rgb-1), 0.48), rgba(var(--album-rgb-2), 0.22) 60%, transparent 75%);
+}
+
+.glass-3d-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 0 40px rgba(var(--album-rgb-1), 0.25),
+    inset 0 0 32px rgba(var(--album-rgb-2), 0.18);
+  transform-style: preserve-3d;
+  opacity: 0.25;
+  transition: opacity 0.8s ease, border-color 0.8s ease;
+}
+
+.glass-3d-ring.ring-1 {
+  width: 540px;
+  height: 540px;
+  margin-left: -270px;
+  margin-top: -270px;
+  transform: rotateX(68deg) rotateY(-12deg) translateZ(-60px);
+}
+
+.glass-3d-ring.ring-2 {
+  width: 760px;
+  height: 760px;
+  margin-left: -380px;
+  margin-top: -380px;
+  transform: rotateX(74deg) rotateY(16deg) translateZ(-140px);
+}
+
+.glass-3d-grid {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -25%;
+  height: 75%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform-origin: center bottom;
+  transform: rotateX(68deg) translateZ(-120px);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, transparent 80%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, transparent 80%);
+  opacity: 0.25;
+  transition: opacity 0.8s ease;
+}
+
+/* Active 3D Animations ONLY when music is playing in Liquid Glass theme */
+body.theme-liquid-glass.music-playing .glass-3d-orb.orb-1 {
+  animation: glassOrbFloat1 11s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-orb.orb-2 {
+  animation: glassOrbFloat2 13s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-orb.orb-3 {
+  animation: glassOrbFloat3 9s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-ring.ring-1 {
+  opacity: 0.65;
+  animation: glassRingSpin1 18s linear infinite;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-ring.ring-2 {
+  opacity: 0.5;
+  animation: glassRingSpin2 26s linear infinite reverse;
+}
+
+body.theme-liquid-glass.music-playing .glass-3d-grid {
+  opacity: 0.55;
+  animation: glassGridDrift 6s linear infinite;
+}
+
+@keyframes glassOrbFloat1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(70px, 45px, 90px) scale(1.16); }
+  100% { transform: translate3d(30px, 95px, -40px) scale(0.96); }
+}
+
+@keyframes glassOrbFloat2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-85px, -40px, 110px) scale(1.18); }
+  100% { transform: translate3d(-35px, -90px, -30px) scale(1.04); }
+}
+
+@keyframes glassOrbFloat3 {
+  0%   { transform: translate3d(-50%, -50%, -60px) scale(0.95); }
+  50%  { transform: translate3d(-38%, -62%, 120px) scale(1.22); }
+  100% { transform: translate3d(-60%, -42%, 40px) scale(1.05); }
+}
+
+@keyframes glassRingSpin1 {
+  0%   { transform: rotateX(68deg) rotateY(-12deg) rotateZ(0deg) translateZ(-40px); }
+  50%  { transform: rotateX(62deg) rotateY(12deg) rotateZ(180deg) translateZ(20px); }
+  100% { transform: rotateX(68deg) rotateY(-12deg) rotateZ(360deg) translateZ(-40px); }
+}
+
+@keyframes glassRingSpin2 {
+  0%   { transform: rotateX(74deg) rotateY(16deg) rotateZ(0deg) translateZ(-120px); }
+  50%  { transform: rotateX(68deg) rotateY(-14deg) rotateZ(180deg) translateZ(-60px); }
+  100% { transform: rotateX(74deg) rotateY(16deg) rotateZ(360deg) translateZ(-120px); }
+}
+
+@keyframes glassGridDrift {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 56px; }
+}
