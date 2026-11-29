@@ -9,8 +9,9 @@ class LyricsManager {
     this.titleEl = document.getElementById('lyrics-track-title');
     this.artistEl = document.getElementById('lyrics-track-artist');
 
-    this.currentLyrics = []; // [{ time: seconds, text: string, el: HTMLElement }]
+    this.currentLyrics = []; // [{ time: seconds|null, text: string, el: HTMLElement }]
     this.activeIndex = -1;
+    this.isPlainMode = false;
     this.isLoading = false;
     this.currentSongId = null;
 
@@ -223,6 +224,7 @@ class LyricsManager {
     this.lyricsContainer.scrollTop = 0;
     this.currentLyrics = [];
     this.activeIndex = -1;
+    this.isPlainMode = false;
 
     const fragment = document.createDocumentFragment();
 
@@ -260,39 +262,66 @@ class LyricsManager {
     this.lyricsContainer.innerHTML = '';
     this.lyricsContainer.scrollTop = 0;
     this.currentLyrics = [];
+    this.activeIndex = -1;
+    this.isPlainMode = true;
 
     const lines = plainText.split('\n');
     const fragment = document.createDocumentFragment();
 
-    lines.forEach(line => {
+    lines.forEach((line, idx) => {
       const trimmed = line.trim();
       if (!trimmed) return;
       const div = document.createElement('div');
-      div.className = 'lyric-line plain';
+      div.className = 'lyric-line';
       div.textContent = trimmed;
+      div.dataset.index = idx;
       fragment.appendChild(div);
+      this.currentLyrics.push({
+        time: null,
+        text: trimmed,
+        el: div
+      });
     });
 
     this.lyricsContainer.appendChild(fragment);
+
+    if (window.player && window.player.audio) {
+      this.updateTime(window.player.audio.currentTime || 0);
+    }
   }
 
   updateTime(currentTime) {
     if (!this.currentLyrics || this.currentLyrics.length === 0) return;
 
-    // Apply vocal onset lead compensation + per-song user offset
-    const targetTime = currentTime + this.syncLeadOffset + (this.userOffset || 0);
-
-    // Binary search for the latest line at or before targetTime
-    let lo = 0;
-    let hi = this.currentLyrics.length - 1;
     let newIndex = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (targetTime >= this.currentLyrics[mid].time) {
-        newIndex = mid;
-        lo = mid + 1;
-      } else {
-        hi = mid - 1;
+
+    if (this.isPlainMode) {
+      const dur = (window.player?.audio?.duration && isFinite(window.player.audio.duration))
+        ? window.player.audio.duration
+        : (window.player?.currentSong?.durationSec || 0);
+      if (dur > 5) {
+        const usable = Math.max(5, dur * 0.90);
+        const t = Math.max(0, currentTime + (this.userOffset || 0) - dur * 0.05);
+        newIndex = Math.min(
+          this.currentLyrics.length - 1,
+          Math.max(0, Math.floor((t / usable) * this.currentLyrics.length))
+        );
+      }
+    } else {
+      // Apply vocal onset lead compensation + per-song user offset
+      const targetTime = currentTime + this.syncLeadOffset + (this.userOffset || 0);
+
+      // Binary search for the latest line at or before targetTime
+      let lo = 0;
+      let hi = this.currentLyrics.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (targetTime >= this.currentLyrics[mid].time) {
+          newIndex = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
       }
     }
 

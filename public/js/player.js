@@ -738,8 +738,15 @@ class AudioPlayer {
       this.stopVisualizerLoop();
     });
 
+    this.audio.addEventListener('playing', () => {
+      if (!this.lyricsRaf) this.startLyricsSync();
+    });
+
     this.audio.addEventListener('timeupdate', () => {
       this.onTimeUpdate();
+      if (window.lyricsManager && this.isPlaying) {
+        window.lyricsManager.updateTime(this.audio.currentTime || 0);
+      }
     });
 
     this.audio.addEventListener('ended', () => {
