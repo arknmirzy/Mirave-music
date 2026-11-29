@@ -2163,56 +2163,104 @@ html, body {
   margin-bottom: 14px;
 }
 
-/* Synchronized Karaoke Lyrics */
+/* Synchronized Karaoke Lyrics (Dramatic & Modern) */
 .lyrics-header-track {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--border-color);
-  padding-bottom: 10px;
+  padding-bottom: 12px;
 }
 
 .lyrics-title {
   display: block;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   font-weight: 800;
-  margin-bottom: 2px;
+  letter-spacing: -0.02em;
+  margin-bottom: 3px;
 }
 
 .lyrics-artist {
   display: block;
   font-size: 0.82rem;
   color: var(--text-secondary);
+  font-weight: 500;
 }
 
 .lyrics-container {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-bottom: 80px;
+  gap: 20px;
+  padding: 28px 6px 140px 6px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 84%, transparent 100%);
 }
 
 .lyric-line {
-  font-size: 1.25rem;
+  font-size: 1.32rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.3);
+  letter-spacing: -0.02em;
+  color: rgba(255, 255, 255, 0.38);
   cursor: pointer;
-  transition: all var(--transition-fast);
-  line-height: 1.4;
-  border-radius: var(--radius-sm);
-  padding: 4px 6px;
+  line-height: 1.38;
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  transform-origin: left center;
+  transition:
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.38s ease,
+    opacity 0.42s ease,
+    filter 0.42s ease,
+    text-shadow 0.45s ease,
+    background-color 0.25s ease;
+}
+
+.lyric-line.near {
+  opacity: 0.62;
+  filter: blur(0.4px);
+  transform: scale(0.99);
+}
+
+.lyric-line.mid {
+  opacity: 0.36;
+  filter: blur(1.1px);
+  transform: scale(0.97);
+}
+
+.lyric-line.far {
+  opacity: 0.18;
+  filter: blur(1.8px);
+  transform: scale(0.95);
+}
+
+.lyric-line.past {
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.lyric-line.plain {
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.55;
+  cursor: default;
 }
 
 .lyric-line:hover {
-  color: rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.94);
+  opacity: 1;
+  filter: blur(0);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .lyric-line.active {
   color: #ffffff;
-  font-size: 1.45rem;
+  opacity: 1;
+  filter: blur(0);
+  font-size: 1.58rem;
   font-weight: 900;
-  text-shadow: 0 0 16px var(--accent-glow);
-  transform: scale(1.02);
-  transform-origin: left;
+  letter-spacing: -0.03em;
+  text-shadow:
+    0 2px 18px rgba(var(--album-rgb-1), 0.85),
+    0 0 36px rgba(255, 255, 255, 0.35);
+  transform: scale(1.03) translateX(4px);
 }
 
 .lyrics-placeholder {
