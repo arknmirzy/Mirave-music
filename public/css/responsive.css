@@ -893,6 +893,16 @@
   }
 
   /* Home Chips, "Yang Mungkin Anda Suka" & Lyrics Controls on Mobile */
+  .home-editorial-header {
+    padding: 4px 0 16px 0;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .home-greeting {
+    font-size: 1.55rem;
+  }
+
   .chips-container {
     flex-wrap: nowrap;
     overflow-x: auto;

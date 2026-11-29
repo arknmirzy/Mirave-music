@@ -19,7 +19,12 @@ document.addEventListener('DOMContentLoaded', () => {
     window.ui.updateSidebarPlaylists();
   }
 
-  // 5. Load Personalized "Yang Mungkin Anda Suka" & Global Trending on Startup
+  // 5. Set time-aware Home greeting & load Personalized Mix + Global Trending
+  const greetingEl = document.getElementById('home-greeting-title');
+  if (greetingEl) {
+    const h = new Date().getHours();
+    greetingEl.textContent = h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 18 ? 'Selamat Sore' : 'Selamat Malam';
+  }
   loadForYouAlbum();
   loadTrendingData();
 
