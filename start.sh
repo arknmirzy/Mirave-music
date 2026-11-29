@@ -37,19 +37,10 @@ if [ ! -d "node_modules" ]; then
     echo ""
 fi
 
-# 3. Buka browser otomatis
-URL="http://localhost:3000"
-echo "🌐 [INFO] Membuka browser di $URL..."
-
-if command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "$URL" >/dev/null 2>&1 &
-elif command -v open >/dev/null 2>&1; then
-    open "$URL" >/dev/null 2>&1 &
-else
-    echo "💡 Silakan buka link berikut di browser: $URL"
-fi
-
+# 3. Jalankan server (server.js akan membuka browser otomatis saat siap)
 echo "🚀 [INFO] Menjalankan server Mirave Music..."
+echo "🌐 [INFO] Browser akan terbuka otomatis di http://localhost:3000"
+echo "💡 Jika tidak terbuka otomatis, buka http://localhost:3000 di browser Anda."
 echo "💡 Tekan Ctrl + C untuk mematikan server."
 echo "======================================================"
 echo ""
