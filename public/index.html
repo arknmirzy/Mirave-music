@@ -38,9 +38,9 @@
           <img class="brand-icon brand-icon-gif" src="icons/mirave-logo.gif?v=1" alt="Mirave" width="34" height="34">
           <span class="brand-name">Mirave</span>
         </div>
-        <button class="btn-theme-pill" id="btn-theme-toggle" title="Ganti Tema: Default / Liquid Glass">
+        <button class="btn-theme-pill" id="btn-theme-toggle" title="Ganti Tema: Default / Liquid Glass / Doff Putih">
           <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-          <span id="theme-toggle-label">Glass</span>
+          <span id="theme-toggle-label">Default</span>
         </button>
       </div>
 
@@ -924,10 +924,14 @@
               <span>Background Warna Album Dinamis</span>
               <input type="checkbox" id="fx-ambient-bg" checked>
             </label>
-            <label class="fx-toggle-item">
-              <span>Tema Liquid Glass (Frosted UI)</span>
-              <input type="checkbox" id="fx-liquid-glass">
-            </label>
+            <div class="fx-theme-picker-row">
+              <span class="fx-theme-picker-label">Tema Tampilan</span>
+              <div class="fx-theme-segmented" id="fx-theme-segmented">
+                <button type="button" class="fx-theme-opt active" data-theme-opt="default">Default</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="liquid-glass">Glass</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="doff-white">Doff Putih</button>
+              </div>
+            </div>
           </div>
 
           <div class="fx-footer-actions">
