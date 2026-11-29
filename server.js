@@ -382,21 +382,85 @@ function cleanArtistName(str = '') {
     .trim();
 }
 
-function pickBestLyricMatch(items, targetDuration) {
+function normStr(s = '') {
+  return s
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function wordOverlapRatio(a, b) {
+  const wa = new Set(normStr(a).split(' ').filter(Boolean));
+  const wb = new Set(normStr(b).split(' ').filter(Boolean));
+  if (wa.size === 0 || wb.size === 0) return 0;
+  let hits = 0;
+  for (const w of wa) {
+    if (wb.has(w)) hits++;
+  }
+  return hits / Math.max(wa.size, wb.size);
+}
+
+function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, strictDuration = false) {
   if (!Array.isArray(items) || items.length === 0) return null;
   const withLyrics = items.filter(it => (it.syncedLyrics && it.syncedLyrics.trim()) || (it.plainLyrics && it.plainLyrics.trim()));
   if (withLyrics.length === 0) return null;
 
-  const synced = withLyrics.filter(it => it.syncedLyrics && it.syncedLyrics.trim());
-  const pool = synced.length > 0 ? synced : withLyrics;
+  const nTargetTrack = normStr(targetTrack);
+  const nTargetArtist = normStr(targetArtist);
+  const dur = targetDuration && !isNaN(targetDuration) && Number(targetDuration) > 0 ? Number(targetDuration) : 0;
 
-  if (targetDuration && !isNaN(targetDuration) && Number(targetDuration) > 0) {
-    const dur = Number(targetDuration);
-    pool.sort((a, b) => Math.abs((a.duration || dur) - dur) - Math.abs((b.duration || dur) - dur));
+  let best = null;
+  let bestScore = -Infinity;
+
+  for (const it of withLyrics) {
+    const nTrack = normStr(it.trackName || it.name || '');
+    const nArtist = normStr(it.artistName || '');
+    let score = 0;
+
+    // Title relevance
+    if (nTrack === nTargetTrack) score += 60;
+    else if (nTrack.includes(nTargetTrack) || nTargetTrack.includes(nTrack)) score += 35;
+    else score += Math.round(wordOverlapRatio(nTrack, nTargetTrack) * 40);
+
+    // Artist relevance
+    if (nTargetArtist) {
+      if (nArtist === nTargetArtist) score += 60;
+      else if (nArtist.includes(nTargetArtist) || nTargetArtist.includes(nArtist)) score += 45;
+      else {
+        const aRatio = wordOverlapRatio(nArtist, nTargetArtist);
+        if (aRatio > 0) score += Math.round(aRatio * 35);
+        else score -= 45;
+      }
+    }
+
+    // Duration proximity check (prevents wrong song with same title)
+    if (dur > 0 && it.duration > 0) {
+      const diff = Math.abs(it.duration - dur);
+      if (diff <= 4) score += 25;
+      else if (diff <= 12) score += 10;
+      else if (diff > 25) {
+        if (strictDuration) continue;
+        score -= 40;
+      }
+    }
+
+    // Prefer synced lyrics when relevance is similar
+    if (it.syncedLyrics && it.syncedLyrics.trim()) score += 12;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = it;
+    }
   }
+
+  // Reject weak/mismatched ("ngaco") results
+  if (!best || bestScore < 30) return null;
+
   return {
-    syncedLyrics: pool[0].syncedLyrics || null,
-    plainLyrics: pool[0].plainLyrics || null
+    syncedLyrics: best.syncedLyrics || null,
+    plainLyrics: best.plainLyrics || null
   };
 }
 
@@ -461,24 +525,42 @@ app.get('/api/lyrics', async (req, res) => {
       }
     }
 
-    // 2. Structured & fuzzy LRCLIB /api/search fallbacks
+    // 2. Structured & fuzzy LRCLIB /api/search fallbacks with strict relevance scoring
     if (!found) {
-      const searchUrls = [];
+      const searchPlans = [];
       if (splitTitle && splitArtist) {
-        searchUrls.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(splitTitle)}&artist_name=${encodeURIComponent(splitArtist)}`);
-        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${splitArtist} ${splitTitle}`)}`);
-        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(splitTitle)}`);
+        searchPlans.push({
+          url: `https://lrclib.net/api/search?track_name=${encodeURIComponent(splitTitle)}&artist_name=${encodeURIComponent(splitArtist)}`,
+          t: splitTitle, a: splitArtist, strictDur: false
+        });
+        searchPlans.push({
+          url: `https://lrclib.net/api/search?q=${encodeURIComponent(`${splitArtist} ${splitTitle}`)}`,
+          t: splitTitle, a: splitArtist, strictDur: false
+        });
+        searchPlans.push({
+          url: `https://lrclib.net/api/search?q=${encodeURIComponent(splitTitle)}`,
+          t: splitTitle, a: '', strictDur: true
+        });
       }
       if (primaryArtist) {
-        searchUrls.push(`https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTrack)}&artist_name=${encodeURIComponent(primaryArtist)}`);
-        searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTrack} ${primaryArtist}`)}`);
+        searchPlans.push({
+          url: `https://lrclib.net/api/search?track_name=${encodeURIComponent(cleanTrack)}&artist_name=${encodeURIComponent(primaryArtist)}`,
+          t: cleanTrack, a: primaryArtist, strictDur: false
+        });
+        searchPlans.push({
+          url: `https://lrclib.net/api/search?q=${encodeURIComponent(`${cleanTrack} ${primaryArtist}`)}`,
+          t: cleanTrack, a: primaryArtist, strictDur: false
+        });
       }
-      // Track-only search (crucial when YouTube uploader is a lyrics/fan channel)
-      searchUrls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`);
+      // Track-only search with strict duration check (crucial when YouTube uploader is a lyrics/fan channel)
+      searchPlans.push({
+        url: `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`,
+        t: cleanTrack, a: '', strictDur: true
+      });
 
-      for (const sUrl of searchUrls) {
-        const items = await fetchLrcLibJson(sUrl);
-        const match = pickBestLyricMatch(items, durNum);
+      for (const plan of searchPlans) {
+        const items = await fetchLrcLibJson(plan.url);
+        const match = pickBestLyricMatch(items, plan.t, plan.a, durNum, plan.strictDur);
         if (match) {
           found = match;
           break;
