@@ -673,6 +673,7 @@ class AudioPlayer {
   bindAudioEvents() {
     this.audio.addEventListener('play', () => {
       this.isPlaying = true;
+      document.body.classList.add('music-playing');
       this.streamRetryCount = 0;
       this.updatePlayPauseUI(true);
 
@@ -697,6 +698,7 @@ class AudioPlayer {
 
     this.audio.addEventListener('pause', () => {
       this.isPlaying = false;
+      document.body.classList.remove('music-playing');
       this.updatePlayPauseUI(false);
 
       if ('mediaSession' in navigator && 'playbackState' in navigator.mediaSession) {

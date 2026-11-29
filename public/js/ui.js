@@ -33,6 +33,13 @@ class UIManager {
 
   applyTheme(theme, save = true) {
     const isGlass = theme === 'liquid-glass';
+    if (save) {
+      document.body.classList.add('theme-transitioning');
+      clearTimeout(this._themeTransTimer);
+      this._themeTransTimer = setTimeout(() => {
+        document.body.classList.remove('theme-transitioning');
+      }, 720);
+    }
     document.body.classList.toggle('theme-liquid-glass', isGlass);
 
     const btn = document.getElementById('btn-theme-toggle');
