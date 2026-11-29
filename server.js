@@ -201,10 +201,11 @@ app.get('/api/search', async (req, res) => {
     let songs = [];
 
     if (engine === 'ytmusic') {
-      songs = await searchYouTubeMusic(query.trim());
-      // If YouTube Music returned fewer than 5 songs, supplement with yt-search audio
+      songs = await searchYouTubeMusic(query.trim(), query.trim());
+      // If YouTube Music returned fewer than 5 songs, supplement with clean music from yt-search
       if (songs.length < 5) {
-        const fallback = await searchYouTubeStandard(query.trim() + ' audio', 15);
+        const fallback = (await searchYouTubeStandard(query.trim() + ' audio', 20))
+          .filter(s => isMusicContent(s, { query: query.trim() }));
         const existingIds = new Set(songs.map(s => s.id));
         for (const f of fallback) {
           if (!existingIds.has(f.id)) {
@@ -214,7 +215,8 @@ app.get('/api/search', async (req, res) => {
         }
       }
     } else {
-      songs = await searchYouTubeStandard(query.trim(), 25);
+      const raw = await searchYouTubeStandard(query.trim(), 30);
+      songs = raw.filter(s => isMusicContent(s, { query: query.trim() }));
     }
 
     if (songs && songs.length > 0) {
@@ -232,7 +234,7 @@ app.get('/api/search', async (req, res) => {
 });
 
 // YouTube Music Search Parser
-async function searchYouTubeMusic(query) {
+async function searchYouTubeMusic(query, userQuery = '') {
   try {
     const res = await fetch('https://music.youtube.com/youtubei/v1/search', {
       method: 'POST',
@@ -260,6 +262,10 @@ async function searchYouTubeMusic(query) {
       const shelf = cardShelf || section.musicShelfRenderer || section.itemSectionRenderer;
       if (!shelf || !shelf.contents) continue;
 
+      // Skip podcast / episode shelves
+      const shelfTitle = (shelf.title?.runs?.[0]?.text || '').toLowerCase();
+      if (/\b(podcast|episodes?|audiobooks?|shows?)\b/.test(shelfTitle)) continue;
+
       const shelfArtist = cardShelf?.title?.runs?.[0]?.text;
 
       for (const item of shelf.contents) {
@@ -274,6 +280,10 @@ async function searchYouTubeMusic(query) {
         seen.add(videoId);
 
         const col1Runs = r.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs || [];
+        const rawTypes = col1Runs.map(x => (x.text || '').trim().toLowerCase());
+        // Reject non-music types (podcasts, episodes, audiobooks)
+        if (rawTypes.some(t => t === 'episode' || t === 'podcast' || t === 'audiobook')) continue;
+
         const typeKeywords = ['song', 'video', 'album', 'single', 'ep', 'artist', 'track'];
         
         const validRuns = col1Runs
@@ -293,7 +303,7 @@ async function searchYouTubeMusic(query) {
           ? thumbUrls[thumbUrls.length - 1].url 
           : `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
-        songs.push({
+        const candidate = {
           id: videoId,
           title: cleanTitle(title),
           artist: artist,
@@ -301,7 +311,11 @@ async function searchYouTubeMusic(query) {
           durationSec: parseDuration(duration),
           thumbnail: bestThumb,
           engine: 'ytmusic'
-        });
+        };
+
+        if (isMusicContent(candidate, { query: userQuery || query })) {
+          songs.push(candidate);
+        }
       }
     }
     return songs;
@@ -335,13 +349,46 @@ async function searchYouTubeStandard(query, limit = 25) {
 // ----------------------------------------------------
 // 3. TRENDING / DISCOVERY ENDPOINT (Live Charts + Clean YTMusic)
 // ----------------------------------------------------
-const SPAM_TRACK_RE = /\b(full album|compilation|nonstop|1\s*hour|2\s*hours|3\s*hours|10\s*hours|playlist|mixtape|reaction|podcast|karaoke|8d\s*audio|slowed\s*\+?\s*reverb|sped\s*up|nightcore|mashup|megamix)\b/i;
+const NON_MUSIC_RE = /\b(podcast|vlog|tutorial|cara\s+membuat|how\s+to|walkthrough|gameplay|let'?s\s*play|playthrough|unboxing|review\s+hp|review\s+film|reaction|reacts?\s+to|interview|wawancara|berita|breaking\s*news|full\s*movie|trailer|teaser|episode|eps\.?\s*\d+|ep\.?\s*\d+|part\s*\d+|mukbang|prank|challenge|stand\s*up\s*comedy|ceramah|kajian|pengajian|webinar|live\s*stream|livestream|highlights|behind\s*the\s*scenes|documentary|dokumentasi|q\s*&\s*a|#shorts|\bshorts\b|asmr|speedrun|gaming|guided\s*meditation|meditation|anti[- ]anxiety|relief\s*point|sleep\s*talk|hypnosis|affirmations?|yoga|workout\s*routine|motivasi|motivational)\b/i;
+const SPAM_TRACK_RE = /\b(full album|compilation|nonstop|1\s*hour|2\s*hours|3\s*hours|10\s*hours|playlist|mixtape|karaoke|8d\s*audio|slowed\s*\+?\s*reverb|sped\s*up|nightcore|mashup|megamix)\b/i;
+const NON_MUSIC_CHANNEL_RE = /\b(gaming|tv\s*official|news|podcast|channel\s*berita|kompas|detik|tribun|cnn|bbc|meditations?|motivational\s*doc|relaxation\s*channel)\b/i;
+
+function isMusicContent(song, { query = '', strictSingle = false } = {}) {
+  if (!song || !song.id || !song.title) return false;
+  const title = song.title;
+  const qLower = (query || '').toLowerCase();
+
+  // Always block non-music videos (vlogs, podcasts, gaming, news, tutorials, etc.)
+  if (NON_MUSIC_RE.test(title) && !NON_MUSIC_RE.test(qLower)) return false;
+  if (song.artist && NON_MUSIC_CHANNEL_RE.test(song.artist) && !qLower.includes(song.artist.toLowerCase())) return false;
+
+  // Duration guard: reject Shorts (<45s) and long non-music videos (>10 min for search, >8 min for strict radio/trending)
+  const minDur = strictSingle ? 75 : 45;
+  const maxDur = strictSingle ? 480 : 620;
+  if (song.durationSec > 0 && (song.durationSec < minDur || song.durationSec > maxDur)) return false;
+
+  // Strict single filter blocks slowed/reverb/karaoke/compilations unless user explicitly searched for them
+  if (strictSingle) {
+    if (SPAM_TRACK_RE.test(title)) return false;
+  } else if (SPAM_TRACK_RE.test(title)) {
+    const allowedByUser = (qLower.includes('slowed') || qLower.includes('karaoke') || qLower.includes('sped up') || qLower.includes('nightcore') || qLower.includes('remix') || qLower.includes('8d') || qLower.includes('playlist'));
+    if (!allowedByUser) return false;
+  }
+
+  return true;
+}
 
 function isCleanSingleTrack(song) {
-  if (!song || !song.id || !song.title) return false;
-  if (SPAM_TRACK_RE.test(song.title)) return false;
-  if (song.durationSec > 0 && (song.durationSec < 75 || song.durationSec > 480)) return false;
-  return true;
+  return isMusicContent(song, { strictSingle: true });
+}
+
+function normalizeBaseTitle(title) {
+  return (title || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\b(official|music|video|lyric|lyrics|audio|mv|hd|4k|live|cover|slowed|reverb|sped\s*up|remix|version|ver\.|ft\.?|feat\.?)\b/gi, ' ')
+    .replace(/[^a-z0-9\u00c0-\u024f]+/gi, ' ')
+    .trim();
 }
 
 async function searchCleanMusic(query, limit = 12) {
@@ -463,42 +510,136 @@ app.get('/api/trending', async (req, res) => {
 });
 
 // ----------------------------------------------------
-// 3b. PERSONALIZED "YANG MUNGKIN ANDA SUKA" ALBUM ENDPOINT
+// 3b. PERSONALIZED "YANG MUNGKIN ANDA SUKA" & SIMILAR-TRACK RADIO ENDPOINT
 // ----------------------------------------------------
+async function getYouTubeMusicRadio(videoId) {
+  if (!videoId || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) return [];
+  try {
+    const res = await fetch('https://music.youtube.com/youtubei/v1/next', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'X-YouTube-Client-Name': '67',
+        'X-YouTube-Client-Version': '1.20240101.01.00',
+        'Origin': 'https://music.youtube.com'
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20240101.01.00', hl: 'en', gl: 'US' } },
+        videoId,
+        playlistId: `RDAMVM${videoId}`,
+        isAudioOnly: true
+      })
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const contents =
+      data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer?.watchNextTabbedResultsRenderer
+        ?.tabs?.[0]?.tabRenderer?.content?.musicQueueRenderer?.content?.playlistPanelRenderer?.contents || [];
+
+    const songs = [];
+    const seen = new Set([videoId]);
+    for (const entry of contents) {
+      const v = entry.playlistPanelVideoRenderer;
+      if (!v || !v.videoId || seen.has(v.videoId)) continue;
+      seen.add(v.videoId);
+
+      const title = v.title?.runs?.[0]?.text || '';
+      const artistRuns = (v.longBylineText?.runs || []).map(r => r.text?.trim()).filter(t => t && t !== '•' && t !== '&');
+      const artist = artistRuns[0] || v.shortBylineText?.runs?.[0]?.text || 'Unknown Artist';
+      const duration = v.lengthText?.runs?.[0]?.text?.trim() || '';
+      const thumbs = v.thumbnail?.thumbnails || [];
+      const bestThumb = thumbs.length > 0 ? thumbs[thumbs.length - 1].url : `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+
+      const candidate = {
+        id: v.videoId,
+        title: cleanTitle(title),
+        artist,
+        duration: duration.includes(':') ? duration : '',
+        durationSec: parseDuration(duration),
+        thumbnail: bestThumb,
+        engine: 'ytmusic'
+      };
+      if (isCleanSingleTrack(candidate)) {
+        songs.push(candidate);
+      }
+    }
+    return songs;
+  } catch (err) {
+    console.warn('YTMusic radio error:', err.message);
+    return [];
+  }
+}
+
 app.post('/api/recommendations', async (req, res) => {
   try {
     const artists = Array.isArray(req.body?.artists) ? req.body.artists.slice(0, 5) : [];
     const genres = Array.isArray(req.body?.genres) ? req.body.genres.slice(0, 3) : [];
     const seedTracks = Array.isArray(req.body?.seedTracks) ? req.body.seedTracks.slice(0, 4) : [];
+    const currentSong = req.body?.currentSong || null;
     const excludeSet = new Set(Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []);
+    if (currentSong?.id) excludeSet.add(currentSong.id);
+
+    const excludedBaseTitles = new Set(
+      (Array.isArray(req.body?.excludeTitles) ? req.body.excludeTitles : [])
+        .map(normalizeBaseTitle)
+        .filter(Boolean)
+    );
+    if (currentSong?.title) {
+      const curBase = normalizeBaseTitle(currentSong.title);
+      if (curBase) excludedBaseTitles.add(curBase);
+    }
 
     const lowerArtists = artists.map(a => a.toLowerCase().trim()).filter(Boolean);
     const lowerGenres = genres.map(g => g.toLowerCase().trim()).filter(Boolean);
 
     const tasks = [];
-    // Query each favorite artist directly with strict artist verification
-    artists.slice(0, 4).forEach((artist) => {
+
+    // 1. If currentSong is given (Radio mode from Search/Single track), prioritize YouTube Music Automix Radio!
+    // This returns tracks with the exact same genre, mood, and sonic vibe as currentSong.
+    if (currentSong?.id) {
+      tasks.push({ type: 'radio', priority: 95, promise: getYouTubeMusicRadio(currentSong.id).catch(() => []) });
+    } else if (seedTracks.length > 0) {
+      // For Home "Yang Mungkin Anda Suka", also mix in similar-track radio from user's top seed tracks
+      seedTracks.slice(0, 2).forEach(st => {
+        if (st?.id) {
+          tasks.push({ type: 'radio', priority: 55, promise: getYouTubeMusicRadio(st.id).catch(() => []) });
+        }
+      });
+    }
+
+    // 2. Query favorite artists directly (when not pure single-song radio, or as secondary supplement)
+    const artistLimit = currentSong?.id ? 2 : 4;
+    artists.slice(0, artistLimit).forEach((artist) => {
       tasks.push({ type: 'artist', artist: artist.toLowerCase(), promise: searchCleanMusic(`${artist} top songs`, 10).catch(() => []) });
     });
-    // Query genre hits only as secondary flavor (or primary if no artists yet)
-    genres.slice(0, 2).forEach((g) => {
-      tasks.push({ type: 'genre', genre: g.toLowerCase(), promise: searchCleanMusic(`${g} hits`, 8).catch(() => []) });
-    });
-    // Fallback when user has no listening history yet
+
+    // 3. Query genre hits only as secondary flavor
+    if (!currentSong?.id) {
+      genres.slice(0, 2).forEach((g) => {
+        tasks.push({ type: 'genre', genre: g.toLowerCase(), promise: searchCleanMusic(`${g} hits`, 8).catch(() => []) });
+      });
+    }
+
+    // 4. Fallback when user has no listening history yet
     if (tasks.length === 0) {
-      ['NIKI', 'Sabrina Carpenter', 'Hindia', 'The Weeknd'].forEach(a => {
+      ['NIKI', 'Tulus', 'Hindia', 'The Weeknd', 'Sabrina Carpenter'].forEach(a => {
         tasks.push({ type: 'fallback', artist: a.toLowerCase(), promise: searchCleanMusic(a, 6).catch(() => []) });
       });
     }
 
     const results = await Promise.all(tasks.map(t => t.promise));
     const seen = new Set();
+    const seenBaseTitles = new Set(excludedBaseTitles);
     const candidates = [];
 
     tasks.forEach((task, idx) => {
       const batch = results[idx] || [];
       for (const item of batch) {
-        if (!item || !item.id || seen.has(item.id)) continue;
+        if (!item || !item.id || seen.has(item.id) || excludeSet.has(item.id)) continue;
+
+        const itemBaseTitle = normalizeBaseTitle(item.title);
+        if (itemBaseTitle && seenBaseTitles.has(itemBaseTitle)) continue;
 
         const itemArtist = (item.artist || '').toLowerCase();
         const itemTitle = (item.title || '').toLowerCase();
@@ -510,20 +651,23 @@ app.post('/api/recommendations', async (req, res) => {
         }
 
         seen.add(item.id);
-        let score = Math.random() * 8;
+        if (itemBaseTitle) seenBaseTitles.add(itemBaseTitle);
+
+        let score = Math.random() * 14;
+
+        if (task.type === 'radio') {
+          score += (task.priority || 80);
+        }
 
         const matchesAnyFavArtist = lowerArtists.some(a => itemArtist.includes(a) || a.includes(itemArtist));
-        if (matchesAnyFavArtist) score += 65;
+        if (matchesAnyFavArtist && !currentSong?.id) score += 55;
         else if (task.type === 'genre') score += 22;
 
         if (lowerGenres.some(g => itemTitle.includes(g) || itemArtist.includes(g))) {
-          score += 14;
-        }
-        if (item.durationSec >= 90 && item.durationSec <= 360) {
           score += 12;
         }
-        if (!excludeSet.has(item.id)) {
-          score += 20;
+        if (item.durationSec >= 90 && item.durationSec <= 360) {
+          score += 10;
         }
 
         candidates.push({ item, score });

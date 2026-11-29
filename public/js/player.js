@@ -8,8 +8,18 @@ class AudioPlayer {
     this.audio = document.getElementById('audio-engine');
     this.currentSong = null;
     this.queue = [];
+    this.originalQueue = [];
     this.historyStack = [];
     this.queueIndex = -1;
+    this.isRadioMode = false;
+    this._radioFetching = false;
+
+    // Dynamic album color state for all engines
+    this.albumColors = {
+      c1: [255, 255, 255],
+      c2: [200, 200, 215],
+      accent: [255, 255, 255]
+    };
 
     // Playback state
     this.isPlaying = false;
@@ -132,6 +142,8 @@ class AudioPlayer {
     this.fsShuffleBtn = document.getElementById('fs-shuffle-btn');
     this.fsRepeatBtn = document.getElementById('fs-repeat-btn');
     this.fsEngineBadge = document.getElementById('fs-engine-badge');
+    this.zoomShuffleBtn = document.getElementById('zoom-shuffle');
+    this.zoomRepeatBtn = document.getElementById('zoom-repeat');
 
     // Visualizer canvas
     this.canvas = document.getElementById('visualizer-canvas');
@@ -585,21 +597,39 @@ class AudioPlayer {
     return this.applyFXPreset('normal');
   }
 
-  // --- Dynamic Album Color Background ---
+  // --- Dynamic Album Color Background & Engine Accent ---
+  getEnginePalette() {
+    const isLight = document.body.classList.contains('theme-doff-white');
+    const c1 = this.albumColors?.c1 || (isLight ? [28, 30, 36] : [255, 255, 255]);
+    const c2 = this.albumColors?.c2 || (isLight ? [82, 88, 102] : [200, 200, 215]);
+    const accent = this.albumColors?.accent || (isLight ? [28, 30, 36] : [255, 255, 255]);
+    return {
+      c1Str: `${c1[0]}, ${c1[1]}, ${c1[2]}`,
+      c2Str: `${c2[0]}, ${c2[1]}, ${c2[2]}`,
+      accentStr: `${accent[0]}, ${accent[1]}, ${accent[2]}`,
+      isLight
+    };
+  }
+
   updateAmbientAlbumTheme(thumbUrl) {
     const root = document.documentElement;
     const resetColors = () => {
       root.style.removeProperty('--album-rgb-1');
       root.style.removeProperty('--album-rgb-2');
+      root.style.removeProperty('--album-accent-rgb');
+      this.albumColors = { c1: [255, 255, 255], c2: [200, 200, 215], accent: [255, 255, 255] };
       document.body.classList.remove('album-ambient-active');
     };
 
-    if (!this.fxState.ambientBg || !thumbUrl || thumbUrl.includes('cover-placeholder')) {
+    if (!thumbUrl || thumbUrl.includes('cover-placeholder')) {
       resetColors();
       return;
     }
 
-    if (this._lastAmbientThumb === thumbUrl) return;
+    if (this._lastAmbientThumb === thumbUrl) {
+      document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg);
+      return;
+    }
     this._lastAmbientThumb = thumbUrl;
 
     const srcUrl = thumbUrl.startsWith('http')
@@ -657,7 +687,6 @@ class AudioPlayer {
           let r = Math.round(entry.r / entry.count);
           let g = Math.round(entry.g / entry.count);
           let b = Math.round(entry.b / entry.count);
-          // Keep background rich and readable (avoid overly bright neon wash)
           const maxC = Math.max(r, g, b);
           if (maxC > 210) {
             const scale = 210 / maxC;
@@ -682,9 +711,24 @@ class AudioPlayer {
           c2 = [Math.round(c1[0] * 0.55), Math.round(c1[1] * 0.55), Math.round(c1[2] * 0.55)];
         }
 
+        // Compute bright vivid accent color for engines (visualizer, sliders, progress, badges)
+        const boostAccent = (rgb) => {
+          const maxC = Math.max(rgb[0], rgb[1], rgb[2], 1);
+          const targetMax = 242;
+          const scale = maxC < 140 ? targetMax / maxC : Math.min(1.35, targetMax / maxC);
+          return [
+            Math.min(255, Math.round(rgb[0] * scale + 18)),
+            Math.min(255, Math.round(rgb[1] * scale + 18)),
+            Math.min(255, Math.round(rgb[2] * scale + 18))
+          ];
+        };
+        const accent = boostAccent(c1);
+
+        this.albumColors = { c1, c2, accent };
         root.style.setProperty('--album-rgb-1', `${c1[0]}, ${c1[1]}, ${c1[2]}`);
         root.style.setProperty('--album-rgb-2', `${c2[0]}, ${c2[1]}, ${c2[2]}`);
-        document.body.classList.add('album-ambient-active');
+        root.style.setProperty('--album-accent-rgb', `${accent[0]}, ${accent[1]}, ${accent[2]}`);
+        document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg);
       } catch (err) {
         resetColors();
       }
@@ -826,6 +870,96 @@ class AudioPlayer {
     });
   }
 
+  shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  async populateAlgorithmQueue(seedSong, append = false, extraExcludeIds = []) {
+    if (this._radioFetching || !seedSong) return;
+    this._radioFetching = true;
+    try {
+      const profile = window.library?.getTasteProfile ? window.library.getTasteProfile() : { artists: [], genres: [], seedTracks: [] };
+      const existingIds = [...new Set([...this.queue.map(s => s.id), ...extraExcludeIds])];
+      const existingTitles = this.queue.map(s => s.title);
+
+      // Include seedSong artist if valid and not already in profile
+      const artists = [...(profile.artists || [])];
+      if (seedSong.artist && !/^(unknown|youtube|various)/i.test(seedSong.artist)) {
+        const cleanArtist = seedSong.artist.split(/[,&•]/)[0].trim();
+        if (cleanArtist && !artists.some(a => a.toLowerCase() === cleanArtist.toLowerCase())) {
+          artists.unshift(cleanArtist);
+        }
+      }
+
+      const res = await fetch(`${window.API_BASE || ''}/api/recommendations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          artists: artists.slice(0, 5),
+          genres: profile.genres || [],
+          seedTracks: profile.seedTracks || [],
+          currentSong: { id: seedSong.id, title: seedSong.title, artist: seedSong.artist },
+          excludeIds: existingIds,
+          excludeTitles: existingTitles
+        })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const recs = data?.album?.items || [];
+      if (recs.length === 0) return;
+
+      // Ensure user didn't switch to another playlist while fetching
+      if (!this.isRadioMode) return;
+
+      const seen = new Set(this.queue.map(s => s.id));
+      const newTracks = recs.filter(r => r && r.id && !seen.has(r.id));
+      if (newTracks.length === 0) return;
+
+      const randomized = this.shuffleArray(newTracks);
+      this.queue.push(...randomized);
+      this.originalQueue.push(...randomized);
+
+      if (window.ui) {
+        window.ui.updateQueueUI();
+      }
+      this.updateTrackInfoUI(this.currentSong);
+    } catch (err) {
+      console.warn('Algorithmic queue fetch failed:', err);
+    } finally {
+      this._radioFetching = false;
+    }
+  }
+
+  async refreshUpcomingQueue() {
+    if (!this.currentSong) return false;
+    const pastAndCurrent = this.queue.slice(0, this.queueIndex + 1);
+    const oldUpcoming = this.queue.slice(this.queueIndex + 1);
+
+    if (this.isRadioMode || oldUpcoming.length === 0) {
+      const oldUpcomingIds = oldUpcoming.map(s => s.id).filter(Boolean);
+      this.isRadioMode = true;
+      this.queue = pastAndCurrent.length > 0 ? pastAndCurrent : [this.currentSong];
+      this.queueIndex = this.queue.length - 1;
+      this.originalQueue = [...this.queue];
+      if (window.ui) window.ui.updateQueueUI();
+      await this.populateAlgorithmQueue(this.currentSong, true, oldUpcomingIds);
+      if (window.ui) window.ui.updateQueueUI();
+      return true;
+    }
+
+    // Playlist / Album context: reshuffle upcoming tracks
+    const reshuffled = this.shuffleArray(oldUpcoming);
+    this.queue = [...pastAndCurrent, ...reshuffled];
+    if (window.ui) window.ui.updateQueueUI();
+    this.updateTrackInfoUI(this.currentSong);
+    return true;
+  }
+
   // --- Track Loading & Playback ---
   async playSong(song, queueContext = null) {
     if (!song || !song.id) return;
@@ -836,14 +970,42 @@ class AudioPlayer {
     }
 
     this.currentSong = song;
-    if (queueContext && Array.isArray(queueContext)) {
-      this.queue = [...queueContext];
-      this.queueIndex = this.queue.findIndex(s => s.id === song.id);
-    } else {
-      if (!this.queue.some(s => s.id === song.id)) {
-        this.queue.push(song);
+    if (queueContext === 'radio') {
+      // Explicit Search / Single-track Radio -> clear old queue and build algorithmic queue
+      this.isRadioMode = true;
+      this.queue = [song];
+      this.originalQueue = [song];
+      this.queueIndex = 0;
+      this.populateAlgorithmQueue(song);
+    } else if (queueContext && Array.isArray(queueContext) && queueContext.length > 1) {
+      // Explicit playlist / album / shelf context
+      this.isRadioMode = false;
+      this.originalQueue = [...queueContext];
+      if (this.isShuffle) {
+        const others = queueContext.filter(s => s.id !== song.id);
+        this.queue = [song, ...this.shuffleArray(others)];
+        this.queueIndex = 0;
+      } else {
+        this.queue = [...queueContext];
+        this.queueIndex = this.queue.findIndex(s => s.id === song.id);
+        if (this.queueIndex === -1) {
+          this.queue.unshift(song);
+          this.queueIndex = 0;
+        }
       }
+    } else if (queueContext === null && this.queue.some(s => s.id === song.id)) {
+      // Navigating within existing queue (playNext, playPrev, or clicking an item in Queue drawer)
       this.queueIndex = this.queue.findIndex(s => s.id === song.id);
+      if (this.isRadioMode && this.queue.length - 1 - this.queueIndex <= 2) {
+        this.populateAlgorithmQueue(song, true);
+      }
+    } else {
+      // Single track play (e.g. History, single pick) -> Algorithmic Radio Queue!
+      this.isRadioMode = true;
+      this.queue = [song];
+      this.originalQueue = [song];
+      this.queueIndex = 0;
+      this.populateAlgorithmQueue(song);
     }
 
     // Save to user history
@@ -900,22 +1062,33 @@ class AudioPlayer {
     }
   }
 
-  playNext() {
+  async playNext() {
     if (this.queue.length === 0) return;
-
-    if (this.isShuffle) {
-      const randomIndex = Math.floor(Math.random() * this.queue.length);
-      this.queueIndex = randomIndex;
-      this.playSong(this.queue[randomIndex]);
-      return;
-    }
 
     if (this.queueIndex + 1 < this.queue.length) {
       this.queueIndex++;
       this.playSong(this.queue[this.queueIndex]);
     } else if (this.repeatMode === 'all') {
+      if (this.isShuffle && this.queue.length > 1) {
+        const lastId = this.currentSong?.id;
+        let reshuffled = this.shuffleArray(this.queue);
+        if (reshuffled[0]?.id === lastId) {
+          reshuffled.push(reshuffled.shift());
+        }
+        this.queue = reshuffled;
+      }
       this.queueIndex = 0;
       this.playSong(this.queue[0]);
+    } else if (this.isRadioMode && this.currentSong) {
+      // Radio auto-continue: fetch more tracks if end reached
+      await this.populateAlgorithmQueue(this.currentSong, true);
+      if (this.queueIndex + 1 < this.queue.length) {
+        this.queueIndex++;
+        this.playSong(this.queue[this.queueIndex]);
+      } else {
+        this.audio.pause();
+        this.audio.currentTime = 0;
+      }
     } else {
       // End of playlist
       this.audio.pause();
@@ -1033,32 +1206,78 @@ class AudioPlayer {
 
   setRepeat(mode, save = true) {
     this.repeatMode = mode; // 'off', 'all', 'one'
-    if (this.dtRepeatBtn) {
-      this.dtRepeatBtn.classList.toggle('active', mode !== 'off');
-      if (this.dtRepeatOneBadge) {
-        this.dtRepeatOneBadge.style.display = mode === 'one' ? 'block' : 'none';
-      }
+    if (this.audio) {
+      this.audio.loop = (mode === 'one');
     }
-    if (this.fsRepeatBtn) {
-      this.fsRepeatBtn.classList.toggle('active', mode !== 'off');
-    }
+    const labels = {
+      off: 'Ulangi: Mati',
+      all: 'Ulangi: Semua Antrean',
+      one: 'Ulangi: 1 Lagu (Loop)'
+    };
+    const updateBtn = (btn, badge) => {
+      if (!btn) return;
+      btn.classList.toggle('active', mode !== 'off');
+      btn.classList.toggle('repeat-one', mode === 'one');
+      btn.title = labels[mode] || 'Ulangi';
+      if (badge) badge.style.display = mode === 'one' ? 'flex' : 'none';
+    };
+
+    updateBtn(this.dtRepeatBtn, this.dtRepeatOneBadge);
+    updateBtn(this.fsRepeatBtn, this.fsRepeatBtn?.querySelector('.repeat-one-indicator'));
+    updateBtn(this.zoomRepeatBtn, this.zoomRepeatBtn?.querySelector('.repeat-one-indicator'));
+
     if (save && window.library) {
       window.library.updateSettings({ repeat: mode });
     }
   }
 
   cycleRepeat() {
-    if (this.repeatMode === 'off') this.setRepeat('all');
-    else if (this.repeatMode === 'all') this.setRepeat('one');
-    else this.setRepeat('off');
+    let nextMode = 'off';
+    if (this.repeatMode === 'off') nextMode = 'all';
+    else if (this.repeatMode === 'all') nextMode = 'one';
+    this.setRepeat(nextMode);
+    if (window.ui) {
+      const msgs = {
+        off: 'Loop dimatikan',
+        all: 'Loop semua antrean aktif',
+        one: 'Loop 1 lagu aktif'
+      };
+      window.ui.showToast(msgs[nextMode]);
+    }
   }
 
   toggleShuffle(save = true) {
     this.isShuffle = !this.isShuffle;
+
+    if (this.queue.length > 1) {
+      if (this.isShuffle) {
+        if (!this.originalQueue || this.originalQueue.length === 0) {
+          this.originalQueue = [...this.queue];
+        }
+        const cur = this.currentSong || this.queue[this.queueIndex];
+        const others = this.queue.filter(s => s.id !== cur?.id);
+        this.queue = cur ? [cur, ...this.shuffleArray(others)] : this.shuffleArray(this.queue);
+        this.queueIndex = 0;
+      } else if (this.originalQueue && this.originalQueue.length > 0) {
+        this.queue = [...this.originalQueue];
+        if (this.currentSong) {
+          const idx = this.queue.findIndex(s => s.id === this.currentSong.id);
+          this.queueIndex = idx >= 0 ? idx : 0;
+        }
+      }
+      if (window.ui) window.ui.updateQueueUI();
+      if (this.currentSong) this.updateTrackInfoUI(this.currentSong);
+    }
+
     if (this.dtShuffleBtn) this.dtShuffleBtn.classList.toggle('active', this.isShuffle);
     if (this.fsShuffleBtn) this.fsShuffleBtn.classList.toggle('active', this.isShuffle);
+    if (this.zoomShuffleBtn) this.zoomShuffleBtn.classList.toggle('active', this.isShuffle);
+
     if (save && window.library) {
       window.library.updateSettings({ shuffle: this.isShuffle });
+      if (window.ui) {
+        window.ui.showToast(this.isShuffle ? 'Acak lagu (Shuffle) aktif' : 'Acak lagu dimatikan');
+      }
     }
   }
 
@@ -1301,6 +1520,7 @@ class AudioPlayer {
 
       ctx.clearRect(0, 0, width, height);
 
+      const pal = this.getEnginePalette();
       const barCount = 48;
       const barWidth = (width / barCount) * 0.75;
       const gap = (width / barCount) * 0.25;
@@ -1312,9 +1532,9 @@ class AudioPlayer {
         const y = height - barHeight;
 
         const grad = ctx.createLinearGradient(0, height, 0, 0);
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
-        grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.85)');
-        grad.addColorStop(1, '#ffffff');
+        grad.addColorStop(0, `rgba(${pal.c2Str}, 0.38)`);
+        grad.addColorStop(0.6, `rgba(${pal.c1Str}, 0.85)`);
+        grad.addColorStop(1, `rgb(${pal.accentStr})`);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -1371,9 +1591,11 @@ class AudioPlayer {
 
       ctx.clearRect(0, 0, w, h);
 
+      const pal = this.getEnginePalette();
+
       // Background subtle studio grid lines
       ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.strokeStyle = pal.isLight ? 'rgba(28, 30, 36, 0.09)' : `rgba(${pal.accentStr}, 0.12)`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h * 0.33); ctx.lineTo(w, h * 0.33);
@@ -1384,7 +1606,7 @@ class AudioPlayer {
       if (!this.ambientDataArray) return;
 
       if (this.scVisMode === 'bars') {
-        // Mode 2: Geometric Studio Spectrum Bars
+        // Mode 2: Geometric Studio Spectrum Bars (Album Color Synced)
         const bars = 22;
         const bw = (w / bars) * 0.72;
         const gap = (w / bars) * 0.28;
@@ -1394,14 +1616,17 @@ class AudioPlayer {
           const bh = Math.max(3, (val / 255) * (h - 10));
           const x = i * (bw + gap) + gap / 2;
           const y = h - bh;
-          
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+
+          const barGrad = ctx.createLinearGradient(0, h, 0, y);
+          barGrad.addColorStop(0, `rgba(${pal.c2Str}, 0.45)`);
+          barGrad.addColorStop(1, `rgba(${pal.c1Str}, 0.85)`);
+          ctx.fillStyle = barGrad;
           ctx.fillRect(x, y, bw, bh);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(x, y, bw, 2); // White peak cap
+          ctx.fillStyle = `rgb(${pal.accentStr})`;
+          ctx.fillRect(x, y, bw, 2); // Album-colored peak cap
         }
       } else if (this.scVisMode === 'quantum') {
-        // Mode 3: Symmetrical Center-out Quantum Wave
+        // Mode 3: Symmetrical Center-out Quantum Wave (Album Color Synced)
         const midY = h / 2;
         const slices = 32;
         const step = w / slices;
@@ -1424,13 +1649,13 @@ class AudioPlayer {
           ctx.lineTo(x, midY + amp);
         }
         ctx.closePath();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillStyle = `rgba(${pal.c1Str}, 0.28)`;
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = `rgb(${pal.accentStr})`;
         ctx.lineWidth = 1.6;
         ctx.stroke();
       } else {
-        // Mode 1: Smooth Oscilloscope Waveform with Quadratic Spline
+        // Mode 1: Smooth Oscilloscope Waveform with Quadratic Spline (Album Color Synced)
         const points = 28;
         const sliceW = w / (points - 1);
 
@@ -1456,12 +1681,12 @@ class AudioPlayer {
         ctx.closePath();
 
         const waveGrad = ctx.createLinearGradient(0, 0, 0, h);
-        waveGrad.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
-        waveGrad.addColorStop(1, 'rgba(255, 255, 255, 0.02)');
+        waveGrad.addColorStop(0, `rgba(${pal.c1Str}, 0.42)`);
+        waveGrad.addColorStop(1, `rgba(${pal.c2Str}, 0.04)`);
         ctx.fillStyle = waveGrad;
         ctx.fill();
 
-        // Draw Pure White Glowing Wave Stroke
+        // Draw Glowing Album-Colored Wave Stroke
         ctx.beginPath();
         for (let i = 0; i < points; i++) {
           const bin = Math.floor(i * (this.ambientDataArray.length / points));
@@ -1478,8 +1703,8 @@ class AudioPlayer {
             ctx.quadraticCurveTo(cpX, prevY, x, normY);
           }
         }
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = `rgb(${pal.accentStr})`;
+        ctx.lineWidth = 1.85;
         ctx.stroke();
 
         // Bottom Micro-Bar Spectrum Peaks
@@ -1489,7 +1714,7 @@ class AudioPlayer {
           const bin = Math.floor(b * (this.ambientDataArray.length / barSlots));
           const val = this.ambientDataArray[bin] || 0;
           const barH = Math.max(2, (val / 255) * 16);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.fillStyle = `rgba(${pal.c1Str}, 0.55)`;
           ctx.fillRect(b * barStep + 4, h - barH, barStep - 8, barH);
         }
       }
@@ -1506,11 +1731,12 @@ class AudioPlayer {
       if (this.analyser && this.ambientDataArray) {
         this.analyser.getByteFrequencyData(this.ambientDataArray);
 
-        // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics
+        // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics (Album Color Synced)
         if (this.ambientCanvas && this.ambientCtx) {
           const ctx = this.ambientCtx;
           const w = this.ambientCanvas.width;
           const h = this.ambientCanvas.height;
+          const pal = this.getEnginePalette();
 
           ctx.clearRect(0, 0, w, h);
 
@@ -1523,7 +1749,7 @@ class AudioPlayer {
           const bassRatio = (sumBass / 8) / 255;
 
           // Subtle ambient bloom glow along player border
-          ctx.fillStyle = `rgba(255, 255, 255, ${(0.08 + bassRatio * 0.22).toFixed(2)})`;
+          ctx.fillStyle = `rgba(${pal.accentStr}, ${(0.14 + bassRatio * 0.28).toFixed(2)})`;
           ctx.fillRect(0, 0, w, 1);
 
           for (let i = 0; i < barCount; i++) {
@@ -1539,8 +1765,8 @@ class AudioPlayer {
             const ratio = this.lerpSpectrum[i] / 255;
             const barH = Math.max(0.6, ratio * h);
 
-            const alpha = 0.25 + (ratio * 0.75);
-            ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+            const alpha = 0.28 + (ratio * 0.72);
+            ctx.fillStyle = `rgba(${distFromCenter < 0.45 ? pal.accentStr : pal.c1Str}, ${alpha.toFixed(2)})`;
             ctx.fillRect(i * barWidth, 0, Math.max(1, barWidth - 0.4), barH);
           }
         }

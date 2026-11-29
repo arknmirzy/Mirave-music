@@ -31,8 +31,16 @@ class UIManager {
     });
   }
 
+  getActiveTheme() {
+    const classes = ['liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
+    for (const c of classes) {
+      if (document.body.classList.contains(`theme-${c}`)) return c;
+    }
+    return 'default';
+  }
+
   applyTheme(theme, save = true) {
-    const validThemes = ['default', 'liquid-glass', 'doff-white'];
+    const validThemes = ['default', 'liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
     const target = validThemes.includes(theme) ? theme : 'default';
 
     if (save) {
@@ -45,12 +53,24 @@ class UIManager {
 
     document.body.classList.toggle('theme-liquid-glass', target === 'liquid-glass');
     document.body.classList.toggle('theme-doff-white', target === 'doff-white');
+    document.body.classList.toggle('theme-oled-black', target === 'oled-black');
+    document.body.classList.toggle('theme-warm-vinyl', target === 'warm-vinyl');
+    document.body.classList.toggle('theme-aurora', target === 'aurora');
+
+    const shortLabels = {
+      default: 'Default',
+      'liquid-glass': 'Glass',
+      'doff-white': 'Doff',
+      'oled-black': 'OLED',
+      'warm-vinyl': 'Vinyl',
+      aurora: 'Aurora'
+    };
 
     const btn = document.getElementById('btn-theme-toggle');
     const label = document.getElementById('theme-toggle-label');
     if (btn) btn.classList.toggle('active', target !== 'default');
     if (label) {
-      label.textContent = target === 'liquid-glass' ? 'Glass' : (target === 'doff-white' ? 'Doff' : 'Default');
+      label.textContent = shortLabels[target] || 'Default';
     }
 
     document.querySelectorAll('.fx-theme-opt').forEach(opt => {
@@ -63,13 +83,18 @@ class UIManager {
   }
 
   toggleTheme() {
-    const cur = document.body.classList.contains('theme-liquid-glass')
-      ? 'liquid-glass'
-      : (document.body.classList.contains('theme-doff-white') ? 'doff-white' : 'default');
-    const order = ['default', 'liquid-glass', 'doff-white'];
+    const cur = this.getActiveTheme();
+    const order = ['default', 'liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
     const next = order[(order.indexOf(cur) + 1) % order.length];
     this.applyTheme(next, true);
-    const names = { default: 'Tema Default aktif.', 'liquid-glass': 'Tema Liquid Glass aktif!', 'doff-white': 'Tema Doff Putih aktif!' };
+    const names = {
+      default: 'Tema Default aktif.',
+      'liquid-glass': 'Tema Liquid Glass aktif!',
+      'doff-white': 'Tema Doff Putih aktif!',
+      'oled-black': 'Tema True OLED aktif!',
+      'warm-vinyl': 'Tema Warm Vinyl aktif!',
+      aurora: 'Tema Aurora Borealis aktif!'
+    };
     this.showToast(names[next]);
   }
 
@@ -560,6 +585,26 @@ class UIManager {
       });
     });
 
+    const refreshQueueBtn = document.getElementById('btn-refresh-queue');
+    if (refreshQueueBtn) {
+      refreshQueueBtn.addEventListener('click', async () => {
+        if (!window.player || !window.player.currentSong) {
+          this.showToast('Putar lagu terlebih dahulu untuk meracik antrean.');
+          return;
+        }
+        if (refreshQueueBtn.classList.contains('spinning')) return;
+        refreshQueueBtn.classList.add('spinning');
+        try {
+          const ok = await window.player.refreshUpcomingQueue();
+          if (ok) {
+            this.showToast(window.player.isRadioMode ? 'Antrean radio diracik ulang!' : 'Urutan antrean diperbarui!');
+          }
+        } finally {
+          refreshQueueBtn.classList.remove('spinning');
+        }
+      });
+    }
+
     const clearQueueBtn = document.getElementById('btn-clear-queue');
     if (clearQueueBtn) {
       clearQueueBtn.addEventListener('click', () => {
@@ -710,7 +755,8 @@ class UIManager {
       row.addEventListener('click', (e) => {
         if (e.target.closest('.track-action-col')) return;
         if (window.player) {
-          window.player.playSong(song, queueContext || songs);
+          const ctx = queueContext === 'radio' ? 'radio' : (queueContext || songs);
+          window.player.playSong(song, ctx);
         }
       });
 
@@ -1087,23 +1133,36 @@ class UIManager {
       const curIndex = window.player.queueIndex;
       const upcoming = queue.slice(curIndex + 1);
 
+      if (window.player.isRadioMode && cur) {
+        const modeTag = document.createElement('div');
+        modeTag.className = 'queue-mode-pill';
+        modeTag.innerHTML = `<span class="queue-mode-dot"></span><span>Radio Algoritma • Lagu Serupa</span>`;
+        upcomingList.appendChild(modeTag);
+      }
+
       if (upcoming.length === 0) {
-        upcomingList.innerHTML = '<p class="empty-text">Antrean selesai atau kosong.</p>';
+        const msg = window.player._radioFetching
+          ? 'Meracik antrean lagu serupa...'
+          : 'Antrean selesai atau kosong.';
+        const empty = document.createElement('p');
+        empty.className = 'empty-text';
+        empty.textContent = msg;
+        upcomingList.appendChild(empty);
         return;
       }
 
-      upcoming.forEach((song, idx) => {
+      upcoming.forEach((song) => {
         const item = document.createElement('div');
         item.className = 'queue-item';
         item.innerHTML = `
           <img class="queue-thumb" src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="Cover" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
           <div class="queue-item-info">
-            <div class="queue-item-title">${song.title}</div>
-            <div class="queue-item-artist">${song.artist}</div>
+            <div class="queue-item-title">${this.escapeHtml(song.title)}</div>
+            <div class="queue-item-artist">${this.escapeHtml(song.artist)}</div>
           </div>
         `;
         item.addEventListener('click', () => {
-          window.player.playSong(song, queue);
+          window.player.playSong(song, null);
         });
         upcomingList.appendChild(item);
       });
@@ -1315,9 +1374,7 @@ class UIManager {
       setCheck('fx-link-pitch', fx.linkSpeedPitch);
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
-      const activeTheme = document.body.classList.contains('theme-liquid-glass')
-        ? 'liquid-glass'
-        : (document.body.classList.contains('theme-doff-white') ? 'doff-white' : 'default');
+      const activeTheme = this.getActiveTheme();
       document.querySelectorAll('.fx-theme-opt').forEach(opt => {
         opt.classList.toggle('active', opt.dataset.themeOpt === activeTheme);
       });
@@ -1406,7 +1463,14 @@ class UIManager {
       opt.addEventListener('click', (e) => {
         const chosen = e.currentTarget.dataset.themeOpt;
         this.applyTheme(chosen, true);
-        const names = { default: 'Tema Default aktif.', 'liquid-glass': 'Tema Liquid Glass aktif!', 'doff-white': 'Tema Doff Putih aktif!' };
+        const names = {
+          default: 'Tema Default aktif.',
+          'liquid-glass': 'Tema Liquid Glass aktif!',
+          'doff-white': 'Tema Doff Putih aktif!',
+          'oled-black': 'Tema True OLED aktif!',
+          'warm-vinyl': 'Tema Warm Vinyl aktif!',
+          aurora: 'Tema Aurora Borealis aktif!'
+        };
         this.showToast(names[chosen] || 'Tema diperbarui.');
       });
     });

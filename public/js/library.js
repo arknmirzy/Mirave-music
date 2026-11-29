@@ -284,9 +284,9 @@ class MusicLibrary {
       .map(([name]) => name);
 
     const seedTracks = [...this.likedSongs.slice(0, 3), ...this.history.slice(0, 3)]
-      .filter(s => s && s.title && this.isValidTasteArtist(s.artist || ''))
+      .filter(s => s && s.id && s.title && this.isValidTasteArtist(s.artist || ''))
       .slice(0, 5)
-      .map(s => ({ title: s.title, artist: s.artist }));
+      .map(s => ({ id: s.id, title: s.title, artist: s.artist }));
 
     const excludeIds = [
       ...this.history.slice(0, 12).map(s => s.id),
