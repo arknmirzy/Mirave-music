@@ -10,7 +10,8 @@ class MusicLibrary {
       PLAYLISTS: 'aura_custom_playlists',
       HISTORY: 'aura_play_history',
       SETTINGS: 'aura_user_settings',
-      TASTE: 'mirave_taste_profile'
+      TASTE: 'mirave_taste_profile',
+      PLAY_COUNTS: 'mirave_play_counts'
     };
 
     // Migrate old keys if available
@@ -20,11 +21,13 @@ class MusicLibrary {
     this.playlists = this.load(this.STORAGE_KEYS.PLAYLISTS, []);
     this.history = this.load(this.STORAGE_KEYS.HISTORY, []);
     this.tasteProfile = this.load(this.STORAGE_KEYS.TASTE, { artists: {}, genres: {} });
+    this.playCounts = this.load(this.STORAGE_KEYS.PLAY_COUNTS, {});
     this.settings = this.load(this.STORAGE_KEYS.SETTINGS, {
       engine: 'ytmusic',
       volume: 0.8,
       repeat: 'off',
       shuffle: false,
+      crossfade: 0,
       eqPreset: 'flat',
       speed: 1.0,
       pitch: 0,
@@ -198,11 +201,47 @@ class MusicLibrary {
     });
     if (this.history.length > 50) this.history.pop();
     this.save(this.STORAGE_KEYS.HISTORY, this.history);
+
+    // Track play counts for Mini Stats
+    const prev = this.playCounts[song.id];
+    this.playCounts[song.id] = {
+      song: {
+        id: song.id,
+        title: song.title,
+        artist: song.artist,
+        duration: song.duration,
+        durationSec: song.durationSec || 0,
+        thumbnail: song.thumbnail,
+        engine: song.engine || 'ytmusic'
+      },
+      count: (prev?.count || 0) + 1,
+      lastPlayed: Date.now()
+    };
+    this.save(this.STORAGE_KEYS.PLAY_COUNTS, this.playCounts);
+
     this.recordTasteSignal(song, 1);
   }
 
   getHistory() {
     return this.history;
+  }
+
+  getTopPlayedSongs(limit = 10) {
+    return Object.values(this.playCounts || {})
+      .filter(entry => entry && entry.song && entry.song.id)
+      .sort((a, b) => (b.count - a.count) || (b.lastPlayed - a.lastPlayed))
+      .slice(0, limit);
+  }
+
+  getListeningStats() {
+    const entries = Object.values(this.playCounts || {});
+    const totalPlays = entries.reduce((sum, e) => sum + (e.count || 0), 0);
+    return {
+      totalPlays,
+      uniqueTracks: entries.length,
+      likedCount: this.likedSongs.length,
+      playlistCount: this.playlists.length
+    };
   }
 
   // --- Taste Profile & Recommendation Signals ---
@@ -314,16 +353,21 @@ class MusicLibrary {
   // --- Import / Export Backup ---
   exportLibrary() {
     const data = {
-      version: 1,
+      version: 2,
+      app: 'Mirave Music',
       exportedAt: new Date().toISOString(),
       likedSongs: this.likedSongs,
-      playlists: this.playlists
+      playlists: this.playlists,
+      history: this.history,
+      playCounts: this.playCounts,
+      tasteProfile: this.tasteProfile
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `aura_backup_${Date.now()}.json`;
+    const dateStr = new Date().toISOString().slice(0, 10);
+    a.download = `mirave-backup-${dateStr}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -331,18 +375,81 @@ class MusicLibrary {
   importLibrary(jsonData) {
     try {
       const data = typeof jsonData === 'string' ? JSON.parse(jsonData) : jsonData;
+      if (!data || typeof data !== 'object') return null;
+
+      let likedAdded = 0;
+      let playlistsAdded = 0;
+      let songsAdded = 0;
+
       if (Array.isArray(data.likedSongs)) {
-        this.likedSongs = data.likedSongs;
+        const existingIds = new Set(this.likedSongs.map(s => s.id));
+        for (const s of data.likedSongs) {
+          if (s && s.id && !existingIds.has(s.id)) {
+            this.likedSongs.push(s);
+            existingIds.add(s.id);
+            likedAdded++;
+          }
+        }
         this.save(this.STORAGE_KEYS.LIKED, this.likedSongs);
       }
+
       if (Array.isArray(data.playlists)) {
-        this.playlists = data.playlists;
+        for (const imp of data.playlists) {
+          if (!imp || !imp.name) continue;
+          const existing = this.playlists.find(p => p.name.toLowerCase() === imp.name.trim().toLowerCase());
+          if (existing) {
+            const existingSongs = new Set(existing.songs.map(s => s.id));
+            for (const s of (imp.songs || [])) {
+              if (s && s.id && !existingSongs.has(s.id)) {
+                existing.songs.push(s);
+                existingSongs.add(s.id);
+                songsAdded++;
+              }
+            }
+          } else {
+            const newPl = {
+              id: imp.id || ('pl_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7)),
+              name: imp.name.trim(),
+              createdAt: imp.createdAt || Date.now(),
+              songs: Array.isArray(imp.songs) ? imp.songs.filter(s => s && s.id) : []
+            };
+            if (imp.cover) newPl.cover = imp.cover;
+            this.playlists.push(newPl);
+            playlistsAdded++;
+            songsAdded += newPl.songs.length;
+          }
+        }
         this.save(this.STORAGE_KEYS.PLAYLISTS, this.playlists);
       }
-      return true;
+
+      if (Array.isArray(data.history)) {
+        const histIds = new Set(this.history.map(s => s.id));
+        for (const h of data.history) {
+          if (h && h.id && !histIds.has(h.id)) {
+            this.history.push(h);
+            histIds.add(h.id);
+          }
+        }
+        this.history = this.history.slice(0, 50);
+        this.save(this.STORAGE_KEYS.HISTORY, this.history);
+      }
+
+      if (data.playCounts && typeof data.playCounts === 'object') {
+        for (const [id, entry] of Object.entries(data.playCounts)) {
+          if (!entry || !entry.song) continue;
+          if (!this.playCounts[id]) {
+            this.playCounts[id] = entry;
+          } else {
+            this.playCounts[id].count = Math.max(this.playCounts[id].count || 0, entry.count || 0);
+          }
+        }
+        this.save(this.STORAGE_KEYS.PLAY_COUNTS, this.playCounts);
+      }
+
+      return { likedAdded, playlistsAdded, songsAdded };
     } catch (e) {
       console.error('Import library failed:', e);
-      return false;
+      return null;
     }
   }
 }

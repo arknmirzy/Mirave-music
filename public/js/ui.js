@@ -734,31 +734,64 @@ class UIManager {
         <svg class="track-row-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         <img class="track-thumb" src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="Cover" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
         <div class="track-info-col">
-          <div class="track-title-text" title="${song.title}">${song.title}</div>
-          <div class="track-artist-text" title="${song.artist}">${song.artist}</div>
+          <div class="track-title-text" title="${this.escapeHtml(song.title)}">${this.escapeHtml(song.title)}</div>
+          <div class="track-artist-text artist-link" title="Lihat artis: ${this.escapeHtml(song.artist)}">${this.escapeHtml(song.artist)}</div>
         </div>
         <div class="track-source-col">
           <span class="track-source-pill ${sourceClass}">${sourceLabel}</span>
         </div>
         <div class="track-duration-col">${song.duration || ''}</div>
         <div class="track-action-col">
+          <button class="btn-track-action btn-row-next" title="Putar Berikutnya">
+            <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
+          </button>
+          <button class="btn-track-action btn-row-download" title="Unduh Audio Offline">
+            <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
+          </button>
           <button class="btn-track-action btn-row-like ${isLiked ? 'liked' : ''}" title="Sukai">
             <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           </button>
           <button class="btn-track-action btn-row-more" title="Opsi">
-            <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-.9-2-2-2z"/></svg>
           </button>
         </div>
       `;
 
       // Play on click
       row.addEventListener('click', (e) => {
-        if (e.target.closest('.track-action-col')) return;
+        if (e.target.closest('.track-action-col') || e.target.closest('.artist-link')) return;
         if (window.player) {
           const ctx = queueContext === 'radio' ? 'radio' : (queueContext || songs);
           window.player.playSong(song, ctx);
         }
       });
+
+      // Artist click -> Artist Detail View
+      const artistEl = row.querySelector('.artist-link');
+      if (artistEl && song.artist) {
+        artistEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openArtistView(song.artist);
+        });
+      }
+
+      // Play Next button click
+      const nextBtn = row.querySelector('.btn-row-next');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          window.player?.playNextInQueue(song);
+        });
+      }
+
+      // Download button click
+      const dlBtn = row.querySelector('.btn-row-download');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.downloadSong(song);
+        });
+      }
 
       // Like button click
       const likeBtn = row.querySelector('.btn-row-like');
@@ -1096,6 +1129,39 @@ class UIManager {
       });
     }
 
+    // Mini Stats
+    if (typeof window.library.getListeningStats === 'function') {
+      const stats = window.library.getListeningStats();
+      const elPlays = document.getElementById('stat-total-plays');
+      const elUnique = document.getElementById('stat-unique-tracks');
+      const elLiked = document.getElementById('stat-liked-count');
+      const elPl = document.getElementById('stat-playlist-count');
+      if (elPlays) elPlays.textContent = stats.totalPlays;
+      if (elUnique) elUnique.textContent = stats.uniqueTracks;
+      if (elLiked) elLiked.textContent = stats.likedCount;
+      if (elPl) elPl.textContent = stats.playlistCount;
+    }
+
+    // Top Played tracklist
+    const topPlayedList = document.getElementById('top-played-tracklist');
+    if (topPlayedList && typeof window.library.getTopPlayedSongs === 'function') {
+      const topEntries = window.library.getTopPlayedSongs(8);
+      if (topEntries.length === 0) {
+        topPlayedList.innerHTML = `<p class="empty-text">Putar beberapa lagu untuk melihat statistik favorit Anda.</p>`;
+      } else {
+        topPlayedList.innerHTML = '';
+        const topSongs = topEntries.map(e => e.song);
+        this.renderTrackRows(topPlayedList, topSongs, topSongs);
+        topPlayedList.querySelectorAll('.track-row').forEach((row, idx) => {
+          const count = topEntries[idx]?.count || 1;
+          const durCol = row.querySelector('.track-duration-col');
+          if (durCol) {
+            durCol.innerHTML = `<span class="play-count-badge">${count}×</span> ${this.escapeHtml(topEntries[idx].song.duration || '')}`;
+          }
+        });
+      }
+    }
+
     // History tracklist
     const historyList = document.getElementById('history-tracklist');
     if (historyList) {
@@ -1151,7 +1217,8 @@ class UIManager {
         return;
       }
 
-      upcoming.forEach((song) => {
+      upcoming.forEach((song, offsetIdx) => {
+        const actualIndex = curIndex + 1 + offsetIdx;
         const item = document.createElement('div');
         item.className = 'queue-item';
         item.innerHTML = `
@@ -1160,7 +1227,19 @@ class UIManager {
             <div class="queue-item-title">${this.escapeHtml(song.title)}</div>
             <div class="queue-item-artist">${this.escapeHtml(song.artist)}</div>
           </div>
+          <div class="queue-item-actions">
+            <button class="queue-move-btn" data-dir="up" title="Naikkan urutan" ${offsetIdx === 0 ? 'disabled' : ''}>▲</button>
+            <button class="queue-move-btn" data-dir="down" title="Turunkan urutan" ${offsetIdx === upcoming.length - 1 ? 'disabled' : ''}>▼</button>
+          </div>
         `;
+        item.querySelector('[data-dir="up"]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          window.player.moveQueueItem(actualIndex, actualIndex - 1);
+        });
+        item.querySelector('[data-dir="down"]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          window.player.moveQueueItem(actualIndex, actualIndex + 1);
+        });
         item.addEventListener('click', () => {
           window.player.playSong(song, null);
         });
@@ -1476,6 +1555,40 @@ class UIManager {
       });
     });
 
+    // Crossfade selector
+    const syncCrossfadeUI = () => {
+      const cur = window.player?.crossfadeSeconds || 0;
+      document.querySelectorAll('.fx-crossfade-opt').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.crossfade) === cur);
+      });
+    };
+    syncCrossfadeUI();
+    document.querySelectorAll('.fx-crossfade-opt').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const sec = Number(e.currentTarget.dataset.crossfade) || 0;
+        window.player?.setCrossfade(sec);
+        syncCrossfadeUI();
+        this.showToast(sec > 0 ? `Crossfade diatur ke ${sec} detik.` : 'Crossfade dimatikan.');
+      });
+    });
+
+    // Clickable artist name on player bar & fullscreen player
+    ['player-artist-name', 'fs-track-artist'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('artist-link');
+        el.title = 'Lihat halaman artis';
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const artist = window.player?.currentSong?.artist;
+          if (artist) {
+            document.getElementById('fullscreen-player-modal')?.classList.remove('open');
+            this.openArtistView(artist);
+          }
+        });
+      }
+    });
+
     // Reset FX
     document.getElementById('btn-reset-fx')?.addEventListener('click', () => {
       if (!window.player) return;
@@ -1544,17 +1657,99 @@ class UIManager {
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (evt) => {
-          const success = window.library.importLibrary(evt.target.result);
-          if (success) {
+          const result = window.library.importLibrary(evt.target.result);
+          if (result) {
             this.updateSidebarPlaylists();
             this.updateLibraryView();
-            this.showToast('Data koleksi musik berhasil diimpor!', 'success');
+            const parts = [];
+            if (result.likedAdded) parts.push(`+${result.likedAdded} disukai`);
+            if (result.playlistsAdded) parts.push(`+${result.playlistsAdded} playlist`);
+            if (result.songsAdded) parts.push(`+${result.songsAdded} lagu`);
+            const detail = parts.length ? ` (${parts.join(', ')})` : ' (sudah sinkron)';
+            this.showToast(`Backup berhasil dipulihkan${detail}!`, 'success');
           } else {
             this.showToast('Gagal mengimpor file. Format tidak valid.', 'error');
           }
+          fileInput.value = '';
         };
         reader.readAsText(file);
       });
+    }
+  }
+
+  downloadSong(song) {
+    if (!song || !song.id) return;
+    const params = new URLSearchParams({
+      id: song.id,
+      title: song.title || 'Mirave Track',
+      artist: song.artist || ''
+    });
+    const url = `${window.API_BASE || ''}/api/download?${params.toString()}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${song.artist ? song.artist + ' - ' : ''}${song.title || song.id}.m4a`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    this.showToast(`Mengunduh: ${song.title}`, 'success');
+  }
+
+  async openArtistView(artistName) {
+    if (!artistName) return;
+    this.switchView('artist');
+
+    const titleEl = document.getElementById('artist-detail-name');
+    const countEl = document.getElementById('artist-detail-count');
+    const coverEl = document.getElementById('artist-detail-cover');
+    const listEl = document.getElementById('artist-detail-tracklist');
+
+    if (titleEl) titleEl.textContent = artistName;
+    if (countEl) countEl.textContent = 'Memuat lagu...';
+    if (listEl) listEl.innerHTML = '<div class="loading-spinner"><div class="spinner-ring"></div><p>Mencari lagu artis...</p></div>';
+
+    try {
+      const res = await fetch(`${window.API_BASE || ''}/api/artist?name=${encodeURIComponent(artistName)}`);
+      const data = await res.json();
+      const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
+
+      if (countEl) countEl.textContent = `${tracks.length} lagu`;
+      if (coverEl && data.thumbnail) {
+        coverEl.innerHTML = `<img src="${data.thumbnail}" alt="${this.escapeHtml(artistName)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
+      }
+
+      if (listEl) {
+        listEl.innerHTML = '';
+        if (tracks.length === 0) {
+          listEl.innerHTML = '<p class="empty-text">Tidak ditemukan lagu untuk artis ini.</p>';
+        } else {
+          this.renderTrackRows(listEl, tracks, tracks);
+        }
+      }
+
+      const playAllBtn = document.getElementById('btn-artist-play-all');
+      if (playAllBtn) {
+        playAllBtn.onclick = () => {
+          if (tracks.length > 0 && window.player) {
+            window.player.playSong(tracks[0], tracks);
+          }
+        };
+      }
+      const shuffleBtn = document.getElementById('btn-artist-shuffle');
+      if (shuffleBtn) {
+        shuffleBtn.onclick = () => {
+          if (tracks.length > 0 && window.player) {
+            const copy = [...tracks];
+            for (let i = copy.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            window.player.playSong(copy[0], copy);
+          }
+        };
+      }
+    } catch (err) {
+      if (countEl) countEl.textContent = '0 lagu';
+      if (listEl) listEl.innerHTML = '<p class="empty-text">Gagal memuat lagu artis.</p>';
     }
   }
 

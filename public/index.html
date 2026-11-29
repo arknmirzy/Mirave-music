@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4.7.0">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=4.7.0">
   <link rel="icon" type="image/svg+xml" href="icons/cover-placeholder.svg?v=4.7.0">
-  <link rel="stylesheet" href="css/style.css?v=5.3.1">
+  <link rel="stylesheet" href="css/style.css?v=5.5.0">
   <link rel="stylesheet" href="css/responsive.css?v=4.7.0">
 </head>
 <body>
@@ -305,7 +305,21 @@
           <div id="library-playlists-grid" class="dynamic-playlists-grid"></div>
         </div>
 
-        <div class="history-section" style="margin-top: 40px;">
+        <div class="library-stats-bar" id="library-stats-bar">
+          <div class="stat-pill"><strong id="stat-total-plays">0</strong><span>Total Putar</span></div>
+          <div class="stat-pill"><strong id="stat-unique-tracks">0</strong><span>Lagu Unik</span></div>
+          <div class="stat-pill"><strong id="stat-liked-count">0</strong><span>Disukai</span></div>
+          <div class="stat-pill"><strong id="stat-playlist-count">0</strong><span>Playlist</span></div>
+        </div>
+
+        <div class="history-section" style="margin-top: 28px;">
+          <h3 class="shelf-title">Paling Sering Diputar</h3>
+          <div class="tracklist-container" id="top-played-tracklist">
+            <p class="empty-text">Putar beberapa lagu untuk melihat statistik favorit Anda.</p>
+          </div>
+        </div>
+
+        <div class="history-section" style="margin-top: 32px;">
           <h3 class="shelf-title">Baru Saja Diputar</h3>
           <div class="tracklist-container" id="history-tracklist">
             <p class="empty-text">Belum ada riwayat lagu yang diputar.</p>
@@ -350,6 +364,34 @@
         </div>
 
         <div class="tracklist-container" id="detail-tracklist"></div>
+      </section>
+
+      <!-- VIEW: ARTIST DETAIL -->
+      <section class="view-content" id="view-artist">
+        <div class="playlist-detail-header">
+          <div class="playlist-cover-large artist-avatar-large" id="artist-detail-cover">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+          </div>
+          <div class="playlist-detail-info">
+            <span class="detail-badge">ARTIS</span>
+            <h1 class="detail-title" id="artist-detail-name">Artis</h1>
+            <p class="detail-desc">Lagu populer dan rilisan terbaik</p>
+            <div class="detail-meta">
+              <span class="meta-count" id="artist-detail-count">0 lagu</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="playlist-detail-controls">
+          <button class="btn-play-primary btn-play-large" id="btn-artist-play-all" title="Putar Semua Lagu Artis">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button class="btn-circle btn-detail-action" id="btn-artist-shuffle" title="Putar Acak">
+            <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
+          </button>
+        </div>
+
+        <div class="tracklist-container" id="artist-detail-tracklist"></div>
       </section>
 
     </main>
@@ -968,6 +1010,15 @@
               <span>Background Warna Album Dinamis</span>
               <input type="checkbox" id="fx-ambient-bg" checked>
             </label>
+            <div class="fx-theme-picker-row">
+              <span class="fx-theme-picker-label">Crossfade Antar Lagu</span>
+              <div class="fx-crossfade-segmented" id="fx-crossfade-segmented">
+                <button type="button" class="fx-crossfade-opt active" data-crossfade="0">Mati</button>
+                <button type="button" class="fx-crossfade-opt" data-crossfade="2">2 dtk</button>
+                <button type="button" class="fx-crossfade-opt" data-crossfade="4">4 dtk</button>
+                <button type="button" class="fx-crossfade-opt" data-crossfade="6">6 dtk</button>
+              </div>
+            </div>
             <div class="fx-theme-picker-row">
               <span class="fx-theme-picker-label">Tema Tampilan</span>
               <div class="fx-theme-segmented" id="fx-theme-segmented">
