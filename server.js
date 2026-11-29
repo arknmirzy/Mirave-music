@@ -469,77 +469,77 @@ app.post('/api/recommendations', async (req, res) => {
   try {
     const artists = Array.isArray(req.body?.artists) ? req.body.artists.slice(0, 5) : [];
     const genres = Array.isArray(req.body?.genres) ? req.body.genres.slice(0, 3) : [];
+    const seedTracks = Array.isArray(req.body?.seedTracks) ? req.body.seedTracks.slice(0, 4) : [];
     const excludeSet = new Set(Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []);
 
-    const queries = [];
-    if (artists.length > 0) {
-      artists.slice(0, 4).forEach((artist) => {
-        queries.push(artist);
-      });
-    }
-    if (genres.length > 0) {
-      genres.slice(0, 2).forEach(g => {
-        queries.push(`${g} top songs`);
-      });
-    }
+    const lowerArtists = artists.map(a => a.toLowerCase().trim()).filter(Boolean);
+    const lowerGenres = genres.map(g => g.toLowerCase().trim()).filter(Boolean);
 
+    const tasks = [];
+    // Query each favorite artist directly with strict artist verification
+    artists.slice(0, 4).forEach((artist) => {
+      tasks.push({ type: 'artist', artist: artist.toLowerCase(), promise: searchCleanMusic(`${artist} top songs`, 10).catch(() => []) });
+    });
+    // Query genre hits only as secondary flavor (or primary if no artists yet)
+    genres.slice(0, 2).forEach((g) => {
+      tasks.push({ type: 'genre', genre: g.toLowerCase(), promise: searchCleanMusic(`${g} hits`, 8).catch(() => []) });
+    });
     // Fallback when user has no listening history yet
-    if (queries.length === 0) {
-      queries.push(
-        'NIKI Daniel Caesar Keshi',
-        'Sabrina Carpenter Billie Eilish',
-        'Hindia Tulus Bernadya'
-      );
+    if (tasks.length === 0) {
+      ['NIKI', 'Sabrina Carpenter', 'Hindia', 'The Weeknd'].forEach(a => {
+        tasks.push({ type: 'fallback', artist: a.toLowerCase(), promise: searchCleanMusic(a, 6).catch(() => []) });
+      });
     }
 
-    const batches = await Promise.all(
-      queries.slice(0, 5).map(q => searchCleanMusic(q, 10).catch(() => []))
-    );
-
+    const results = await Promise.all(tasks.map(t => t.promise));
     const seen = new Set();
     const candidates = [];
-    const lowerArtists = artists.map(a => a.toLowerCase());
-    const lowerGenres = genres.map(g => g.toLowerCase());
 
-    for (const batch of batches) {
+    tasks.forEach((task, idx) => {
+      const batch = results[idx] || [];
       for (const item of batch) {
         if (!item || !item.id || seen.has(item.id)) continue;
-        seen.add(item.id);
 
-        let score = Math.random() * 10; // light variety jitter
         const itemArtist = (item.artist || '').toLowerCase();
         const itemTitle = (item.title || '').toLowerCase();
 
-        // Strong boost if matches user's favorite artists
-        if (lowerArtists.some(a => itemArtist.includes(a) || a.includes(itemArtist))) {
-          score += 55;
+        // Strict verification: if from an artist query, reject unrelated YouTube results!
+        if (task.type === 'artist') {
+          const matchesTarget = itemArtist.includes(task.artist) || task.artist.includes(itemArtist) || itemTitle.includes(task.artist);
+          if (!matchesTarget) continue;
         }
-        // Genre keyword boost
+
+        seen.add(item.id);
+        let score = Math.random() * 8;
+
+        const matchesAnyFavArtist = lowerArtists.some(a => itemArtist.includes(a) || a.includes(itemArtist));
+        if (matchesAnyFavArtist) score += 65;
+        else if (task.type === 'genre') score += 22;
+
         if (lowerGenres.some(g => itemTitle.includes(g) || itemArtist.includes(g))) {
-          score += 20;
+          score += 14;
         }
-        // Ideal single-track duration
         if (item.durationSec >= 90 && item.durationSec <= 360) {
-          score += 15;
+          score += 12;
         }
-        // Prefer tracks not recently played
         if (!excludeSet.has(item.id)) {
-          score += 22;
+          score += 20;
         }
 
         candidates.push({ item, score });
       }
-    }
+    });
 
     candidates.sort((a, b) => b.score - a.score);
 
-    // Cap max 3 songs per artist so the mix stays diverse
+    // Allow up to 5 tracks per artist when user has few favorite artists, 3 otherwise
+    const maxPerArtist = lowerArtists.length <= 2 ? 5 : 3;
     const artistCount = {};
     const combined = [];
     for (const { item } of candidates) {
       const key = (item.artist || 'unknown').toLowerCase().split(/[,&]/)[0].trim();
       artistCount[key] = (artistCount[key] || 0) + 1;
-      if (artistCount[key] > 3 && candidates.length > 16) continue;
+      if (artistCount[key] > maxPerArtist && candidates.length > 16) continue;
       combined.push(item);
       if (combined.length >= 16) break;
     }
@@ -564,6 +564,110 @@ app.post('/api/recommendations', async (req, res) => {
   } catch (err) {
     console.error('Recommendations error:', err.message);
     res.status(500).json({ error: 'Failed to generate recommendations' });
+  }
+});
+
+// ----------------------------------------------------
+// 3c. IMPORT PLAYLIST FROM SPOTIFY & YOUTUBE
+// ----------------------------------------------------
+app.post('/api/import-playlist', async (req, res) => {
+  const rawUrl = (req.body?.url || '').trim();
+  if (!rawUrl) {
+    return res.status(400).json({ error: 'Masukkan link playlist Spotify atau YouTube.' });
+  }
+
+  try {
+    // 1. YouTube / YouTube Music Playlist
+    const ytListMatch = rawUrl.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+    if (ytListMatch && (/youtube\.com|youtu\.be/i.test(rawUrl))) {
+      const listId = ytListMatch[1];
+      const pl = await ytSearch({ listId });
+      const videos = Array.isArray(pl?.videos) ? pl.videos : [];
+      if (videos.length === 0) {
+        return res.status(404).json({ error: 'Playlist YouTube kosong atau bersifat pribadi.' });
+      }
+      const songs = videos.slice(0, 40).filter(v => v.videoId).map(v => ({
+        id: v.videoId,
+        title: cleanTitle(v.title || 'Tanpa Judul'),
+        artist: v.author?.name || 'YouTube',
+        duration: v.duration?.timestamp || '',
+        durationSec: v.duration?.seconds || 0,
+        thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+        engine: 'ytmusic'
+      }));
+      return res.json({
+        source: 'youtube',
+        title: pl.title || 'Playlist YouTube',
+        songs
+      });
+    }
+
+    // 2. Spotify Playlist or Album (via public embed metadata)
+    const spMatch = rawUrl.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([a-zA-Z0-9]+)/i);
+    if (spMatch) {
+      const spType = spMatch[1].toLowerCase();
+      const spId = spMatch[2];
+      const embedRes = await fetch(`https://open.spotify.com/embed/${spType}/${spId}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!embedRes.ok) {
+        return res.status(404).json({ error: 'Playlist Spotify tidak dapat diakses (pastikan bersifat Publik).' });
+      }
+      const html = await embedRes.text();
+      const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (!nextMatch) {
+        return res.status(422).json({ error: 'Gagal membaca data playlist Spotify.' });
+      }
+      const nextData = JSON.parse(nextMatch[1]);
+      const entity = nextData?.props?.pageProps?.state?.data?.entity;
+      const trackList = Array.isArray(entity?.trackList) ? entity.trackList : [];
+      if (trackList.length === 0) {
+        return res.status(404).json({ error: 'Playlist Spotify kosong atau tidak publik.' });
+      }
+
+      const playlistTitle = entity?.name || entity?.title || 'Playlist Spotify';
+      const tracksToResolve = trackList.slice(0, 25);
+      const songs = [];
+
+      // Resolve tracks in batches of 5 via YouTube Music
+      for (let i = 0; i < tracksToResolve.length; i += 5) {
+        const batch = tracksToResolve.slice(i, i + 5);
+        const resolved = await Promise.all(
+          batch.map(async (t) => {
+            const title = t.title || '';
+            const artist = t.subtitle || '';
+            if (!title) return null;
+            const hits = await searchYouTubeMusic(`${artist} ${title}`.trim());
+            const pick = hits.find(isCleanSingleTrack) || hits[0];
+            if (!pick) return null;
+            return {
+              ...pick,
+              title: title || pick.title,
+              artist: artist || pick.artist
+            };
+          })
+        );
+        resolved.forEach(s => { if (s) songs.push(s); });
+      }
+
+      if (songs.length === 0) {
+        return res.status(404).json({ error: 'Tidak ada lagu yang berhasil dicocokkan dari playlist Spotify.' });
+      }
+
+      return res.json({
+        source: 'spotify',
+        title: playlistTitle,
+        songs
+      });
+    }
+
+    return res.status(400).json({ error: 'Link tidak dikenali. Gunakan link playlist Spotify atau YouTube.' });
+  } catch (err) {
+    console.error('Import playlist error:', err.message);
+    return res.status(500).json({ error: 'Gagal mengimpor playlist. Coba lagi.' });
   }
 });
 
