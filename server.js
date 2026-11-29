@@ -333,29 +333,92 @@ async function searchYouTubeStandard(query, limit = 25) {
 }
 
 // ----------------------------------------------------
-// 3. TRENDING / DISCOVERY ENDPOINT (Global + Auto-Refresh)
+// 3. TRENDING / DISCOVERY ENDPOINT (Live Charts + Clean YTMusic)
 // ----------------------------------------------------
+const SPAM_TRACK_RE = /\b(full album|compilation|nonstop|1\s*hour|2\s*hours|3\s*hours|10\s*hours|playlist|mixtape|reaction|podcast|karaoke|8d\s*audio|slowed\s*\+?\s*reverb|sped\s*up|nightcore|mashup|megamix)\b/i;
+
+function isCleanSingleTrack(song) {
+  if (!song || !song.id || !song.title) return false;
+  if (SPAM_TRACK_RE.test(song.title)) return false;
+  if (song.durationSec > 0 && (song.durationSec < 75 || song.durationSec > 480)) return false;
+  return true;
+}
+
+async function searchCleanMusic(query, limit = 12) {
+  let songs = (await searchYouTubeMusic(query)).filter(isCleanSingleTrack);
+  if (songs.length < Math.min(4, limit)) {
+    const extra = (await searchYouTubeStandard(`${query} official audio`, limit + 6)).filter(isCleanSingleTrack);
+    const seen = new Set(songs.map(s => s.id));
+    for (const s of extra) {
+      if (!seen.has(s.id)) {
+        songs.push(s);
+        seen.add(s.id);
+      }
+    }
+  }
+  return songs.slice(0, limit);
+}
+
+async function fetchLiveChartSection(country, count, fallbackQuery) {
+  try {
+    const rssRes = await fetch(`https://rss.applemarketingtools.com/api/v2/${country}/music/most-played/${count}/songs.json`, {
+      signal: AbortSignal.timeout(3500)
+    });
+    if (rssRes.ok) {
+      const rss = await rssRes.json();
+      const entries = rss?.feed?.results || [];
+      if (entries.length > 0) {
+        const resolved = await Promise.all(
+          entries.map(async (entry) => {
+            const q = `${entry.artistName} ${entry.name}`;
+            const hits = await searchYouTubeMusic(q);
+            const clean = hits.find(isCleanSingleTrack) || hits[0];
+            if (!clean) return null;
+            return {
+              ...clean,
+              title: entry.name || clean.title,
+              artist: entry.artistName || clean.artist,
+              thumbnail: entry.artworkUrl100 ? entry.artworkUrl100.replace('100x100bb', '512x512bb') : clean.thumbnail
+            };
+          })
+        );
+        const seen = new Set();
+        const unique = resolved.filter(s => {
+          if (!s || !s.id || seen.has(s.id)) return false;
+          seen.add(s.id);
+          return true;
+        });
+        if (unique.length >= 4) return unique;
+      }
+    }
+  } catch {}
+  return searchCleanMusic(fallbackQuery, count);
+}
+
 const GLOBAL_TRENDING_POOLS = {
   globalViral: [
-    'billboard hot 100 songs trending now official audio',
-    'spotify global top 50 viral hits official audio',
-    'worldwide top pop hits trending this week official audio',
-    'global viral music hits 2025 2026 official audio'
+    'Sabrina Carpenter Espresso',
+    'Bruno Mars Lady Gaga Die With A Smile',
+    'Billie Eilish Birds of a Feather',
+    'The Weeknd Timeless'
   ],
   internationalMix: [
-    'top us uk pop rnb hits trending official audio',
-    'kpop jpop viral trending hits official audio',
-    'global indie alternative electronic hits trending',
-    'trending hip hop rnb soul hits official audio'
+    'APT Rose Bruno Mars',
+    'Fujii Kaze Shinunoga E-Wa',
+    'NewJeans Super Shy',
+    'Arctic Monkeys 505'
   ],
   indoHits: [
-    'top lagu indonesia viral terbaru official audio',
-    'lagu pop indie indonesia hits terpopuler official audio'
+    'Hindia Evaluasi',
+    'Bernadya Satu Bulan',
+    'NIKI Lowkey',
+    'Tulus Hati Hati di Jalan'
   ],
   chillLounge: [
-    'lofi hip hop chill beats relax study',
-    'late night rnb chill vibes playlist',
-    'acoustic indie chill hits global'
+    'Joji Slow Dancing in the Dark',
+    'Daniel Caesar Best Part',
+    'Keshi Limbo',
+    'Clairo Sofia'
   ]
 };
 
@@ -374,19 +437,19 @@ app.get('/api/trending', async (req, res) => {
   try {
     const seed = forceRefresh ? Math.floor(Math.random() * 100) : 0;
     const [globalHits, intlMix, indoHits, chillHits] = await Promise.all([
-      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.globalViral, seed), 12),
-      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.internationalMix, seed + 1), 12),
-      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.indoHits, seed + 2), 10),
-      searchYouTubeStandard(pickPoolQuery(GLOBAL_TRENDING_POOLS.chillLounge, seed + 3), 8)
+      fetchLiveChartSection('us', 10, pickPoolQuery(GLOBAL_TRENDING_POOLS.globalViral, seed)),
+      fetchLiveChartSection(seed % 2 === 0 ? 'gb' : 'kr', 10, pickPoolQuery(GLOBAL_TRENDING_POOLS.internationalMix, seed + 1)),
+      fetchLiveChartSection('id', 10, pickPoolQuery(GLOBAL_TRENDING_POOLS.indoHits, seed + 2)),
+      searchCleanMusic(pickPoolQuery(GLOBAL_TRENDING_POOLS.chillLounge, seed + 3), 10)
     ]);
 
     const result = {
       refreshedAt: now,
       sections: [
-        { title: 'Global Viral Top Hits', id: 'global-hits', items: globalHits },
-        { title: 'International Mix (Pop, R&B, K-Pop, Indie)', id: 'intl-mix', items: intlMix },
-        { title: 'Top Hits Indonesia', id: 'indo-hits', items: indoHits },
-        { title: 'Chill & Lofi Global', id: 'lofi-hits', items: chillHits }
+        { title: 'Top Charts Global', subtitle: 'Tangga lagu populer dunia saat ini', id: 'global-hits', layout: 'chart', items: globalHits },
+        { title: 'International Mix', subtitle: 'Pop, R&B, K-Pop & Indie pilihan', id: 'intl-mix', layout: 'shelf', items: intlMix },
+        { title: 'Top Hits Indonesia', subtitle: 'Lagu yang sedang ramai di Indonesia', id: 'indo-hits', layout: 'shelf', items: indoHits },
+        { title: 'Chill & Late Night', subtitle: 'R&B, Soul & Indie santai', id: 'lofi-hits', layout: 'shelf', items: chillHits }
       ]
     };
 
@@ -410,67 +473,83 @@ app.post('/api/recommendations', async (req, res) => {
 
     const queries = [];
     if (artists.length > 0) {
-      artists.slice(0, 3).forEach((artist, idx) => {
-        const g = genres[idx % Math.max(1, genres.length)] || '';
-        queries.push(`${artist} ${g} official audio`.trim());
+      artists.slice(0, 4).forEach((artist) => {
+        queries.push(artist);
       });
-      if (artists[0]) {
-        queries.push(`songs similar to ${artists[0]} ${genres[0] || ''}`.trim());
-      }
     }
     if (genres.length > 0) {
       genres.slice(0, 2).forEach(g => {
-        queries.push(`best ${g} hits official audio`);
+        queries.push(`${g} top songs`);
       });
     }
 
     // Fallback when user has no listening history yet
     if (queries.length === 0) {
       queries.push(
-        'global indie pop rnb hits official audio',
-        'top global viral songs 2025 2026 official audio',
-        'chill rnb pop hits official audio'
+        'NIKI Daniel Caesar Keshi',
+        'Sabrina Carpenter Billie Eilish',
+        'Hindia Tulus Bernadya'
       );
     }
 
     const batches = await Promise.all(
-      queries.slice(0, 5).map(q => searchYouTubeStandard(q, 8).catch(() => []))
+      queries.slice(0, 5).map(q => searchCleanMusic(q, 10).catch(() => []))
     );
 
     const seen = new Set();
-    const fresh = [];
-    const familiar = [];
+    const candidates = [];
+    const lowerArtists = artists.map(a => a.toLowerCase());
+    const lowerGenres = genres.map(g => g.toLowerCase());
 
     for (const batch of batches) {
       for (const item of batch) {
         if (!item || !item.id || seen.has(item.id)) continue;
         seen.add(item.id);
-        if (excludeSet.has(item.id)) {
-          familiar.push(item);
-        } else {
-          fresh.push(item);
+
+        let score = Math.random() * 10; // light variety jitter
+        const itemArtist = (item.artist || '').toLowerCase();
+        const itemTitle = (item.title || '').toLowerCase();
+
+        // Strong boost if matches user's favorite artists
+        if (lowerArtists.some(a => itemArtist.includes(a) || a.includes(itemArtist))) {
+          score += 55;
         }
+        // Genre keyword boost
+        if (lowerGenres.some(g => itemTitle.includes(g) || itemArtist.includes(g))) {
+          score += 20;
+        }
+        // Ideal single-track duration
+        if (item.durationSec >= 90 && item.durationSec <= 360) {
+          score += 15;
+        }
+        // Prefer tracks not recently played
+        if (!excludeSet.has(item.id)) {
+          score += 22;
+        }
+
+        candidates.push({ item, score });
       }
     }
 
-    // Mix fresh discoveries first + a few familiar tracks if needed, up to 16 tracks
-    const shuffle = (arr) => {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    };
+    candidates.sort((a, b) => b.score - a.score);
 
-    const combined = [...shuffle(fresh), ...shuffle(familiar)].slice(0, 16);
+    // Cap max 3 songs per artist so the mix stays diverse
+    const artistCount = {};
+    const combined = [];
+    for (const { item } of candidates) {
+      const key = (item.artist || 'unknown').toLowerCase().split(/[,&]/)[0].trim();
+      artistCount[key] = (artistCount[key] || 0) + 1;
+      if (artistCount[key] > 3 && candidates.length > 16) continue;
+      combined.push(item);
+      if (combined.length >= 16) break;
+    }
 
     const parts = [];
     if (artists.length > 0) parts.push(`Artis: ${artists.slice(0, 3).join(', ')}`);
     if (genres.length > 0) parts.push(`Genre: ${genres.slice(0, 2).join(', ')}`);
     const subtitle = parts.length > 0
-      ? `Diracik khusus untukmu • ${parts.join(' • ')}`
-      : 'Mix pilihan global & rilisan populer untukmu';
+      ? `Diracik dari ${parts.join(' • ')}`
+      : 'Mix pilihan lagu populer lintas genre';
 
     res.json({
       album: {

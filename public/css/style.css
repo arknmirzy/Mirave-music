@@ -872,14 +872,221 @@ body.theme-doff-white .for-you-album-card {
 .shelf-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
+  gap: 12px;
   margin-bottom: 14px;
+}
+
+.shelf-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .shelf-title {
   font-size: 1.24rem;
   font-weight: 700;
   letter-spacing: -0.025em;
+  margin: 0;
+}
+
+.shelf-subtitle {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.btn-shelf-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-shelf-play:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--border-light);
+}
+
+.btn-shelf-play svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* Ranked Top Charts 2-Column Grid */
+.chart-list-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 28px 48px 1fr auto 34px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.chart-row:hover {
+  background: var(--bg-surface-hover);
+}
+
+.chart-rank {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-rank.top3 {
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.chart-thumb-wrap {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #181822;
+}
+
+.chart-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chart-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.chart-play-overlay svg {
+  width: 18px;
+  height: 18px;
+  fill: #ffffff;
+}
+
+.chart-row:hover .chart-play-overlay {
+  opacity: 1;
+}
+
+.chart-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chart-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-artist {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-dur {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-like-btn,
+.card-like-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.chart-like-btn svg,
+.card-like-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.chart-row:hover .chart-like-btn,
+.chart-like-btn.liked,
+.music-card:hover .card-like-btn,
+.card-like-btn.liked {
+  opacity: 1;
+}
+
+.chart-like-btn.liked,
+.card-like-btn.liked {
+  color: #f43f5e;
+}
+
+.card-like-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 34px;
+  height: 34px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+
+/* Horizontal Snap Carousel for Trending Shelves */
+.shelf-carousel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(168px, 184px);
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+
+.shelf-carousel .music-card {
+  scroll-snap-align: start;
 }
 
 .shelf-grid {
