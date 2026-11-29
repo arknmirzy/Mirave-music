@@ -2885,48 +2885,99 @@ body.theme-doff-white .for-you-album-card {
 }
 
 /* Inputs in Modals */
-.modal-box input[type="text"] {
+.modal-box input[type="text"],
+.modal-box input[type="url"],
+.modal-box input[type="search"] {
   width: 100%;
-  height: 42px;
-  background: var(--bg-elevated);
+  height: 44px;
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   padding: 0 14px;
   color: var(--text-primary);
   font-size: 0.92rem;
-  margin: 14px 0 18px 0;
+  margin: 12px 0 4px 0;
   outline: none;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.modal-box input[type="text"]:focus {
-  border-color: var(--accent-primary);
+.modal-box input[type="text"]::placeholder,
+.modal-box input[type="url"]::placeholder {
+  color: var(--text-muted);
+}
+
+.modal-box input[type="text"]:focus,
+.modal-box input[type="url"]:focus {
+  border-color: rgba(var(--album-accent-rgb), 0.75);
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 0 0 3px rgba(var(--album-accent-rgb), 0.16);
 }
 
 .modal-buttons {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  margin-top: 18px;
 }
 
 .btn-modal-cancel {
-  background: transparent;
-  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
   color: var(--text-secondary);
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  padding: 9px 14px;
+  padding: 9px 18px;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-modal-cancel:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
 }
 
 .btn-modal-confirm {
-  background: var(--accent-gradient);
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: #09090b;
   border: none;
   border-radius: var(--radius-full);
-  padding: 9px 18px;
+  padding: 10px 20px;
   font-size: 0.88rem;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.2s ease;
+}
+
+.btn-modal-confirm:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+
+.btn-modal-confirm:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+body.theme-doff-white .btn-modal-confirm {
+  background: #1c1e24;
+  color: #f4f5f7;
+}
+
+body.theme-doff-white .btn-modal-cancel {
+  background: rgba(28, 30, 36, 0.07);
+  border-color: rgba(28, 30, 36, 0.12);
+  color: #1c1e24;
+}
+
+body.theme-doff-white .modal-box input[type="text"],
+body.theme-doff-white .modal-box input[type="url"] {
+  background: #d9dce2;
+  border-color: rgba(28, 30, 36, 0.14);
+  color: #1c1e24;
 }
 
 /* EQ & Sleep Grids in Modals */
@@ -4716,51 +4767,97 @@ body.theme-liquid-glass .glass-3d-ring {
   display: none !important;
 }
 
+body.theme-liquid-glass .glass-3d-stage {
+  opacity: 0.92;
+  visibility: visible;
+}
+
 body.theme-liquid-glass .glass-3d-orb {
-  filter: blur(75px);
-  opacity: 0.75;
+  filter: blur(68px);
+  opacity: 0.85;
+}
+
+/* Always animate background orbs smoothly in Liquid Glass so background flows continuously */
+body.theme-liquid-glass .glass-3d-orb.orb-1 {
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle at 30% 30%, rgba(var(--album-rgb-1), 0.75), rgba(99, 102, 241, 0.28) 55%, transparent 75%);
+  animation: glassOrbFloat1 15s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass .glass-3d-orb.orb-2 {
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle at 70% 30%, rgba(var(--album-rgb-2), 0.72), rgba(20, 184, 166, 0.24) 55%, transparent 75%);
+  animation: glassOrbFloat2 18s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass .glass-3d-orb.orb-3 {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(var(--album-accent-rgb), 0.34), rgba(var(--album-rgb-1), 0.26) 55%, transparent 76%);
+  animation: glassOrbFloat3 13s ease-in-out infinite alternate;
+}
+
+body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-1 {
+  background: radial-gradient(circle at 30% 30%, rgba(99, 102, 241, 0.55), rgba(56, 189, 248, 0.2) 60%, transparent 78%);
+}
+
+body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-2 {
+  background: radial-gradient(circle at 70% 30%, rgba(20, 184, 166, 0.48), rgba(168, 85, 247, 0.22) 60%, transparent 78%);
+}
+
+body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-3 {
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.34), rgba(99, 102, 241, 0.18) 60%, transparent 78%);
 }
 
 body.theme-liquid-glass .spotify-layout {
-  background:
-    radial-gradient(ellipse 65% 55% at 18% 15%, rgba(var(--album-rgb-1), 0.38) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 55% at 82% 80%, rgba(var(--album-rgb-2), 0.32) 0%, transparent 60%),
-    #090a0f !important;
+  background: #07080d !important;
 }
 
 body.theme-liquid-glass .sidebar,
 body.theme-liquid-glass .main-container,
 body.theme-liquid-glass .right-drawer {
-  background: rgba(16, 18, 24, 0.56) !important;
-  backdrop-filter: blur(40px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(165%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(16, 18, 26, 0.44) 48%, rgba(10, 12, 18, 0.56) 100%) !important;
+  backdrop-filter: blur(36px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 18px 44px rgba(0, 0, 0, 0.34) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 20px 50px rgba(0, 0, 0, 0.4) !important;
 }
 
 body.theme-liquid-glass .player-bar,
 body.theme-liquid-glass .mobile-mini-player,
 body.theme-liquid-glass .mobile-bottom-nav {
-  background: rgba(14, 16, 22, 0.64) !important;
-  backdrop-filter: blur(42px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(42px) saturate(175%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 16, 24, 0.58) 100%) !important;
+  backdrop-filter: blur(42px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(42px) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 12px 32px rgba(0, 0, 0, 0.36) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 14px 38px rgba(0, 0, 0, 0.42) !important;
 }
 
 body.theme-liquid-glass .music-card,
+body.theme-liquid-glass .chart-row,
 body.theme-liquid-glass .sidebar-engine-box,
 body.theme-liquid-glass .fx-toggles-list,
 body.theme-liquid-glass .soundcard-box,
 body.theme-liquid-glass .soundcard-art-card,
 body.theme-liquid-glass .soundcard-upnext-box {
-  background: rgba(255, 255, 255, 0.045) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.22) !important;
+}
+
+body.theme-liquid-glass .music-card:hover,
+body.theme-liquid-glass .chart-row:hover {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.045) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
 body.theme-liquid-glass .card-thumb-wrap,
@@ -4969,4 +5066,455 @@ body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.plain {
 body.theme-doff-white .fx-control-row input[type="range"],
 body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
   accent-color: #1c1e24;
+}
+
+
+/* ============================================================
+   DYNAMIC ALBUM COLOR ENGINE SYNC (Visualizer, EQ, Progress, Badges)
+   ============================================================ */
+:root {
+  --album-accent-rgb: 255, 255, 255;
+}
+
+/* Theme Segmented Grid for 6 Themes */
+.fx-theme-segmented {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 12px;
+}
+
+.fx-theme-opt {
+  text-align: center;
+  white-space: nowrap;
+  padding: 7px 6px !important;
+  font-size: 11.5px !important;
+  border-radius: 8px !important;
+}
+
+/* Repeat One Badge Positioning on Fullscreen & Zoom Controls */
+.zoom-ctrl-btn,
+.fs-ctrl-btn {
+  position: relative;
+}
+
+.zoom-ctrl-btn .repeat-one-indicator,
+.fs-ctrl-btn .repeat-one-indicator {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(var(--album-accent-rgb));
+  color: #09090b;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Sync Audio & UI Engines with Currently Playing Music Color */
+body.album-ambient-active:not(.theme-doff-white) .progress-bar-fill,
+body.album-ambient-active:not(.theme-doff-white) .fs-progress-fill,
+body.album-ambient-active:not(.theme-doff-white) .mini-progress-bar {
+  background: rgb(var(--album-accent-rgb)) !important;
+  box-shadow: 0 0 10px rgba(var(--album-accent-rgb), 0.45);
+}
+
+body.album-ambient-active:not(.theme-doff-white) .progress-handle,
+body.album-ambient-active:not(.theme-doff-white) .fs-progress-thumb {
+  background: rgb(var(--album-accent-rgb)) !important;
+  box-shadow: 0 0 8px rgba(var(--album-accent-rgb), 0.65);
+}
+
+body.album-ambient-active:not(.theme-doff-white) .btn-player-ctrl.active,
+body.album-ambient-active:not(.theme-doff-white) .fs-ctrl-btn.active,
+body.album-ambient-active:not(.theme-doff-white) .zoom-ctrl-btn.active {
+  color: rgb(var(--album-accent-rgb)) !important;
+}
+
+body.album-ambient-active:not(.theme-doff-white) .soundcard-pulse-dot {
+  background: rgb(var(--album-accent-rgb)) !important;
+  box-shadow: 0 0 8px rgba(var(--album-accent-rgb), 0.75) !important;
+}
+
+body.album-ambient-active:not(.theme-doff-white) .soundcard-box,
+body.album-ambient-active:not(.theme-doff-white) .mobile-soundcard-widget {
+  border-color: rgba(var(--album-accent-rgb), 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(var(--album-accent-rgb), 0.14), 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+body.album-ambient-active:not(.theme-doff-white) .soundcard-meter-fill {
+  background: linear-gradient(90deg, rgba(var(--album-rgb-2), 0.9), rgb(var(--album-accent-rgb))) !important;
+}
+
+body.album-ambient-active:not(.theme-doff-white) .fx-control-row input[type="range"],
+body.album-ambient-active:not(.theme-doff-white) .fx-toggle-item input[type="checkbox"],
+body.album-ambient-active:not(.theme-doff-white) .eq-slider {
+  accent-color: rgb(var(--album-accent-rgb));
+}
+
+body.album-ambient-active:not(.theme-doff-white) .engine-pill.active,
+body.album-ambient-active:not(.theme-doff-white) .fx-preset-chip.active,
+body.album-ambient-active:not(.theme-doff-white) .eq-preset-btn.active,
+body.album-ambient-active:not(.theme-doff-white) .genre-chip.active {
+  background: rgba(var(--album-accent-rgb), 0.18) !important;
+  border-color: rgba(var(--album-accent-rgb), 0.55) !important;
+  color: rgb(var(--album-accent-rgb)) !important;
+}
+
+body.album-ambient-active:not(.theme-doff-white) .player-mini-vis span {
+  background: rgb(var(--album-accent-rgb)) !important;
+}
+
+/* ============================================================
+   THEME 4: TRUE OLED BLACK
+   ============================================================ */
+body.theme-oled-black {
+  --bg-dark: #000000;
+  --bg-surface: #070709;
+  --bg-surface-hover: #101014;
+  --bg-glass: rgba(0, 0, 0, 0.94);
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-light: rgba(255, 255, 255, 0.14);
+}
+
+body.theme-oled-black .sidebar,
+body.theme-oled-black .right-drawer,
+body.theme-oled-black .player-bar,
+body.theme-oled-black .main-content {
+  background-color: #000000;
+}
+
+body.theme-oled-black .music-card,
+body.theme-oled-black .chart-row,
+body.theme-oled-black .soundcard-box {
+  background: #060608;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ============================================================
+   THEME 5: WARM VINYL (Analog Studio Espresso & Brass)
+   ============================================================ */
+body.theme-warm-vinyl {
+  --bg-dark: #110e0c;
+  --bg-surface: #1b1613;
+  --bg-surface-hover: #251e19;
+  --bg-glass: rgba(20, 16, 13, 0.9);
+  --accent-primary: #e8c38a;
+  --accent-secondary: #d4a66a;
+  --accent-gradient: #e8c38a;
+  --text-primary: #f6efe6;
+  --text-secondary: #b9aa99;
+  --text-muted: #7f7061;
+  --border-color: rgba(232, 195, 138, 0.1);
+  --border-light: rgba(232, 195, 138, 0.18);
+}
+
+body.theme-warm-vinyl .main-content {
+  background:
+    radial-gradient(ellipse 75% 45% at 20% 0%, rgba(232, 195, 138, 0.07) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 90%, rgba(168, 98, 56, 0.08) 0%, transparent 65%),
+    #110e0c;
+}
+
+body.theme-warm-vinyl .music-card,
+body.theme-warm-vinyl .chart-row {
+  background: rgba(29, 23, 19, 0.85);
+  border: 1px solid rgba(232, 195, 138, 0.09);
+}
+
+/* ============================================================
+   THEME 6: AURORA BOREALIS (Arctic Midnight & Frosted Emerald)
+   ============================================================ */
+body.theme-aurora {
+  --bg-dark: #071016;
+  --bg-surface: rgba(15, 30, 42, 0.78);
+  --bg-surface-hover: rgba(22, 44, 60, 0.88);
+  --bg-glass: rgba(8, 18, 26, 0.84);
+  --accent-primary: #7be0d6;
+  --accent-secondary: #98b8ff;
+  --accent-gradient: #7be0d6;
+  --text-primary: #eef8fb;
+  --text-secondary: #9db8c7;
+  --text-muted: #658394;
+  --border-color: rgba(123, 224, 214, 0.11);
+  --border-light: rgba(123, 224, 214, 0.2);
+}
+
+body.theme-aurora .main-content {
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 8%, rgba(45, 212, 191, 0.14) 0%, transparent 62%),
+    radial-gradient(ellipse 65% 50% at 85% 18%, rgba(99, 102, 241, 0.14) 0%, transparent 64%),
+    radial-gradient(ellipse 60% 45% at 50% 90%, rgba(var(--album-rgb-1), 0.18) 0%, transparent 70%),
+    #071016;
+}
+
+body.theme-aurora .sidebar,
+body.theme-aurora .right-drawer,
+body.theme-aurora .player-bar {
+  background: rgba(8, 17, 24, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+body.theme-aurora .music-card,
+body.theme-aurora .chart-row,
+body.theme-aurora .soundcard-box {
+  background: rgba(13, 27, 37, 0.65);
+  border: 1px solid rgba(123, 224, 214, 0.11);
+  backdrop-filter: blur(12px);
+}
+
+
+/* ============================================================
+   IMMERSIVE STAGE, ARTWORK AURA & MICRO-CRAFT POLISH
+   ============================================================ */
+@keyframes ambientBreath {
+  0%, 100% {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+/* Smooth Ambient Backdrop Aura behind Main Content when music plays */
+body.album-ambient-active:not(.theme-doff-white) .main-content {
+  position: relative;
+  background-image:
+    radial-gradient(ellipse 68% 46% at 24% 8%, rgba(var(--album-rgb-1), 0.22) 0%, transparent 66%),
+    radial-gradient(ellipse 58% 44% at 84% 78%, rgba(var(--album-rgb-2), 0.18) 0%, transparent 64%);
+  background-attachment: fixed;
+  transition: background-image 1.1s ease;
+}
+
+/* Artwork Ambient Halo in Sound Card & Player Bar */
+body.album-ambient-active .soundcard-art-wrap {
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.5),
+    0 0 38px rgba(var(--album-accent-rgb), 0.22);
+  transition: box-shadow 0.8s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.album-ambient-active .player-thumb-wrapper {
+  box-shadow: 0 6px 20px rgba(var(--album-accent-rgb), 0.28);
+  transition: box-shadow 0.6s ease, transform 0.25s ease;
+}
+
+body.album-ambient-active .player-thumb-wrapper:hover {
+  transform: scale(1.05);
+}
+
+/* Fullscreen Mobile Artwork Aura */
+body.album-ambient-active .fs-artwork-container {
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.55),
+    0 0 60px rgba(var(--album-accent-rgb), 0.26);
+  transition: box-shadow 0.8s ease;
+}
+
+/* Elevated Music Card & Chart Row Micro-Interactions */
+.music-card {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.25s ease, box-shadow 0.28s ease;
+}
+
+.music-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.34);
+}
+
+body.album-ambient-active:not(.theme-doff-white) .music-card:hover {
+  border-color: rgba(var(--album-accent-rgb), 0.28);
+}
+
+.music-card:hover .card-img-wrap img {
+  transform: scale(1.045);
+}
+
+.card-img-wrap img {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Track Row Active State & Smooth Hover */
+.track-row {
+  transition: background-color 0.18s ease, border-color 0.2s ease, transform 0.18s ease;
+}
+
+.track-row.active {
+  background: rgba(var(--album-accent-rgb), 0.1) !important;
+  border-color: rgba(var(--album-accent-rgb), 0.26) !important;
+}
+
+body.album-ambient-active:not(.theme-doff-white) .track-row.active .track-title-text {
+  color: rgb(var(--album-accent-rgb));
+}
+
+/* Progress Bar Hover Expand */
+.progress-bar-container:hover .progress-bar-bg {
+  height: 6px;
+}
+
+.progress-bar-bg {
+  transition: height 0.15s ease;
+}
+
+/* Queue Radio Mode Pill */
+.queue-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  background: rgba(var(--album-accent-rgb), 0.1);
+  border: 1px solid rgba(var(--album-accent-rgb), 0.24);
+  padding: 5px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.queue-mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--album-accent-rgb));
+  box-shadow: 0 0 8px rgba(var(--album-accent-rgb), 0.8);
+}
+
+/* Queue Header Actions (Refresh + Clear) */
+.queue-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(var(--album-accent-rgb), 0.12);
+  color: var(--text-primary);
+  border: 1px solid rgba(var(--album-accent-rgb), 0.25);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.queue-refresh-btn:hover {
+  background: rgba(var(--album-accent-rgb), 0.22);
+  border-color: rgba(var(--album-accent-rgb), 0.45);
+}
+
+.queue-refresh-btn:active {
+  transform: scale(0.96);
+}
+
+.queue-refresh-btn.spinning svg {
+  animation: spin360 0.75s linear infinite;
+}
+
+@keyframes spin360 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+
+/* ============================================================
+   GLOBAL SMOOTH BUTTON SPRINGS & MODAL ANIMATIONS
+   ============================================================ */
+button,
+.btn-primary,
+.btn-secondary,
+.btn-player-ctrl,
+.btn-play-main,
+.genre-chip,
+.engine-pill,
+.fx-preset-chip,
+.eq-preset-btn,
+.fx-theme-opt,
+.nav-item,
+.drawer-tab,
+.btn-shelf-play,
+.card-play-btn,
+.card-like-btn,
+.btn-track-action,
+.fs-ctrl-btn,
+.fs-play-btn,
+.zoom-ctrl-btn {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.2s ease,
+    opacity 0.2s ease,
+    box-shadow 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled),
+.btn-primary:active,
+.btn-secondary:active,
+.genre-chip:active,
+.engine-pill:active,
+.fx-preset-chip:active,
+.eq-preset-btn:active,
+.fx-theme-opt:active,
+.btn-shelf-play:active,
+.fs-ctrl-btn:active,
+.zoom-ctrl-btn:active {
+  transform: scale(0.95);
+}
+
+.btn-play-main:hover,
+.fs-play-btn:hover {
+  transform: scale(1.06);
+}
+
+.btn-play-main:active,
+.fs-play-btn:active {
+  transform: scale(0.93);
+}
+
+/* Smooth Modal Backdrop & Dialog Spring */
+.modal-backdrop {
+  transition: opacity 0.24s ease, visibility 0.24s ease, backdrop-filter 0.24s ease;
+}
+
+@keyframes modalBoxIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-backdrop.open .modal-box {
+  animation: modalBoxIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Import Playlist Modal Input & Status Polish */
+#modal-import-playlist .modal-box {
+  max-width: 460px;
+}
+
+#import-playlist-status {
+  font-size: 0.84rem !important;
+  line-height: 1.45;
+  padding: 2px 2px;
 }

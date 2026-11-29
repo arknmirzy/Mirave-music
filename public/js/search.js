@@ -197,7 +197,9 @@ class SearchManager {
     this.resultsList.style.display = 'flex';
 
     if (window.ui) {
-      window.ui.renderTrackRows(this.resultsList, songs, songs);
+      // Pass 'radio' as queueContext so playing from Search triggers algorithmic radio queue
+      // instead of filling the queue with duplicate search results
+      window.ui.renderTrackRows(this.resultsList, songs, 'radio');
     }
   }
 
