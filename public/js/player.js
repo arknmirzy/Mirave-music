@@ -565,8 +565,8 @@ class AudioPlayer {
   updateAmbientAlbumTheme(thumbUrl) {
     const root = document.documentElement;
     const resetColors = () => {
-      root.style.setProperty('--album-rgb-1', '22, 22, 30');
-      root.style.setProperty('--album-rgb-2', '10, 10, 14');
+      root.style.removeProperty('--album-rgb-1');
+      root.style.removeProperty('--album-rgb-2');
       document.body.classList.remove('album-ambient-active');
     };
 
