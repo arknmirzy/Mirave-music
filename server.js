@@ -3,6 +3,7 @@ import cors from 'cors';
 import os from 'os';
 import path from 'path';
 import { exec } from 'child_process';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import ytSearch from 'yt-search';
 import { Ytdl } from '@distube/ytdl-core';
@@ -100,45 +101,66 @@ app.get('/api/stream', async (req, res) => {
     // Stream proxy with Range support for seeking
     const rangeHeader = req.headers.range;
     const fetchHeaders = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
     };
     if (rangeHeader) {
       fetchHeaders['Range'] = rangeHeader;
     }
 
-    const streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+    let streamResponse = await fetch(cached.url, { headers: fetchHeaders });
 
+    // If cached URL expired, re-fetch once
     if (!streamResponse.ok && streamResponse.status !== 206) {
       streamUrlCache.delete(videoId);
-      return res.status(502).json({ error: 'Upstream stream request failed. Please retry.' });
+      const freshInfo = await ytdlClient.getInfo(videoId);
+      const freshFormat = freshInfo.formats.find(f => f.itag === 140 && f.url) ||
+                          freshInfo.formats.find(f => f.hasAudio && f.url);
+      if (!freshFormat || !freshFormat.url) {
+        return res.status(502).json({ error: 'Audio stream format not available' });
+      }
+      cached = {
+        url: freshFormat.url,
+        mimeType: freshFormat.mimeType?.split(';')[0] || 'audio/mp4',
+        contentLength: freshFormat.contentLength,
+        expiresAt: now + (3 * 60 * 60 * 1000)
+      };
+      streamUrlCache.set(videoId, cached);
+      streamResponse = await fetch(cached.url, { headers: fetchHeaders });
     }
 
-    const responseHeaders = {
-      'Content-Type': cached.mimeType,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': 'public, max-age=3600'
-    };
+    if (!streamResponse.ok && streamResponse.status !== 206) {
+      return res.status(502).json({ error: 'Upstream stream request failed' });
+    }
+
+    res.status(streamResponse.status);
+    res.setHeader('Content-Type', cached.mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
 
     if (streamResponse.headers.has('content-range')) {
-      responseHeaders['Content-Range'] = streamResponse.headers.get('content-range');
+      res.setHeader('Content-Range', streamResponse.headers.get('content-range'));
     }
     if (streamResponse.headers.has('content-length')) {
-      responseHeaders['Content-Length'] = streamResponse.headers.get('content-length');
+      res.setHeader('Content-Length', streamResponse.headers.get('content-length'));
+    } else if (!rangeHeader && cached.contentLength) {
+      res.setHeader('Content-Length', cached.contentLength);
     }
 
-    res.writeHead(streamResponse.status, responseHeaders);
-
-    const reader = streamResponse.body.getReader();
-    req.on('close', () => { reader.cancel().catch(() => {}); });
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!res.write(value)) {
-        await new Promise(resolve => res.once('drain', resolve));
+    const nodeStream = Readable.fromWeb(streamResponse.body);
+    nodeStream.on('error', (err) => {
+      if (err.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+        console.error(`Stream pipe error for [${videoId}]:`, err.message);
       }
-    }
-    res.end();
+      if (!res.headersSent) {
+        res.status(502).end();
+      } else {
+        res.end();
+      }
+    });
+    req.on('close', () => {
+      if (!nodeStream.destroyed) nodeStream.destroy();
+    });
+    nodeStream.pipe(res);
   } catch (err) {
     console.error(`Stream error for [${videoId}]:`, err.message);
     if (!res.headersSent) {
