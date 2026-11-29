@@ -4096,6 +4096,8 @@ body.theme-liquid-glass.music-playing .glass-3d-grid {
 .right-drawer.apple-zoom .lyrics-container {
   flex: 1;
   overflow-y: auto;
+  scroll-behavior: auto;
+  will-change: scroll-position;
   gap: 24px;
   padding: 80px 12px 180px 12px;
 }
