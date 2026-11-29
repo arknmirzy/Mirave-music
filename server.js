@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import os from 'os';
 import path from 'path';
+import { exec } from 'child_process';
 import { fileURLToPath } from 'url';
 import ytSearch from 'yt-search';
 import { Ytdl } from '@distube/ytdl-core';
@@ -467,6 +468,13 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`  Desktop (PC):  http://localhost:${PORT}`);
   console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
   console.log(`======================================================\n`);
+
+  // Buka browser secara otomatis saat server siap
+  const url = `http://localhost:${PORT}`;
+  const opener = process.platform === 'win32'
+    ? `start "" "${url}"`
+    : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
+  exec(opener, () => {});
 });
 
 export default app;
