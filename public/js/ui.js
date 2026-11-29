@@ -18,6 +18,41 @@ class UIManager {
     this.initDrawers();
     this.initMobileModals();
     this.initModals();
+    this.initTheme();
+  }
+
+  // --- Theme Management (Default / Liquid Glass) ---
+  initTheme() {
+    const savedTheme = window.library?.getSettings()?.theme || 'default';
+    this.applyTheme(savedTheme, false);
+
+    document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+      this.toggleTheme();
+    });
+  }
+
+  applyTheme(theme, save = true) {
+    const isGlass = theme === 'liquid-glass';
+    document.body.classList.toggle('theme-liquid-glass', isGlass);
+
+    const btn = document.getElementById('btn-theme-toggle');
+    const label = document.getElementById('theme-toggle-label');
+    if (btn) btn.classList.toggle('active', isGlass);
+    if (label) label.textContent = isGlass ? 'Glass ON' : 'Glass';
+
+    const checkbox = document.getElementById('fx-liquid-glass');
+    if (checkbox) checkbox.checked = isGlass;
+
+    if (save && window.library) {
+      window.library.updateSettings({ theme: isGlass ? 'liquid-glass' : 'default' });
+    }
+  }
+
+  toggleTheme() {
+    const isGlass = document.body.classList.contains('theme-liquid-glass');
+    const next = isGlass ? 'default' : 'liquid-glass';
+    this.applyTheme(next, true);
+    this.showToast(next === 'liquid-glass' ? 'Tema Liquid Glass aktif!' : 'Tema Default aktif.');
   }
 
   // --- Views Navigation ---
@@ -929,6 +964,7 @@ class UIManager {
       setCheck('fx-link-pitch', fx.linkSpeedPitch);
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
+      setCheck('fx-liquid-glass', document.body.classList.contains('theme-liquid-glass'));
 
       document.querySelectorAll('.fx-preset-chip').forEach(c => {
         c.classList.toggle('active', c.dataset.fxPreset === fx.fxPreset);
@@ -1000,6 +1036,10 @@ class UIManager {
       window.player.setAudioFX({ ambientBg: e.target.checked });
       window.player._lastAmbientThumb = null;
       window.player.updateAmbientAlbumTheme(window.player.currentSong?.thumbnail || '');
+    });
+    document.getElementById('fx-liquid-glass')?.addEventListener('change', (e) => {
+      this.applyTheme(e.target.checked ? 'liquid-glass' : 'default', true);
+      this.showToast(e.target.checked ? 'Tema Liquid Glass aktif!' : 'Tema Default aktif.');
     });
 
     // Reset FX

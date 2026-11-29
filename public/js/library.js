@@ -34,7 +34,8 @@ class MusicLibrary {
       lowpass: 20000,
       spatial8d: false,
       fxPreset: 'normal',
-      ambientBg: true
+      ambientBg: true,
+      theme: 'default'
     });
   }
 
