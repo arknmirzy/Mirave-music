@@ -1,6 +1,5 @@
 # Mirave Music Player (`v1.1.0`)
 
-Pemutar musik berbasis web bebas iklan dengan streaming YouTube/YouTube Music, efek audio (Speed, Pitch, Reverb, 8D, EQ), lirik tersinkronisasi 60 FPS, tema **Default / Liquid Glass / Doff Putih**, serta algoritma rekomendasi personal **Yang Mungkin Anda Suka**.
 
 > **Penting (Jika Sebelumnya Pernah Install / Masih Muncul Versi Lama):**
 > 1. Matikan server lama terlebih dahulu (`Ctrl + C` di terminal lama, atau jalankan `pkill -f "node server.js" || true`).
