@@ -5069,6 +5069,11 @@ body.theme-liquid-glass .modal-fx-box {
 .theme-dot.dot-oled { background: #000000; border-color: rgba(255, 255, 255, 0.6); }
 .theme-dot.dot-glass { background: linear-gradient(135deg, #6366f1, #38bdf8); }
 .theme-dot.dot-glassmorphism { background: linear-gradient(135deg, rgba(255,255,255,0.85), rgba(148,163,184,0.45)); border-color: rgba(255,255,255,0.75); }
+.swatch-glassmorphism {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(148, 163, 184, 0.2));
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
 .theme-dot.dot-material { background: linear-gradient(135deg, #D0BCFF, #4F378B); }
 .theme-dot.dot-comic { background: linear-gradient(135deg, #FFD600, #FF3B5C); border-color: #111111; }
 .theme-dot.dot-custom { background: conic-gradient(from 0deg, #38bdf8, #a855f7, #f43f5e, #38bdf8); }
