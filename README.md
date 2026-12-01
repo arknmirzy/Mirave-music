@@ -1,7 +1,7 @@
 ## Cara Download & Instalasi
 
 ### Opsi A: Download dari GitHub Releases (Direkomendasikan)
-1. Buka halaman **[Releases Terbaru (v1.1.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)**.
+1. Buka halaman **[Releases Terbaru (v1.5.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)**.
 2. Unduh file **`Mirave-Music.zip`**.
 3. Ekstrak file ZIP tersebut, lalu masuk ke folder **`Mirave-Music`**.
 
