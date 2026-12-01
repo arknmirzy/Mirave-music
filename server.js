@@ -71,7 +71,90 @@ function getLocalNetworkIp() {
 // ----------------------------------------------------
 // 1. STREAM ENDPOINT (Proxy stream for local playback)
 // ----------------------------------------------------
+const TRACK_ID_RE = /^(sc_\d+|[a-zA-Z0-9_-]{6,20})$/;
+
+let scClientIdCache = { id: null, expiresAt: 0 };
+
+async function getSoundCloudClientId(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && scClientIdCache.id && scClientIdCache.expiresAt > now) {
+    return scClientIdCache.id;
+  }
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const homeRes = await fetch('https://soundcloud.com', {
+    headers: { 'User-Agent': ua },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!homeRes.ok) throw new Error('Failed to load SoundCloud homepage');
+  const html = await homeRes.text();
+  const scriptMatches = [...html.matchAll(/src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
+  // Check last few bundle scripts where client_id is usually defined
+  const candidates = scriptMatches.slice(-4).reverse();
+  for (const scriptUrl of candidates) {
+    try {
+      const jsRes = await fetch(scriptUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(8000) });
+      if (!jsRes.ok) continue;
+      const jsText = await jsRes.text();
+      const match = jsText.match(/client_id\s*:\s*"([a-zA-Z0-9]{20,40})"/) || jsText.match(/client_id=([a-zA-Z0-9]{20,40})/);
+      if (match && match[1]) {
+        scClientIdCache = { id: match[1], expiresAt: now + (6 * 60 * 60 * 1000) };
+        return match[1];
+      }
+    } catch {}
+  }
+  throw new Error('Could not extract SoundCloud client_id');
+}
+
+async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
+  const now = Date.now();
+  let cached = !forceRefresh ? streamUrlCache.get(scId) : null;
+  if (cached && cached.expiresAt >= now) return cached;
+
+  const numericId = scId.replace(/^sc_/, '');
+  let clientId = await getSoundCloudClientId(forceRefresh);
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+  let trackRes = await fetch(`https://api-v2.soundcloud.com/tracks/${numericId}?client_id=${clientId}`, {
+    headers: { 'User-Agent': ua },
+    signal: AbortSignal.timeout(8000)
+  });
+  if ((trackRes.status === 401 || trackRes.status === 403) && !forceRefresh) {
+    clientId = await getSoundCloudClientId(true);
+    trackRes = await fetch(`https://api-v2.soundcloud.com/tracks/${numericId}?client_id=${clientId}`, {
+      headers: { 'User-Agent': ua },
+      signal: AbortSignal.timeout(8000)
+    });
+  }
+  if (!trackRes.ok) return null;
+  const track = await trackRes.json();
+  const transcodings = track?.media?.transcodings || [];
+  const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
+  const chosen = progressive || transcodings.find(t => t?.url);
+  if (!chosen) return null;
+
+  const sep = chosen.url.includes('?') ? '&' : '?';
+  const streamMetaRes = await fetch(`${chosen.url}${sep}client_id=${clientId}`, {
+    headers: { 'User-Agent': ua },
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!streamMetaRes.ok) return null;
+  const streamMeta = await streamMetaRes.json();
+  if (!streamMeta?.url) return null;
+
+  cached = {
+    url: streamMeta.url,
+    mimeType: chosen.format?.mime_type?.split(';')[0] || 'audio/mpeg',
+    contentLength: null,
+    expiresAt: now + (20 * 60 * 1000)
+  };
+  streamUrlCache.set(scId, cached);
+  return cached;
+}
+
 async function resolveAudioStreamInfo(videoId, forceRefresh = false) {
+  if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
+    return resolveSoundCloudStreamInfo(videoId, forceRefresh);
+  }
   const now = Date.now();
   let cached = !forceRefresh ? streamUrlCache.get(videoId) : null;
   if (cached && cached.expiresAt >= now) return cached;
@@ -100,7 +183,7 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false) {
 
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
-  if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+  if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
 
@@ -171,7 +254,7 @@ app.get('/api/stream', async (req, res) => {
   } catch (err) {
     console.error(`Stream error for [${videoId}]:`, err.message);
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Failed to process audio stream', details: err.message });
+      res.status(500).json({ error: 'Failed to process audio stream' });
     }
   }
 });
@@ -179,12 +262,13 @@ app.get('/api/stream', async (req, res) => {
 // Download audio file (.m4a / .webm) for offline listening
 app.get('/api/download', async (req, res) => {
   const videoId = req.query.id;
-  if (!videoId || typeof videoId !== 'string' || !/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+  if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
   const rawTitle = (req.query.title || 'Mirave Track').toString();
   const rawArtist = (req.query.artist || '').toString();
   const safeName = `${rawArtist ? rawArtist + ' - ' : ''}${rawTitle}`
+    .replace(/[\r\n\x00-\x1f\x7f]/g, '')
     .replace(/[\\/:*?"<>|]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -207,7 +291,7 @@ app.get('/api/download', async (req, res) => {
     if (!streamResponse.ok) {
       return res.status(502).json({ error: 'Failed to fetch audio for download' });
     }
-    const ext = cached.mimeType.includes('webm') ? 'webm' : 'm4a';
+    const ext = cached.mimeType.includes('mpeg') ? 'mp3' : (cached.mimeType.includes('webm') ? 'webm' : 'm4a');
     res.setHeader('Content-Type', cached.mimeType);
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}.${ext}"`);
     if (streamResponse.headers.has('content-length')) {
@@ -286,7 +370,9 @@ app.get('/api/search', async (req, res) => {
   try {
     let songs = [];
 
-    if (engine === 'ytmusic') {
+    if (engine === 'soundcloud') {
+      songs = await searchSoundCloud(query.trim(), 25);
+    } else if (engine === 'ytmusic') {
       songs = await searchYouTubeMusic(query.trim(), query.trim());
       // If YouTube Music returned fewer than 5 songs, supplement with clean music from yt-search
       if (songs.length < 5) {
@@ -407,6 +493,60 @@ async function searchYouTubeMusic(query, userQuery = '') {
     return songs;
   } catch (err) {
     console.error('YTMusic error:', err.message);
+    return [];
+  }
+}
+
+// SoundCloud Search Parser
+function formatDurationSec(totalSec) {
+  if (!totalSec || isNaN(totalSec) || totalSec <= 0) return '';
+  const m = Math.floor(totalSec / 60);
+  const s = Math.floor(totalSec % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+async function searchSoundCloud(query, limit = 25) {
+  try {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    let clientId = await getSoundCloudClientId();
+    const buildUrl = (cid) =>
+      `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(query)}&client_id=${cid}&limit=${limit}`;
+
+    let res = await fetch(buildUrl(clientId), {
+      headers: { 'User-Agent': ua },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (res.status === 401 || res.status === 403) {
+      clientId = await getSoundCloudClientId(true);
+      res = await fetch(buildUrl(clientId), {
+        headers: { 'User-Agent': ua },
+        signal: AbortSignal.timeout(8000)
+      });
+    }
+    if (!res.ok) return [];
+    const data = await res.json();
+    const collection = Array.isArray(data?.collection) ? data.collection : [];
+
+    return collection
+      .filter(t => t && t.id && t.title && t.streamable !== false)
+      .map(t => {
+        const durSec = Math.round((t.duration || 0) / 1000);
+        const rawArt = t.artwork_url || t.user?.avatar_url || '';
+        const thumb = rawArt
+          ? (rawArt.includes('default_avatar') ? rawArt : rawArt.replace('-large.', '-t500x500.'))
+          : '';
+        return {
+          id: `sc_${t.id}`,
+          title: cleanTitle(t.title),
+          artist: t.publisher_metadata?.artist || t.user?.username || 'SoundCloud',
+          duration: formatDurationSec(durSec),
+          durationSec: durSec,
+          thumbnail: thumb,
+          engine: 'soundcloud'
+        };
+      });
+  } catch (err) {
+    console.error('SoundCloud search error:', err.message);
     return [];
   }
 }
@@ -1178,8 +1318,18 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'i9.ytimg.com',
   'img.youtube.com',
   'yt3.ggpht.com',
-  'lh3.googleusercontent.com'
+  'lh3.googleusercontent.com',
+  'i1.sndcdn.com',
+  'a1.sndcdn.com'
 ]);
+
+function isAllowedImageHost(hostname = '') {
+  const h = hostname.toLowerCase();
+  if (ALLOWED_IMAGE_HOSTS.has(h)) return true;
+  if (/^is\d+-ssl\.mzstatic\.com$/.test(h)) return true;
+  if (/^[a-z0-9-]+\.sndcdn\.com$/.test(h)) return true;
+  return false;
+}
 
 app.get('/api/image-proxy', async (req, res) => {
   const rawUrl = req.query.url;
@@ -1188,7 +1338,7 @@ app.get('/api/image-proxy', async (req, res) => {
   }
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) {
+    if (parsed.protocol !== 'https:' || !isAllowedImageHost(parsed.hostname)) {
       return res.status(403).json({ error: 'Image host not allowed' });
     }
     const imgRes = await fetch(parsed.toString(), {
@@ -1197,6 +1347,12 @@ app.get('/api/image-proxy', async (req, res) => {
     });
     if (!imgRes.ok) {
       return res.status(imgRes.status).end();
+    }
+    if (imgRes.url) {
+      const finalHost = new URL(imgRes.url).hostname;
+      if (!isAllowedImageHost(finalHost)) {
+        return res.status(403).json({ error: 'Redirect target not allowed' });
+      }
     }
     const contentType = imgRes.headers.get('content-type') || '';
     if (!contentType.toLowerCase().startsWith('image/')) {
@@ -1239,7 +1395,7 @@ app.get('/api/network-info', async (req, res) => {
       qrCodeDataUrl: qrCodeDataUrl
     });
   } catch (err) {
-    res.status(500).json({ error: 'Failed to generate QR', details: err.message });
+    res.status(500).json({ error: 'Failed to generate QR' });
   }
 });
 

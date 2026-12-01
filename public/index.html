@@ -12,12 +12,12 @@
   <meta name="description" content="Mirave - Aplikasi Musik Modern Bebas Iklan untuk HP & PC dengan Dual Engine YouTube & YouTube Music">
   <title>Mirave — Pure Sound Experience</title>
   
-  <link rel="manifest" href="manifest.json?v=4.7.0">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4.7.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=4.7.0">
-  <link rel="icon" type="image/svg+xml" href="icons/cover-placeholder.svg?v=4.7.0">
-  <link rel="stylesheet" href="css/style.css?v=5.5.1">
-  <link rel="stylesheet" href="css/responsive.css?v=5.5.1">
+  <link rel="manifest" href="manifest.json?v=6.0.0">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=6.0.0">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.0.0">
+  <link rel="icon" type="image/svg+xml" href="icons/cover-placeholder.svg?v=6.0.0">
+  <link rel="stylesheet" href="css/style.css?v=6.0.0">
+  <link rel="stylesheet" href="css/responsive.css?v=6.0.0">
 </head>
 <body>
   <div id="app" class="spotify-layout">
@@ -30,18 +30,21 @@
       <div class="glass-3d-ring ring-2"></div>
       <div class="glass-3d-grid"></div>
     </div>
+
+    <!-- Custom Wallpaper Stage (Static Image/GIF & Live Video MP4/WebM) -->
+    <div class="custom-wallpaper-stage" id="custom-wallpaper-stage" aria-hidden="true">
+      <img id="custom-wallpaper-img" class="custom-wallpaper-media" alt="" style="display:none;">
+      <video id="custom-wallpaper-video" class="custom-wallpaper-media" autoplay loop muted playsinline style="display:none;"></video>
+      <div class="custom-wallpaper-scrim"></div>
+    </div>
     
     <!-- ==================== DESKTOP SIDEBAR ==================== -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <img class="brand-icon brand-icon-gif" src="icons/mirave-logo.svg?v=2" alt="Mirave" width="34" height="34">
+          <img class="brand-icon brand-icon-gif" src="icons/mirave-logo.svg?v=3" alt="Mirave" width="34" height="34">
           <span class="brand-name">Mirave</span>
         </div>
-        <button class="btn-theme-pill" id="btn-theme-toggle" title="Ganti Tema Tampilan">
-          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-          <span id="theme-toggle-label">Default</span>
-        </button>
       </div>
 
       <nav class="sidebar-nav">
@@ -82,6 +85,10 @@
           <button class="engine-btn" data-engine="youtube" title="YouTube Standard (Covers, Live & Remixes)">
             <span class="engine-indicator"></span>
             YouTube
+          </button>
+          <button class="engine-btn" data-engine="soundcloud" title="SoundCloud (Indie, DJ & Remix)">
+            <span class="engine-indicator"></span>
+            SoundCloud
           </button>
         </div>
       </div>
@@ -147,6 +154,11 @@
             <span class="badge-text">YT Music</span>
           </div>
 
+          <!-- Theme Picker Button (Desktop & Mobile) -->
+          <button class="btn-circle" id="btn-topbar-theme" title="Pilih Tema Tampilan">
+            <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+          </button>
+
           <!-- Mobile Connect Header Button -->
           <button class="btn-circle" id="btn-topbar-qr" title="Sambungkan ke HP">
             <svg viewBox="0 0 24 24"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
@@ -210,15 +222,17 @@
         <div class="search-view-header">
           <h2 class="section-title">Hasil Pencarian</h2>
           <div class="search-engine-pill-group">
-            <button class="engine-tab active" data-engine="ytmusic">YouTube Music</button>
-            <button class="engine-tab" data-engine="youtube">YouTube Video/Covers</button>
+            <button class="engine-tab active" data-engine="ytmusic">YT Music</button>
+            <button class="engine-tab" data-engine="youtube">YouTube</button>
+            <button class="engine-tab" data-engine="soundcloud">SoundCloud</button>
           </div>
         </div>
 
         <div class="search-state-box" id="search-initial-state">
           <svg viewBox="0 0 24 24" class="state-icon"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
           <h3>Cari lagu, musisi, atau genre kesukaanmu</h3>
-          <p>Ketik judul di kolom atas untuk mulai mendengarkan secara instan.</p>
+          <p>Ketik judul di kolom atas untuk mulai mendengarkan secara instan (tekan <kbd>/</kbd> untuk fokus cepat).</p>
+          <div class="search-recent-wrapper" id="search-recent-container" style="display:none;"></div>
         </div>
 
         <div class="search-loading" id="search-loading" style="display:none;">
@@ -320,7 +334,10 @@
         </div>
 
         <div class="history-section" style="margin-top: 32px;">
-          <h3 class="shelf-title">Baru Saja Diputar</h3>
+          <div class="shelf-header" style="margin-bottom: 10px;">
+            <h3 class="shelf-title">Baru Saja Diputar</h3>
+            <button type="button" class="btn-secondary-sm" id="btn-clear-history" title="Hapus semua riwayat putar">Bersihkan Riwayat</button>
+          </div>
           <div class="tracklist-container" id="history-tracklist">
             <p class="empty-text">Belum ada riwayat lagu yang diputar.</p>
           </div>
@@ -351,6 +368,9 @@
           <button class="btn-circle btn-detail-action" id="btn-detail-shuffle" title="Putar Acak">
             <svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>
           </button>
+          <button class="btn-circle btn-detail-action" id="btn-detail-rename-playlist" title="Ubah Nama Playlist" style="display:none;">
+            <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          </button>
           <button class="btn-circle btn-detail-action" id="btn-detail-change-cover" title="Ubah Foto Playlist" style="display:none;">
             <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
           </button>
@@ -361,6 +381,18 @@
             <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
           </button>
           <input type="file" id="playlist-cover-input" accept="image/*" style="display:none;">
+        </div>
+
+        <div class="playlist-filter-bar" id="playlist-filter-bar" style="display:none;">
+          <div class="playlist-filter-input-wrap">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+            <input type="text" id="playlist-filter-input" placeholder="Cari lagu di daftar ini..." autocomplete="off">
+          </div>
+          <select id="playlist-sort-select" class="playlist-sort-select" title="Urutkan lagu">
+            <option value="default">Urutan Asli</option>
+            <option value="title">Judul (A–Z)</option>
+            <option value="artist">Artis (A–Z)</option>
+          </select>
         </div>
 
         <div class="tracklist-container" id="detail-tracklist"></div>
@@ -550,6 +582,10 @@
           <div class="queue-header-row">
             <h4>Berikutnya di Antrean</h4>
             <div class="queue-header-actions">
+              <button class="queue-refresh-btn" id="btn-save-queue" title="Simpan Antrean sebagai Playlist Baru">
+                <svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+                <span>Simpan</span>
+              </button>
               <button class="queue-refresh-btn" id="btn-refresh-queue" title="Muat Ulang / Racik Ulang Antrean">
                 <svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
                 <span>Refresh</span>
@@ -659,6 +695,7 @@
         </button>
         <button class="btn-player-extra" id="btn-equalizer-modal" title="Equalizer & Efek Suara">
           <svg viewBox="0 0 24 24"><path d="M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z"/></svg>
+          <span class="sleep-active-dot" id="fx-active-dot" style="display:none;"></span>
         </button>
         <button class="btn-player-extra" id="btn-sleep-timer-modal" title="Pengatur Waktu Tidur (Sleep Timer)">
           <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
@@ -1022,12 +1059,12 @@
             <div class="fx-theme-picker-row">
               <span class="fx-theme-picker-label">Tema Tampilan</span>
               <div class="fx-theme-segmented" id="fx-theme-segmented">
-                <button type="button" class="fx-theme-opt active" data-theme-opt="default">Default</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="liquid-glass">Glass</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="doff-white">Doff Putih</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="oled-black">True OLED</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="warm-vinyl">Warm Vinyl</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="aurora">Aurora</button>
+                <button type="button" class="fx-theme-opt active" data-theme-opt="default"><span class="theme-dot dot-default"></span>Default</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="oled-black"><span class="theme-dot dot-oled"></span>OLED</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="liquid-glass"><span class="theme-dot dot-glass"></span>Glass</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="material"><span class="theme-dot dot-material"></span>Material</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="comic"><span class="theme-dot dot-comic"></span>Komik</button>
+                <button type="button" class="fx-theme-opt" data-theme-opt="custom"><span class="theme-dot dot-custom"></span>Custom</button>
               </div>
             </div>
           </div>
@@ -1059,6 +1096,7 @@
           <svg class="modal-icon" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
           <h3>Pengatur Waktu Tidur</h3>
           <p>Musik akan otomatis berhenti secara perlahan (fade-out):</p>
+          <div class="sleep-countdown-pill" id="sleep-timer-countdown" style="display:none;"></div>
         </div>
         <div class="sleep-options-grid">
           <button class="sleep-opt-btn" data-minutes="0">Matikan Timer</button>
@@ -1067,6 +1105,158 @@
           <button class="sleep-opt-btn" data-minutes="45">45 Menit</button>
           <button class="sleep-opt-btn" data-minutes="60">1 Jam</button>
           <button class="sleep-opt-btn" data-minutes="end-of-track">Akhir Lagu Ini</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Theme Picker & Shortcuts Modal -->
+    <div class="modal-backdrop" id="modal-theme-picker">
+      <div class="modal-box modal-theme-box">
+        <button class="modal-close-btn" id="btn-close-theme-modal" title="Tutup"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+        <div class="modal-header">
+          <svg class="modal-icon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+          <h3>Pilih Tema Tampilan</h3>
+          <p>Ubah nuansa antarmuka Mirave sesuai gayamu:</p>
+        </div>
+        <div class="theme-cards-grid" id="theme-cards-grid">
+          <button type="button" class="theme-preview-card active" data-theme-opt="default">
+            <span class="theme-swatch swatch-default"></span>
+            <span class="theme-card-meta"><strong>Default</strong><small>Gelap dinamis &amp; ambient album</small></span>
+          </button>
+          <button type="button" class="theme-preview-card" data-theme-opt="oled-black">
+            <span class="theme-swatch swatch-oled"></span>
+            <span class="theme-card-meta"><strong>True OLED</strong><small>Hitam pekat #000 hemat layar</small></span>
+          </button>
+          <button type="button" class="theme-preview-card" data-theme-opt="liquid-glass">
+            <span class="theme-swatch swatch-glass"></span>
+            <span class="theme-card-meta"><strong>Liquid Glass</strong><small>Kaca transparan &amp; orb cahaya</small></span>
+          </button>
+          <button type="button" class="theme-preview-card" data-theme-opt="material">
+            <span class="theme-swatch swatch-material"></span>
+            <span class="theme-card-meta"><strong>Material</strong><small>Material You tonal &amp; kapsul</small></span>
+          </button>
+          <button type="button" class="theme-preview-card" data-theme-opt="comic">
+            <span class="theme-swatch swatch-comic"></span>
+            <span class="theme-card-meta"><strong>Komik</strong><small>Pop-art tinta tebal &amp; halftone</small></span>
+          </button>
+          <button type="button" class="theme-preview-card" data-theme-opt="custom">
+            <span class="theme-swatch swatch-custom"></span>
+            <span class="theme-card-meta"><strong>Custom Wallpaper</strong><small>Gambar statis, GIF/Video live, atur blur &amp; warna</small></span>
+          </button>
+        </div>
+        <div class="custom-studio-launch-row">
+          <button type="button" class="btn-play-primary" id="btn-open-custom-studio" style="width:100%;justify-content:center;padding:10px 16px;">
+            <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+            <span>Atur Wallpaper &amp; Tema Custom</span>
+          </button>
+        </div>
+        <div class="shortcuts-mini-strip">
+          <span><kbd>Space</kbd> Putar/Jeda</span>
+          <span><kbd>/</kbd> Cari</span>
+          <span><kbd>S</kbd> Acak</span>
+          <span><kbd>R</kbd> Ulangi</span>
+          <span><kbd>F</kbd> Zoom Lirik</span>
+          <span><kbd>L</kbd> Sukai</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Theme & Wallpaper Studio Modal -->
+    <div class="modal-backdrop" id="modal-custom-theme">
+      <div class="modal-box modal-fx-box">
+        <button class="modal-close-btn" id="btn-close-custom-theme" title="Tutup"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+        <div class="modal-header">
+          <svg class="modal-icon" viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+          <h3>Studio Tema Custom</h3>
+          <p>Pasang wallpaper statis (JPG/PNG/GIF) atau live video (MP4/WebM), lalu atur blur &amp; tampilannya:</p>
+        </div>
+
+        <div class="custom-wp-actions">
+          <button type="button" class="btn-secondary-sm" id="btn-cw-upload-img">Pilih Gambar / GIF</button>
+          <button type="button" class="btn-secondary-sm" id="btn-cw-upload-vid">Pilih Video Live (MP4/WebM)</button>
+          <button type="button" class="btn-secondary-sm" id="btn-cw-clear-wp" title="Hapus Wallpaper">Hapus</button>
+          <input type="file" id="input-cw-img" accept="image/*" style="display:none;">
+          <input type="file" id="input-cw-vid" accept="video/mp4,video/webm,video/ogg" style="display:none;">
+        </div>
+
+        <div class="custom-wp-url-row">
+          <input type="url" id="input-cw-url" placeholder="Atau tempel URL gambar / video (.mp4 / .gif / .jpg)...">
+          <button type="button" class="btn-modal-confirm" id="btn-cw-apply-url" style="padding:8px 14px;flex-shrink:0;">Pasang</button>
+        </div>
+        <p class="custom-wp-status" id="cw-wallpaper-status">Belum ada wallpaper terpasang (menggunakan gradien default).</p>
+
+        <div class="fx-sliders-list" style="margin-top:12px;">
+          <div class="fx-control-row">
+            <div class="fx-control-label">
+              <span>Blur Panel Kaca</span>
+              <span class="fx-val-badge" id="cw-val-blur">18px</span>
+            </div>
+            <input type="range" id="cw-blur" min="0" max="40" step="1" value="18">
+          </div>
+          <div class="fx-control-row">
+            <div class="fx-control-label">
+              <span>Kegelapan Panel (Opacity)</span>
+              <span class="fx-val-badge" id="cw-val-opacity">45%</span>
+            </div>
+            <input type="range" id="cw-opacity" min="8" max="88" step="1" value="45">
+          </div>
+          <div class="fx-control-row">
+            <div class="fx-control-label">
+              <span>Kecerahan Wallpaper</span>
+              <span class="fx-val-badge" id="cw-val-brightness">85%</span>
+            </div>
+            <input type="range" id="cw-brightness" min="30" max="130" step="2" value="85">
+          </div>
+          <div class="fx-control-row">
+            <div class="fx-control-label">
+              <span>Saturasi Wallpaper</span>
+              <span class="fx-val-badge" id="cw-val-saturate">115%</span>
+            </div>
+            <input type="range" id="cw-saturate" min="50" max="200" step="5" value="115">
+          </div>
+          <div class="fx-control-row">
+            <div class="fx-control-label">
+              <span>Kelengkungan Sudut (Radius)</span>
+              <span class="fx-val-badge" id="cw-val-radius">18px</span>
+            </div>
+            <input type="range" id="cw-radius" min="4" max="28" step="1" value="18">
+          </div>
+        </div>
+
+        <div class="fx-toggles-list">
+          <label class="fx-toggle-item">
+            <span>Warna Aksen Custom</span>
+            <input type="color" id="cw-accent" value="#38bdf8" class="cw-color-picker">
+          </label>
+          <label class="fx-toggle-item">
+            <span>Sinkronkan Aksen dengan Wallpaper</span>
+            <input type="checkbox" id="cw-sync-wallpaper" checked>
+          </label>
+          <label class="fx-toggle-item">
+            <span>Ikuti Warna Album Saat Diputar</span>
+            <input type="checkbox" id="cw-sync-album">
+          </label>
+        </div>
+
+        <div class="fx-footer-actions" style="justify-content:space-between;">
+          <button type="button" class="btn-secondary-sm" id="btn-cw-reset">Reset Pengaturan</button>
+          <button type="button" class="btn-modal-confirm" id="btn-cw-done">Selesai</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Fullscreen Track Menu Modal -->
+    <div class="modal-backdrop" id="modal-track-menu">
+      <div class="modal-box">
+        <button class="modal-close-btn" id="btn-close-track-menu" title="Tutup"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+        <h3 id="track-menu-title">Opsi Lagu</h3>
+        <p id="track-menu-artist" style="margin-bottom: 12px;">Pilih tindakan untuk lagu ini</p>
+        <div class="modal-playlist-options" id="track-menu-actions">
+          <button type="button" class="modal-playlist-item-btn" id="tm-add-playlist">Tambahkan ke Playlist</button>
+          <button type="button" class="modal-playlist-item-btn" id="tm-open-artist">Lihat Halaman Artis</button>
+          <button type="button" class="modal-playlist-item-btn" id="tm-download">Unduh Audio (.m4a)</button>
+          <button type="button" class="modal-playlist-item-btn" id="tm-share">Salin Info Lagu</button>
+          <button type="button" class="modal-playlist-item-btn" id="tm-open-fx">Audio FX &amp; Equalizer</button>
         </div>
       </div>
     </div>
@@ -1125,13 +1315,13 @@
   <!-- Audio Element (Hidden Core Engine - Configured for Mobile Background Audio) -->
   <audio id="audio-engine" preload="auto" playsinline webkit-playsinline x-webkit-airplay="allow"></audio>
 
-  <!-- App Scripts (Cache-Busted v4.7.0) -->
-  <script src="js/pwa.js?v=4.7.0"></script>
-  <script src="js/ui.js?v=4.7.0"></script>
-  <script src="js/library.js?v=4.7.0"></script>
-  <script src="js/lyrics.js?v=4.7.0"></script>
-  <script src="js/player.js?v=4.7.0"></script>
-  <script src="js/search.js?v=4.7.0"></script>
-  <script src="js/app.js?v=4.7.0"></script>
+  <!-- App Scripts (Cache-Busted v6.0.0) -->
+  <script src="js/pwa.js?v=6.0.0"></script>
+  <script src="js/ui.js?v=6.0.0"></script>
+  <script src="js/library.js?v=6.0.0"></script>
+  <script src="js/lyrics.js?v=6.0.0"></script>
+  <script src="js/player.js?v=6.0.0"></script>
+  <script src="js/search.js?v=6.0.0"></script>
+  <script src="js/app.js?v=6.0.0"></script>
 </body>
 </html>

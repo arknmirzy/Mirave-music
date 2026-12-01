@@ -7,32 +7,73 @@ window.API_BASE = (window.location.protocol === 'file:' || (window.location.port
   ? 'http://localhost:3000'
   : '';
 
+window.miraveImgFallback = function(img) {
+  if (!img || img.dataset.fbDone === '1') return;
+  const fallback = 'icons/cover-placeholder.svg?v=4.4.0';
+  const curSrc = img.getAttribute('src') || '';
+  const origSrc = img.dataset.origSrc || curSrc;
+  if (!img.dataset.origSrc && curSrc && !curSrc.includes('cover-placeholder')) {
+    img.dataset.origSrc = curSrc;
+  }
+
+  const step = Number(img.dataset.fbStep || '0');
+  if (step === 0) {
+    if (/\/(maxresdefault|sddefault)\.jpg/i.test(curSrc)) {
+      img.dataset.fbStep = '1';
+      img.src = curSrc.replace(/\/(maxresdefault|sddefault)\.jpg/i, '/hqdefault.jpg');
+      return;
+    }
+    if (curSrc.includes('-t500x500.')) {
+      img.dataset.fbStep = '1';
+      img.src = curSrc.replace('-t500x500.', '-large.');
+      return;
+    }
+  }
+
+  if (step < 2 && /^https:\/\//i.test(origSrc) && !curSrc.includes('/api/image-proxy')) {
+    img.dataset.fbStep = '2';
+    img.src = `${window.API_BASE || ''}/api/image-proxy?url=${encodeURIComponent(origSrc)}`;
+    return;
+  }
+
+  img.dataset.fbDone = '1';
+  img.onerror = null;
+  img.src = fallback;
+};
+
 class UIManager {
   constructor() {
     this.currentView = 'home';
     this.viewHistory = ['home'];
     this.historyPos = 0;
     this.activePlaylistId = null;
+    this.homePrimaryQueue = [];
+    this.detailBaseSongs = [];
+    this.detailInCustomPlaylist = false;
+    this.detailPlaylistId = null;
 
     this.initNavigation();
     this.initDrawers();
     this.initMobileModals();
     this.initModals();
-    this.initTheme();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => this.initTheme());
+    } else if (window.library) {
+      this.initTheme();
+    } else {
+      document.addEventListener('DOMContentLoaded', () => this.initTheme());
+    }
   }
 
-  // --- Theme Management (Default / Liquid Glass) ---
+  // --- Theme Management (Default / OLED / Glass / Material / Komik / Custom) ---
   initTheme() {
     const savedTheme = window.library?.getSettings()?.theme || 'default';
+    this.initCustomThemeStudio();
     this.applyTheme(savedTheme, false);
-
-    document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
-      this.toggleTheme();
-    });
   }
 
   getActiveTheme() {
-    const classes = ['liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
+    const classes = ['oled-black', 'liquid-glass', 'material', 'comic', 'custom'];
     for (const c of classes) {
       if (document.body.classList.contains(`theme-${c}`)) return c;
     }
@@ -40,7 +81,7 @@ class UIManager {
   }
 
   applyTheme(theme, save = true) {
-    const validThemes = ['default', 'liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
+    const validThemes = ['default', 'oled-black', 'liquid-glass', 'material', 'comic', 'custom'];
     const target = validThemes.includes(theme) ? theme : 'default';
 
     if (save) {
@@ -51,29 +92,35 @@ class UIManager {
       }, 720);
     }
 
-    document.body.classList.toggle('theme-liquid-glass', target === 'liquid-glass');
-    document.body.classList.toggle('theme-doff-white', target === 'doff-white');
     document.body.classList.toggle('theme-oled-black', target === 'oled-black');
-    document.body.classList.toggle('theme-warm-vinyl', target === 'warm-vinyl');
-    document.body.classList.toggle('theme-aurora', target === 'aurora');
+    document.body.classList.toggle('theme-liquid-glass', target === 'liquid-glass');
+    document.body.classList.toggle('theme-material', target === 'material');
+    document.body.classList.toggle('theme-comic', target === 'comic');
+    document.body.classList.toggle('theme-custom', target === 'custom');
 
-    const shortLabels = {
-      default: 'Default',
-      'liquid-glass': 'Glass',
-      'doff-white': 'Doff',
-      'oled-black': 'OLED',
-      'warm-vinyl': 'Vinyl',
-      aurora: 'Aurora'
-    };
-
-    const btn = document.getElementById('btn-theme-toggle');
-    const label = document.getElementById('theme-toggle-label');
-    if (btn) btn.classList.toggle('active', target !== 'default');
-    if (label) {
-      label.textContent = shortLabels[target] || 'Default';
+    const cwVideo = document.getElementById('custom-wallpaper-video');
+    if (cwVideo) {
+      if (target === 'custom' && cwVideo.src) {
+        cwVideo.play().catch(() => {});
+      } else {
+        cwVideo.pause();
+      }
     }
 
-    document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const metaColors = {
+        default: '#000000',
+        'oled-black': '#000000',
+        'liquid-glass': '#07080d',
+        material: '#141218',
+        comic: '#FFFDF5',
+        custom: '#07080d'
+      };
+      metaTheme.setAttribute('content', metaColors[target] || '#000000');
+    }
+
+    document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
       opt.classList.toggle('active', opt.dataset.themeOpt === target);
     });
 
@@ -84,16 +131,16 @@ class UIManager {
 
   toggleTheme() {
     const cur = this.getActiveTheme();
-    const order = ['default', 'liquid-glass', 'doff-white', 'oled-black', 'warm-vinyl', 'aurora'];
+    const order = ['default', 'oled-black', 'liquid-glass', 'material', 'comic', 'custom'];
     const next = order[(order.indexOf(cur) + 1) % order.length];
     this.applyTheme(next, true);
     const names = {
       default: 'Tema Default aktif.',
-      'liquid-glass': 'Tema Liquid Glass aktif!',
-      'doff-white': 'Tema Doff Putih aktif!',
       'oled-black': 'Tema True OLED aktif!',
-      'warm-vinyl': 'Tema Warm Vinyl aktif!',
-      aurora: 'Tema Aurora Borealis aktif!'
+      'liquid-glass': 'Tema Liquid Glass aktif!',
+      material: 'Tema Material You aktif!',
+      comic: 'Tema Komik Pop-Art aktif!',
+      custom: 'Tema Custom Wallpaper aktif!'
     };
     this.showToast(names[next]);
   }
@@ -150,12 +197,10 @@ class UIManager {
     const heroPlay = document.getElementById('btn-hero-play-popular');
     if (heroPlay) {
       heroPlay.addEventListener('click', () => {
-        const firstShelfCard = document.querySelector('#home-shelves-container .music-card');
-        if (firstShelfCard && firstShelfCard.dataset.song) {
-          const song = JSON.parse(firstShelfCard.dataset.song);
-          if (window.player) window.player.playSong(song);
+        if (this.homePrimaryQueue && this.homePrimaryQueue.length > 0 && window.player) {
+          window.player.playSong(this.homePrimaryQueue[0], this.homePrimaryQueue);
         } else if (window.searchManager) {
-          window.searchManager.searchQuery('top hits indonesia 2024');
+          window.searchManager.searchQuery('top hits indonesia');
         }
       });
     }
@@ -205,12 +250,33 @@ class UIManager {
     const detailShuffle = document.getElementById('btn-detail-shuffle');
     if (detailShuffle) {
       detailShuffle.addEventListener('click', () => {
-        if (window.player) {
-          window.player.toggleShuffle();
-          const detailPlay = document.getElementById('btn-detail-play-all');
-          if (detailPlay) detailPlay.click();
+        let songs = [];
+        if (this.activePlaylistId === 'liked') {
+          songs = window.library.getLikedSongs();
+        } else if (this.activePlaylistId) {
+          const pl = window.library.getPlaylist(this.activePlaylistId);
+          songs = pl?.songs || [];
+        }
+        if (songs.length > 0 && window.player) {
+          if (!window.player.isShuffle) {
+            window.player.toggleShuffle();
+          }
+          const randomPick = songs[Math.floor(Math.random() * songs.length)];
+          window.player.playSong(randomPick, songs);
+        } else {
+          this.showToast('Daftar lagu masih kosong.');
         }
       });
+    }
+
+    // Inline filter & sort for Playlist / Liked Detail View
+    const filterInput = document.getElementById('playlist-filter-input');
+    const sortSelect = document.getElementById('playlist-sort-select');
+    if (filterInput) {
+      filterInput.addEventListener('input', () => this.renderFilteredDetailTracks());
+    }
+    if (sortSelect) {
+      sortSelect.addEventListener('change', () => this.renderFilteredDetailTracks());
     }
   }
 
@@ -272,8 +338,12 @@ class UIManager {
     const desc = document.getElementById('detail-desc');
     const count = document.getElementById('detail-track-count');
     const delBtn = document.getElementById('btn-detail-delete-playlist');
+    const renameBtn = document.getElementById('btn-detail-rename-playlist');
     const changeCoverBtn = document.getElementById('btn-detail-change-cover');
     const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
+    const filterBar = document.getElementById('playlist-filter-bar');
+    const filterInput = document.getElementById('playlist-filter-input');
+    const sortSelect = document.getElementById('playlist-sort-select');
     const tracklist = document.getElementById('detail-tracklist');
 
     if (cover) {
@@ -284,18 +354,25 @@ class UIManager {
     if (title) title.textContent = 'Lagu yang Disukai';
     if (desc) desc.textContent = 'Koleksi seluruh lagu favorit Anda yang tersimpan di perangkat ini.';
     if (delBtn) delBtn.style.display = 'none';
+    if (renameBtn) renameBtn.style.display = 'none';
     if (changeCoverBtn) changeCoverBtn.style.display = 'none';
     if (resetCoverBtn) resetCoverBtn.style.display = 'none';
 
     const songs = window.library.getLikedSongs();
     if (count) count.textContent = `${songs.length} lagu`;
 
+    this.detailBaseSongs = [...songs];
+    this.detailInCustomPlaylist = false;
+    this.detailPlaylistId = null;
+    if (filterInput) filterInput.value = '';
+    if (sortSelect) sortSelect.value = 'default';
+    if (filterBar) filterBar.style.display = songs.length > 0 ? 'flex' : 'none';
+
     if (tracklist) {
       if (songs.length === 0) {
         tracklist.innerHTML = `<p class="empty-text">Belum ada lagu yang disukai. Klik ikon hati pada lagu untuk menambahkannya ke sini!</p>`;
       } else {
-        tracklist.innerHTML = '';
-        this.renderTrackRows(tracklist, songs, songs);
+        this.renderFilteredDetailTracks();
       }
     }
   }
@@ -311,16 +388,21 @@ class UIManager {
     const desc = document.getElementById('detail-desc');
     const count = document.getElementById('detail-track-count');
     const delBtn = document.getElementById('btn-detail-delete-playlist');
+    const renameBtn = document.getElementById('btn-detail-rename-playlist');
     const changeCoverBtn = document.getElementById('btn-detail-change-cover');
     const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
     const coverInput = document.getElementById('playlist-cover-input');
+    const filterBar = document.getElementById('playlist-filter-bar');
+    const filterInput = document.getElementById('playlist-filter-input');
+    const sortSelect = document.getElementById('playlist-sort-select');
     const tracklist = document.getElementById('detail-tracklist');
 
     const renderCover = (coverUrl) => {
       if (!cover) return;
       cover.classList.add('editable-cover');
-      const imgOrIcon = coverUrl
-        ? `<img src="${coverUrl}" alt="Playlist Cover" class="detail-cover-img">`
+      const safeCoverUrl = coverUrl ? this.escapeHtml(this.safeImgUrl(coverUrl)) : '';
+      const imgOrIcon = safeCoverUrl
+        ? `<img src="${safeCoverUrl}" alt="Playlist Cover" class="detail-cover-img">`
         : `<svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
       cover.innerHTML = `${imgOrIcon}<div class="cover-edit-overlay"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span>Ubah Foto</span></div>`;
     };
@@ -338,6 +420,21 @@ class UIManager {
     };
 
     if (cover) cover.onclick = triggerCoverPicker;
+    if (renameBtn) {
+      renameBtn.style.display = 'flex';
+      renameBtn.onclick = () => {
+        const currentPl = window.library.getPlaylist(pl.id);
+        const newName = prompt('Ubah nama playlist:', currentPl?.name || pl.name);
+        if (newName && newName.trim() && newName.trim() !== currentPl?.name) {
+          if (window.library.renamePlaylist(pl.id, newName)) {
+            if (title) title.textContent = newName.trim();
+            this.updateSidebarPlaylists();
+            this.updateLibraryView();
+            this.showToast(`Nama playlist diubah menjadi "${newName.trim()}".`, 'success');
+          }
+        }
+      };
+    }
     if (changeCoverBtn) {
       changeCoverBtn.style.display = 'flex';
       changeCoverBtn.onclick = triggerCoverPicker;
@@ -385,14 +482,47 @@ class UIManager {
       };
     }
 
+    this.detailBaseSongs = [...pl.songs];
+    this.detailInCustomPlaylist = true;
+    this.detailPlaylistId = pl.id;
+    if (filterInput) filterInput.value = '';
+    if (sortSelect) sortSelect.value = 'default';
+    if (filterBar) filterBar.style.display = pl.songs.length > 0 ? 'flex' : 'none';
+
     if (tracklist) {
       if (pl.songs.length === 0) {
         tracklist.innerHTML = `<p class="empty-text">Playlist ini masih kosong. Cari lagu dan tambahkan ke playlist ini!</p>`;
       } else {
-        tracklist.innerHTML = '';
-        this.renderTrackRows(tracklist, pl.songs, pl.songs, true, pl.id);
+        this.renderFilteredDetailTracks();
       }
     }
+  }
+
+  renderFilteredDetailTracks() {
+    const tracklist = document.getElementById('detail-tracklist');
+    if (!tracklist) return;
+    const q = (document.getElementById('playlist-filter-input')?.value || '').trim().toLowerCase();
+    const sortBy = document.getElementById('playlist-sort-select')?.value || 'default';
+
+    let list = [...(this.detailBaseSongs || [])];
+    if (q) {
+      list = list.filter(s =>
+        (s.title || '').toLowerCase().includes(q) ||
+        (s.artist || '').toLowerCase().includes(q)
+      );
+    }
+    if (sortBy === 'title') {
+      list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    } else if (sortBy === 'artist') {
+      list.sort((a, b) => (a.artist || '').localeCompare(b.artist || ''));
+    }
+
+    tracklist.innerHTML = '';
+    if (list.length === 0) {
+      tracklist.innerHTML = `<p class="empty-text">Tidak ada lagu yang cocok dengan filter "${this.escapeHtml(q)}".</p>`;
+      return;
+    }
+    this.renderTrackRows(tracklist, list, list, this.detailInCustomPlaylist, this.detailPlaylistId);
   }
 
   // --- Right Drawer (Desktop & Mobile Sheet) ---
@@ -427,11 +557,18 @@ class UIManager {
 
     window.openAppDrawer = openDrawer;
 
+    const closeDrawer = () => {
+      appLayout.classList.remove('drawer-open');
+      if (btnNowPlaying) btnNowPlaying.classList.remove('active');
+      if (btnLyrics) btnLyrics.classList.remove('active');
+      if (btnQueue) btnQueue.classList.remove('active');
+    };
+    this._closeDrawer = closeDrawer;
+
     if (btnNowPlaying) {
       btnNowPlaying.addEventListener('click', () => {
         if (appLayout.classList.contains('drawer-open') && document.getElementById('drawer-nowplaying-content').classList.contains('active')) {
-          appLayout.classList.remove('drawer-open');
-          btnNowPlaying.classList.remove('active');
+          closeDrawer();
         } else {
           openDrawer('nowplaying');
         }
@@ -441,7 +578,7 @@ class UIManager {
     if (btnLyrics) {
       btnLyrics.addEventListener('click', () => {
         if (appLayout.classList.contains('drawer-open') && document.getElementById('drawer-lyrics-content').classList.contains('active')) {
-          appLayout.classList.remove('drawer-open');
+          closeDrawer();
         } else {
           openDrawer('lyrics');
         }
@@ -451,7 +588,7 @@ class UIManager {
     if (btnQueue) {
       btnQueue.addEventListener('click', () => {
         if (appLayout.classList.contains('drawer-open') && document.getElementById('drawer-queue-content').classList.contains('active')) {
-          appLayout.classList.remove('drawer-open');
+          closeDrawer();
         } else {
           openDrawer('queue');
         }
@@ -529,16 +666,14 @@ class UIManager {
     if (btnClose) {
       btnClose.addEventListener('click', () => {
         setAppleZoom(false);
-        appLayout.classList.remove('drawer-open');
-        if (btnNowPlaying) btnNowPlaying.classList.remove('active');
+        closeDrawer();
       });
     }
 
     if (backdrop) {
       backdrop.addEventListener('click', () => {
         setAppleZoom(false);
-        appLayout.classList.remove('drawer-open');
-        if (btnNowPlaying) btnNowPlaying.classList.remove('active');
+        closeDrawer();
       });
     }
 
@@ -559,12 +694,9 @@ class UIManager {
       scLikeBtn.addEventListener('click', () => {
         const cur = window.player?.currentSong;
         if (cur && window.library) {
-          window.library.toggleLike(cur);
-          if (window.player) {
-            window.player.updateLikeButton(scLikeBtn, cur.id);
-            window.player.updateLikeButton(window.player.dtLikeBtn, cur.id);
-            window.player.updateLikeButton(window.player.fsLikeBtn, cur.id);
-          }
+          const liked = window.library.toggleLike(cur);
+          this.syncLikeState(cur.id);
+          this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
         }
       });
     }
@@ -605,6 +737,30 @@ class UIManager {
       });
     }
 
+    const saveQueueBtn = document.getElementById('btn-save-queue');
+    if (saveQueueBtn) {
+      saveQueueBtn.addEventListener('click', () => {
+        const queue = window.player?.queue || [];
+        if (queue.length === 0) {
+          this.showToast('Antrean masih kosong.');
+          return;
+        }
+        const defaultName = window.player?.currentSong
+          ? `Mix ${window.player.currentSong.artist || window.player.currentSong.title}`.slice(0, 40)
+          : `Antrean ${new Date().toLocaleDateString('id-ID')}`;
+        const name = prompt('Simpan antrean ini sebagai playlist baru:', defaultName);
+        if (name && name.trim()) {
+          const pl = window.library.createPlaylist(name.trim());
+          if (pl) {
+            queue.forEach(s => window.library.addSongToPlaylist(pl.id, s));
+            this.updateSidebarPlaylists();
+            this.updateLibraryView();
+            this.showToast(`Antrean (${queue.length} lagu) disimpan ke "${pl.name}"!`, 'success');
+          }
+        }
+      });
+    }
+
     const clearQueueBtn = document.getElementById('btn-clear-queue');
     if (clearQueueBtn) {
       clearQueueBtn.addEventListener('click', () => {
@@ -612,6 +768,7 @@ class UIManager {
           window.player.queue = window.player.currentSong ? [window.player.currentSong] : [];
           window.player.queueIndex = 0;
           this.updateQueueUI();
+          if (window.player.currentSong) window.player.updateSoundCardUI(window.player.currentSong);
           this.showToast('Antrean dibersihkan.');
         }
       });
@@ -624,13 +781,22 @@ class UIManager {
     const miniThumb = document.querySelector('.mini-thumb-wrap');
     const fsModal = document.getElementById('fullscreen-player-modal');
     const fsDismiss = document.getElementById('btn-fs-dismiss');
+    const fsMenuBtn = document.getElementById('btn-fs-menu');
 
     const openFs = () => {
       if (fsModal) {
         fsModal.classList.add('open');
+        document.body.classList.add('fullscreen-open');
         if (window.player) {
           window.player.updateSoundCardUI(window.player.currentSong);
         }
+      }
+    };
+
+    const closeFs = () => {
+      if (fsModal) {
+        fsModal.classList.remove('open');
+        document.body.classList.remove('fullscreen-open');
       }
     };
 
@@ -638,8 +804,21 @@ class UIManager {
     if (miniThumb) miniThumb.addEventListener('click', openFs);
 
     if (fsDismiss && fsModal) {
-      fsDismiss.addEventListener('click', () => {
-        fsModal.classList.remove('open');
+      fsDismiss.addEventListener('click', closeFs);
+    }
+
+    if (fsMenuBtn) {
+      fsMenuBtn.addEventListener('click', () => {
+        const cur = window.player?.currentSong;
+        if (!cur) {
+          this.showToast('Putar lagu terlebih dahulu.');
+          return;
+        }
+        const tEl = document.getElementById('track-menu-title');
+        const aEl = document.getElementById('track-menu-artist');
+        if (tEl) tEl.textContent = cur.title || 'Opsi Lagu';
+        if (aEl) aEl.textContent = cur.artist || '';
+        this.openModal('modal-track-menu');
       });
     }
 
@@ -656,7 +835,7 @@ class UIManager {
         if (!startFromHeader || fsModal.scrollTop > 5) return;
         const deltaY = e.touches[0].clientY - touchStartY;
         if (deltaY > 90) {
-          fsModal.classList.remove('open');
+          closeFs();
           startFromHeader = false;
         }
       }, { passive: true });
@@ -676,7 +855,8 @@ class UIManager {
         if (!canDismissDrawer || drawer.scrollTop > 5) return;
         const deltaY = e.touches[0].clientY - drawerTouchStartY;
         if (deltaY > 90) {
-          document.getElementById('app')?.classList.remove('drawer-open');
+          if (this._closeDrawer) this._closeDrawer();
+          else document.getElementById('app')?.classList.remove('drawer-open');
           canDismissDrawer = false;
         }
       }, { passive: true });
@@ -726,13 +906,14 @@ class UIManager {
 
       const isLiked = window.library.isLiked(song.id);
 
-      const sourceLabel = song.engine === 'youtube' ? 'YouTube' : 'YT Music';
-      const sourceClass = song.engine === 'youtube' ? 'badge-yt' : 'badge-ytm';
+      const sourceLabel = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music');
+      const sourceClass = song.engine === 'soundcloud' ? 'badge-sc' : (song.engine === 'youtube' ? 'badge-yt' : 'badge-ytm');
 
+      const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
       row.innerHTML = `
         <div class="track-num">${index + 1}</div>
         <svg class="track-row-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-        <img class="track-thumb" src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="Cover" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+        <img class="track-thumb" src="${safeThumb}" alt="Cover" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
         <div class="track-info-col">
           <div class="track-title-text" title="${this.escapeHtml(song.title)}">${this.escapeHtml(song.title)}</div>
           <div class="track-artist-text artist-link" title="Lihat artis: ${this.escapeHtml(song.artist)}">${this.escapeHtml(song.artist)}</div>
@@ -740,7 +921,7 @@ class UIManager {
         <div class="track-source-col">
           <span class="track-source-pill ${sourceClass}">${sourceLabel}</span>
         </div>
-        <div class="track-duration-col">${song.duration || ''}</div>
+        <div class="track-duration-col">${this.escapeHtml(song.duration || '')}</div>
         <div class="track-action-col">
           <button class="btn-track-action btn-row-next" title="Putar Berikutnya">
             <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
@@ -799,9 +980,13 @@ class UIManager {
         likeBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const liked = window.library.toggleLike(song);
-          likeBtn.classList.toggle('liked', liked);
+          this.syncLikeState(song.id);
           this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
-          if (this.currentView === 'liked') this.openLikedView();
+          if (this.currentView === 'liked' || this.activePlaylistId === 'liked') {
+            if (document.getElementById('view-playlist-detail')?.classList.contains('active')) {
+              this.openLikedView();
+            }
+          }
         });
       }
 
@@ -824,6 +1009,32 @@ class UIManager {
     document.querySelectorAll('.track-row').forEach(row => {
       row.classList.toggle('active', row.dataset.id === songId);
     });
+    document.querySelectorAll('.chart-row').forEach(row => {
+      row.classList.toggle('active', row.dataset.id === songId);
+    });
+    document.querySelectorAll('.music-card[data-id]').forEach(card => {
+      card.classList.toggle('playing-card', card.dataset.id === songId);
+    });
+  }
+
+  syncLikeState(songId) {
+    if (!songId || !window.library) return;
+    const liked = window.library.isLiked(songId);
+    document.querySelectorAll(`.track-row[data-id="${CSS.escape(songId)}"] .btn-row-like`).forEach(b => {
+      b.classList.toggle('liked', liked);
+    });
+    document.querySelectorAll(`.music-card[data-id="${CSS.escape(songId)}"] .card-like-btn`).forEach(b => {
+      b.classList.toggle('liked', liked);
+    });
+    document.querySelectorAll(`.chart-row[data-id="${CSS.escape(songId)}"] .chart-like-btn`).forEach(b => {
+      b.classList.toggle('liked', liked);
+    });
+    if (window.player?.currentSong?.id === songId) {
+      window.player.updateLikeButton(window.player.dtLikeBtn, songId);
+      window.player.updateLikeButton(window.player.mbMiniLikeBtn, songId);
+      window.player.updateLikeButton(window.player.fsLikeBtn, songId);
+      window.player.updateLikeButton(window.player.scLikeBtn, songId);
+    }
   }
 
   escapeHtml(str = '') {
@@ -848,7 +1059,9 @@ class UIManager {
 
   createMusicCard(song, queue, rank = null) {
     const card = document.createElement('div');
-    card.className = 'music-card';
+    const isPlayingThis = window.player?.currentSong?.id === song.id;
+    card.className = `music-card${isPlayingThis ? ' playing-card' : ''}`;
+    if (song.id) card.dataset.id = song.id;
     const safeTitle = this.escapeHtml(song.title || 'Tanpa Judul');
     const safeArtist = this.escapeHtml(song.artist || 'Artis Tidak Diketahui');
     const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
@@ -856,7 +1069,7 @@ class UIManager {
 
     card.innerHTML = `
       <div class="card-thumb-wrap">
-        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
         ${rank ? `<span class="card-rank-badge">${rank}</span>` : ''}
         <button type="button" class="card-like-btn ${isLiked ? 'liked' : ''}" title="Sukai lagu">
           <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -875,7 +1088,7 @@ class UIManager {
         e.stopPropagation();
         if (!window.library) return;
         const liked = window.library.toggleLike(song);
-        likeBtn.classList.toggle('liked', liked);
+        this.syncLikeState(song.id);
         this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
       });
     }
@@ -890,7 +1103,9 @@ class UIManager {
 
   createChartRow(song, queue, rank) {
     const row = document.createElement('div');
-    row.className = 'chart-row';
+    const isPlayingThis = window.player?.currentSong?.id === song.id;
+    row.className = `chart-row${isPlayingThis ? ' active' : ''}`;
+    if (song.id) row.dataset.id = song.id;
     const safeTitle = this.escapeHtml(song.title || 'Tanpa Judul');
     const safeArtist = this.escapeHtml(song.artist || 'Artis Tidak Diketahui');
     const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
@@ -900,7 +1115,7 @@ class UIManager {
     row.innerHTML = `
       <span class="chart-rank ${rank <= 3 ? 'top3' : ''}">${String(rank).padStart(2, '0')}</span>
       <div class="chart-thumb-wrap">
-        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+        <img src="${safeThumb}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
         <div class="chart-play-overlay"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
       </div>
       <div class="chart-meta">
@@ -919,7 +1134,7 @@ class UIManager {
         e.stopPropagation();
         if (!window.library) return;
         const liked = window.library.toggleLike(song);
-        likeBtn.classList.toggle('liked', liked);
+        this.syncLikeState(song.id);
         this.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
       });
     }
@@ -950,7 +1165,7 @@ class UIManager {
       <div class="for-you-album-card">
         <div class="for-you-album-top">
           <div class="for-you-mosaic" aria-hidden="true">
-            ${covers.map(src => `<img src="${this.escapeHtml(src)}" alt="" loading="lazy" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">`).join('')}
+            ${covers.map(src => `<img src="${this.escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">`).join('')}
           </div>
           <div class="for-you-meta">
             <span class="for-you-badge">Mix Personal • ${album.items.length} lagu</span>
@@ -1013,11 +1228,15 @@ class UIManager {
     const container = document.getElementById('home-shelves-container');
     if (!container || !data || !Array.isArray(data.sections)) return;
 
+    this.homePrimaryQueue = [];
     container.innerHTML = '';
     const fragment = document.createDocumentFragment();
 
     data.sections.forEach(section => {
       if (!Array.isArray(section.items) || section.items.length === 0) return;
+      if (this.homePrimaryQueue.length === 0) {
+        this.homePrimaryQueue = section.items;
+      }
 
       const shelf = document.createElement('div');
       shelf.className = 'shelf-section';
@@ -1107,19 +1326,30 @@ class UIManager {
       playlists.forEach(pl => {
         const card = document.createElement('div');
         card.className = 'music-card';
-        const thumbMarkup = pl.cover
-          ? `<img src="${pl.cover}" alt="${pl.name}" loading="lazy">`
+        const safeName = this.escapeHtml(pl.name);
+        const safeCover = pl.cover ? this.escapeHtml(this.safeImgUrl(pl.cover)) : '';
+        const thumbMarkup = safeCover
+          ? `<img src="${safeCover}" alt="${safeName}" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">`
           : `<svg viewBox="0 0 24 24" style="width:48px;height:48px;fill:#b3b3b3;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
         card.innerHTML = `
           <div class="card-thumb-wrap" style="background:#282828; display:flex; align-items:center; justify-content:center;">
             ${thumbMarkup}
-            <button class="card-play-btn" title="Putar">
+            <button type="button" class="card-play-btn" title="Putar Playlist">
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
             </button>
           </div>
-          <div class="card-title">${pl.name}</div>
+          <div class="card-title">${safeName}</div>
           <div class="card-artist">${pl.songs.length} lagu</div>
         `;
+
+        card.querySelector('.card-play-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (pl.songs.length > 0 && window.player) {
+            window.player.playSong(pl.songs[0], pl.songs);
+          } else {
+            this.showToast('Playlist ini masih kosong.');
+          }
+        });
 
         card.addEventListener('click', () => {
           this.openPlaylistDetail(pl.id);
@@ -1184,10 +1414,10 @@ class UIManager {
     if (nowPlayingEl) {
       nowPlayingEl.innerHTML = cur ? `
         <div class="queue-item">
-          <img class="queue-thumb" src="${cur.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="Cover" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+          <img class="queue-thumb" src="${this.escapeHtml(this.safeImgUrl(cur.thumbnail))}" alt="Cover" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
           <div class="queue-item-info">
-            <div class="queue-item-title">${cur.title}</div>
-            <div class="queue-item-artist">${cur.artist}</div>
+            <div class="queue-item-title">${this.escapeHtml(cur.title)}</div>
+            <div class="queue-item-artist">${this.escapeHtml(cur.artist)}</div>
           </div>
         </div>
       ` : '<p class="empty-text">Tidak ada lagu yang sedang diputar.</p>';
@@ -1222,7 +1452,7 @@ class UIManager {
         const item = document.createElement('div');
         item.className = 'queue-item';
         item.innerHTML = `
-          <img class="queue-thumb" src="${song.thumbnail || 'icons/cover-placeholder.svg?v=4.3.0'}" alt="Cover" onerror="this.src='icons/cover-placeholder.svg?v=4.3.0'">
+          <img class="queue-thumb" src="${this.escapeHtml(this.safeImgUrl(song.thumbnail))}" alt="Cover" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
           <div class="queue-item-info">
             <div class="queue-item-title">${this.escapeHtml(song.title)}</div>
             <div class="queue-item-artist">${this.escapeHtml(song.artist)}</div>
@@ -1230,6 +1460,7 @@ class UIManager {
           <div class="queue-item-actions">
             <button class="queue-move-btn" data-dir="up" title="Naikkan urutan" ${offsetIdx === 0 ? 'disabled' : ''}>▲</button>
             <button class="queue-move-btn" data-dir="down" title="Turunkan urutan" ${offsetIdx === upcoming.length - 1 ? 'disabled' : ''}>▼</button>
+            <button class="queue-move-btn queue-remove-btn" data-dir="remove" title="Hapus dari antrean">×</button>
           </div>
         `;
         item.querySelector('[data-dir="up"]')?.addEventListener('click', (e) => {
@@ -1240,7 +1471,12 @@ class UIManager {
           e.stopPropagation();
           window.player.moveQueueItem(actualIndex, actualIndex + 1);
         });
+        item.querySelector('[data-dir="remove"]')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          window.player.removeQueueItem(actualIndex);
+        });
         item.addEventListener('click', () => {
+          window.player.queueIndex = actualIndex;
           window.player.playSong(song, null);
         });
         upcomingList.appendChild(item);
@@ -1333,6 +1569,14 @@ class UIManager {
         }
       });
     }
+    if (inputPlName && confirmPlModal) {
+      inputPlName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmPlModal.click();
+        }
+      });
+    }
 
     // Import Playlist from Spotify / YouTube Modal
     const btnImportSidebar = document.getElementById('btn-import-playlist-sidebar');
@@ -1391,7 +1635,7 @@ class UIManager {
             this.updateSidebarPlaylists();
             this.updateLibraryView();
             this.closeModal('modal-import-playlist');
-            this.openPlaylistView(pl.id);
+            this.openPlaylistDetail(pl.id);
             this.showToast(`Berhasil mengimpor ${data.songs.length} lagu ke "${finalName}"!`);
           }
         } catch (err) {
@@ -1402,6 +1646,102 @@ class UIManager {
         }
       });
     }
+
+    if (confirmImportPlModal && inputImportUrl) {
+      inputImportUrl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          confirmImportPlModal.click();
+        }
+      });
+    }
+
+    // Quick Theme Picker Modal & Mobile Track Menu Modal
+    const btnTopbarTheme = document.getElementById('btn-topbar-theme');
+    const closeThemeModal = document.getElementById('btn-close-theme-modal');
+    if (btnTopbarTheme) {
+      btnTopbarTheme.addEventListener('click', () => {
+        const activeTheme = this.getActiveTheme();
+        document.querySelectorAll('.theme-preview-card').forEach(c => {
+          c.classList.toggle('active', c.dataset.themeOpt === activeTheme);
+        });
+        this.openModal('modal-theme-picker');
+      });
+    }
+    if (closeThemeModal) {
+      closeThemeModal.addEventListener('click', () => this.closeModal('modal-theme-picker'));
+    }
+
+    document.getElementById('btn-open-custom-studio')?.addEventListener('click', () => {
+      this.closeModal('modal-theme-picker');
+      this.applyTheme('custom', true);
+      this.syncCustomThemeStudioUI();
+      this.openModal('modal-custom-theme');
+    });
+    document.getElementById('btn-close-custom-theme')?.addEventListener('click', () => this.closeModal('modal-custom-theme'));
+    document.getElementById('btn-cw-done')?.addEventListener('click', () => this.closeModal('modal-custom-theme'));
+
+    document.getElementById('btn-close-track-menu')?.addEventListener('click', () => this.closeModal('modal-track-menu'));
+    document.getElementById('tm-add-playlist')?.addEventListener('click', () => {
+      const cur = window.player?.currentSong;
+      this.closeModal('modal-track-menu');
+      if (cur) this.openAddToPlaylistModal(cur);
+    });
+    document.getElementById('tm-open-artist')?.addEventListener('click', () => {
+      const artist = window.player?.currentSong?.artist;
+      this.closeModal('modal-track-menu');
+      if (artist) {
+        document.getElementById('fullscreen-player-modal')?.classList.remove('open');
+        document.body.classList.remove('fullscreen-open');
+        this.openArtistView(artist);
+      }
+    });
+    document.getElementById('tm-download')?.addEventListener('click', () => {
+      const cur = window.player?.currentSong;
+      this.closeModal('modal-track-menu');
+      if (cur) this.downloadSong(cur);
+    });
+    document.getElementById('tm-share')?.addEventListener('click', () => {
+      const cur = window.player?.currentSong;
+      this.closeModal('modal-track-menu');
+      if (cur) {
+        const text = `${cur.title} - ${cur.artist} • Dengarkan di Mirave`;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => this.showToast('Info lagu disalin ke clipboard!')).catch(() => this.showToast(text));
+        } else {
+          this.showToast(text);
+        }
+      }
+    });
+    document.getElementById('tm-open-fx')?.addEventListener('click', () => {
+      this.closeModal('modal-track-menu');
+      document.getElementById('btn-equalizer-modal')?.click();
+    });
+
+    // Clear Listening History button
+    document.getElementById('btn-clear-history')?.addEventListener('click', () => {
+      if (window.library.getHistory().length === 0) {
+        this.showToast('Riwayat putar sudah kosong.');
+        return;
+      }
+      if (confirm('Bersihkan semua riwayat lagu yang baru diputar?')) {
+        window.library.clearHistory();
+        this.updateLibraryView();
+        this.showToast('Riwayat putar dibersihkan.');
+      }
+    });
+
+    // Backdrop click & Escape key to close any open modal
+    document.querySelectorAll('.modal-backdrop').forEach(bd => {
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd) bd.classList.remove('open');
+      });
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+      }
+    });
 
     // Add To Playlist Modal close
     const closeAddModal = document.getElementById('btn-close-add-modal');
@@ -1455,13 +1795,18 @@ class UIManager {
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
       const activeTheme = this.getActiveTheme();
-      document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+      document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
         opt.classList.toggle('active', opt.dataset.themeOpt === activeTheme);
       });
 
       document.querySelectorAll('.fx-preset-chip').forEach(c => {
         c.classList.toggle('active', c.dataset.fxPreset === fx.fxPreset);
       });
+      const curEq = window.library?.getSettings()?.eqPreset || 'flat';
+      document.querySelectorAll('.eq-preset-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.preset === curEq);
+      });
+      syncCrossfadeUI();
     };
 
     const openFXModal = () => {
@@ -1539,17 +1884,17 @@ class UIManager {
       window.player._lastAmbientThumb = null;
       window.player.updateAmbientAlbumTheme(window.player.currentSong?.thumbnail || '');
     });
-    document.querySelectorAll('.fx-theme-opt').forEach(opt => {
+    document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
       opt.addEventListener('click', (e) => {
         const chosen = e.currentTarget.dataset.themeOpt;
         this.applyTheme(chosen, true);
         const names = {
           default: 'Tema Default aktif.',
-          'liquid-glass': 'Tema Liquid Glass aktif!',
-          'doff-white': 'Tema Doff Putih aktif!',
           'oled-black': 'Tema True OLED aktif!',
-          'warm-vinyl': 'Tema Warm Vinyl aktif!',
-          aurora: 'Tema Aurora Borealis aktif!'
+          'liquid-glass': 'Tema Liquid Glass aktif!',
+          material: 'Tema Material You aktif!',
+          comic: 'Tema Komik Pop-Art aktif!',
+          custom: 'Tema Custom Wallpaper aktif!'
         };
         this.showToast(names[chosen] || 'Tema diperbarui.');
       });
@@ -1572,8 +1917,8 @@ class UIManager {
       });
     });
 
-    // Clickable artist name on player bar & fullscreen player
-    ['player-artist-name', 'fs-track-artist'].forEach(id => {
+    // Clickable artist name on player bar, fullscreen player & soundcard
+    ['player-artist', 'fs-artist', 'soundcard-track-artist'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.classList.add('artist-link');
@@ -1583,6 +1928,7 @@ class UIManager {
           const artist = window.player?.currentSong?.artist;
           if (artist) {
             document.getElementById('fullscreen-player-modal')?.classList.remove('open');
+            document.body.classList.remove('fullscreen-open');
             this.openArtistView(artist);
           }
         });
@@ -1599,9 +1945,9 @@ class UIManager {
 
     document.querySelectorAll('.eq-preset-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
-        document.querySelectorAll('.eq-preset-btn').forEach(b => b.classList.remove('active'));
-        e.currentTarget.classList.add('active');
         const preset = e.currentTarget.dataset.preset;
+        document.querySelectorAll('.eq-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === preset));
+        document.querySelectorAll('.eq-pill').forEach(p => p.classList.toggle('active', p.dataset.preset === preset));
         if (window.player) {
           window.player.setEqualizerPreset(preset);
           this.showToast(`Preset Equalizer: ${preset.toUpperCase()}`);
@@ -1614,6 +1960,7 @@ class UIManager {
     const closeSleep = document.getElementById('btn-close-sleep-modal');
     if (btnOpenSleep) {
       btnOpenSleep.addEventListener('click', () => {
+        window.player?.updateSleepTimerUI();
         this.openModal('modal-sleep-timer');
       });
     }
@@ -1626,10 +1973,7 @@ class UIManager {
         const min = e.currentTarget.dataset.minutes;
         if (window.player) {
           if (min === 'end-of-track') {
-            window.player.repeatMode = 'off';
-            this.showToast('Musik akan berhenti setelah lagu ini selesai.');
-            const dot = document.getElementById('sleep-active-dot');
-            if (dot) dot.style.display = 'block';
+            window.player.setStopAfterTrack();
           } else {
             window.player.setSleepTimer(parseInt(min, 10));
           }
@@ -1705,7 +2049,7 @@ class UIManager {
 
     if (titleEl) titleEl.textContent = artistName;
     if (countEl) countEl.textContent = 'Memuat lagu...';
-    if (listEl) listEl.innerHTML = '<div class="loading-spinner"><div class="spinner-ring"></div><p>Mencari lagu artis...</p></div>';
+    if (listEl) listEl.innerHTML = '<div class="loading-spinner"><div class="spinner"></div><span>Mencari lagu artis...</span></div>';
 
     try {
       const res = await fetch(`${window.API_BASE || ''}/api/artist?name=${encodeURIComponent(artistName)}`);
@@ -1714,7 +2058,8 @@ class UIManager {
 
       if (countEl) countEl.textContent = `${tracks.length} lagu`;
       if (coverEl && data.thumbnail) {
-        coverEl.innerHTML = `<img src="${data.thumbnail}" alt="${this.escapeHtml(artistName)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
+        const safeThumb = this.escapeHtml(this.safeImgUrl(data.thumbnail));
+        coverEl.innerHTML = `<img src="${safeThumb}" alt="${this.escapeHtml(artistName)}" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
       }
 
       if (listEl) {
@@ -1844,6 +2189,328 @@ class UIManager {
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
+    });
+  }
+
+  // --- Custom Theme & Wallpaper Studio ---
+  applyCustomThemeVars(cfg) {
+    if (!cfg) return;
+    const root = document.documentElement;
+    root.style.setProperty('--cw-blur', `${cfg.blur ?? 18}px`);
+    root.style.setProperty('--cw-opacity', `${((cfg.opacity ?? 45) / 100).toFixed(2)}`);
+    root.style.setProperty('--cw-brightness', `${((cfg.brightness ?? 85) / 100).toFixed(2)}`);
+    root.style.setProperty('--cw-saturate', `${((cfg.saturate ?? 115) / 100).toFixed(2)}`);
+    root.style.setProperty('--cw-radius', `${cfg.radius ?? 18}px`);
+
+    const hex = (cfg.accent || '#38bdf8').replace('#', '');
+    if (/^[0-9a-f]{6}$/i.test(hex)) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      root.style.setProperty('--cw-accent', `#${hex}`);
+      root.style.setProperty('--cw-accent-rgb', `${r}, ${g}, ${b}`);
+    }
+    document.body.classList.toggle('cw-sync-album', cfg.syncAlbum === true && cfg.syncWallpaper === false);
+  }
+
+  applyCustomWallpaperMedia(type, srcUrl) {
+    const imgEl = document.getElementById('custom-wallpaper-img');
+    const vidEl = document.getElementById('custom-wallpaper-video');
+    if (!imgEl || !vidEl) return;
+
+    if (this._cwObjectUrl) {
+      URL.revokeObjectURL(this._cwObjectUrl);
+      this._cwObjectUrl = null;
+    }
+
+    if (!type || type === 'none' || !srcUrl) {
+      imgEl.style.display = 'none';
+      imgEl.removeAttribute('src');
+      vidEl.style.display = 'none';
+      vidEl.pause();
+      vidEl.removeAttribute('src');
+      return;
+    }
+
+    if (srcUrl.startsWith('blob:')) {
+      this._cwObjectUrl = srcUrl;
+    }
+
+    if (type.startsWith('video')) {
+      imgEl.style.display = 'none';
+      imgEl.removeAttribute('src');
+      vidEl.crossOrigin = srcUrl.startsWith('http') ? 'anonymous' : null;
+      vidEl.onloadeddata = () => this.extractWallpaperAccent(vidEl);
+      vidEl.src = srcUrl;
+      vidEl.style.display = 'block';
+      if (this.getActiveTheme() === 'custom') {
+        vidEl.play().catch(() => {});
+      }
+    } else {
+      vidEl.style.display = 'none';
+      vidEl.pause();
+      vidEl.removeAttribute('src');
+      imgEl.crossOrigin = srcUrl.startsWith('http') ? 'anonymous' : null;
+      imgEl.onload = () => this.extractWallpaperAccent(imgEl);
+      imgEl.onerror = () => {
+        // Retry without crossOrigin in case external host blocks CORS
+        if (imgEl.crossOrigin) {
+          imgEl.crossOrigin = null;
+          imgEl.src = srcUrl;
+        }
+      };
+      imgEl.src = srcUrl;
+      imgEl.style.display = 'block';
+    }
+  }
+
+  extractWallpaperAccent(mediaEl) {
+    const cfg = window.library?.getCustomThemeSettings();
+    if (!cfg || cfg.syncWallpaper === false || !mediaEl) return;
+    try {
+      const canvas = document.createElement('canvas');
+      const size = 32;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(mediaEl, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
+
+      const buckets = new Map();
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (a < 128) continue;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const lum = (max + min) / 2;
+        if (lum < 25 || lum > 240) continue;
+        const sat = max === min ? 0 : (max - min) / (lum > 127 ? (510 - max - min) : (max + min));
+        if (sat < 0.08) continue;
+
+        const qr = Math.round(r / 24) * 24;
+        const qg = Math.round(g / 24) * 24;
+        const qb = Math.round(b / 24) * 24;
+        const key = `${qr},${qg},${qb}`;
+
+        const weight = 1 + sat * 4.0;
+        const entry = buckets.get(key) || { r: 0, g: 0, b: 0, weight: 0, count: 0 };
+        entry.r += r;
+        entry.g += g;
+        entry.b += b;
+        entry.weight += weight;
+        entry.count += 1;
+        buckets.set(key, entry);
+      }
+
+      if (buckets.size > 0) {
+        const sorted = Array.from(buckets.values()).sort((a, b) => b.weight - a.weight);
+        const top = sorted[0];
+        const avgR = Math.round(top.r / top.count);
+        const avgG = Math.round(top.g / top.count);
+        const avgB = Math.round(top.b / top.count);
+
+        // Boost gently so dominant accent stays vivid and readable on dark glass
+        const maxC = Math.max(avgR, avgG, avgB, 1);
+        const scale = maxC < 155 ? 225 / maxC : Math.min(1.25, 240 / maxC);
+        const r = Math.min(255, Math.round(avgR * scale));
+        const g = Math.min(255, Math.round(avgG * scale));
+        const b = Math.min(255, Math.round(avgB * scale));
+        const toHex = (n) => n.toString(16).padStart(2, '0');
+        const hex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+
+        const next = window.library.updateCustomThemeSettings({ accent: hex });
+        this.applyCustomThemeVars(next);
+        const picker = document.getElementById('cw-accent');
+        if (picker) picker.value = hex;
+      }
+    } catch {
+      // Ignore CORS-tainted canvas errors on external URLs
+    }
+  }
+
+  syncCustomThemeStudioUI() {
+    const cfg = window.library?.getCustomThemeSettings();
+    if (!cfg) return;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setTxt = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setVal('cw-blur', cfg.blur ?? 18);
+    setTxt('cw-val-blur', `${cfg.blur ?? 18}px`);
+    setVal('cw-opacity', cfg.opacity ?? 45);
+    setTxt('cw-val-opacity', `${cfg.opacity ?? 45}%`);
+    setVal('cw-brightness', cfg.brightness ?? 85);
+    setTxt('cw-val-brightness', `${cfg.brightness ?? 85}%`);
+    setVal('cw-saturate', cfg.saturate ?? 115);
+    setTxt('cw-val-saturate', `${cfg.saturate ?? 115}%`);
+    setVal('cw-radius', cfg.radius ?? 18);
+    setTxt('cw-val-radius', `${cfg.radius ?? 18}px`);
+    setVal('cw-accent', cfg.accent || '#38bdf8');
+    const syncWpCb = document.getElementById('cw-sync-wallpaper');
+    if (syncWpCb) syncWpCb.checked = cfg.syncWallpaper !== false;
+    const syncCb = document.getElementById('cw-sync-album');
+    if (syncCb) syncCb.checked = cfg.syncAlbum === true && cfg.syncWallpaper === false;
+
+    const statusEl = document.getElementById('cw-wallpaper-status');
+    if (statusEl) {
+      if (!cfg.wallpaperType || cfg.wallpaperType === 'none') {
+        statusEl.textContent = 'Belum ada wallpaper terpasang (menggunakan gradien default).';
+      } else {
+        const kind = cfg.wallpaperType.startsWith('video') ? 'Live Video' : 'Gambar/GIF';
+        statusEl.textContent = `Aktif (${kind}): ${cfg.wallpaperName || cfg.wallpaperUrl || 'Tersimpan lokal'}`;
+      }
+    }
+  }
+
+  async initCustomThemeStudio() {
+    if (this._cwStudioInitialized) return;
+    this._cwStudioInitialized = true;
+
+    const cfg = window.library?.getCustomThemeSettings() || {
+      blur: 18, opacity: 45, brightness: 85, saturate: 115, radius: 18,
+      accent: '#38bdf8', syncWallpaper: true, syncAlbum: false, wallpaperType: 'none', wallpaperUrl: '', wallpaperName: ''
+    };
+    this.applyCustomThemeVars(cfg);
+
+    if (cfg.wallpaperType === 'image-blob' || cfg.wallpaperType === 'video-blob') {
+      try {
+        const blob = await window.library?.loadCustomWallpaperBlob();
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          this.applyCustomWallpaperMedia(cfg.wallpaperType, url);
+        }
+      } catch {}
+    } else if (cfg.wallpaperType === 'image-url' || cfg.wallpaperType === 'video-url') {
+      this.applyCustomWallpaperMedia(cfg.wallpaperType, cfg.wallpaperUrl);
+    }
+
+    const bindCwSlider = (id, key, suffix, parseFn = (v) => parseInt(v, 10)) => {
+      document.getElementById(id)?.addEventListener('input', (e) => {
+        const val = parseFn(e.target.value);
+        const next = window.library?.updateCustomThemeSettings({ [key]: val }) || { ...cfg, [key]: val };
+        this.applyCustomThemeVars(next);
+        const badge = document.getElementById(id.replace('cw-', 'cw-val-'));
+        if (badge) badge.textContent = `${val}${suffix}`;
+        if (this.getActiveTheme() !== 'custom') this.applyTheme('custom', true);
+      });
+    };
+
+    bindCwSlider('cw-blur', 'blur', 'px');
+    bindCwSlider('cw-opacity', 'opacity', '%');
+    bindCwSlider('cw-brightness', 'brightness', '%');
+    bindCwSlider('cw-saturate', 'saturate', '%');
+    bindCwSlider('cw-radius', 'radius', 'px');
+
+    document.getElementById('cw-accent')?.addEventListener('input', (e) => {
+      const next = window.library?.updateCustomThemeSettings({ accent: e.target.value, syncWallpaper: false });
+      this.applyCustomThemeVars(next);
+      const syncWpCb = document.getElementById('cw-sync-wallpaper');
+      if (syncWpCb) syncWpCb.checked = false;
+      if (this.getActiveTheme() !== 'custom') this.applyTheme('custom', true);
+    });
+
+    document.getElementById('cw-sync-wallpaper')?.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      const patch = checked ? { syncWallpaper: true, syncAlbum: false } : { syncWallpaper: false };
+      const next = window.library?.updateCustomThemeSettings(patch);
+      this.applyCustomThemeVars(next);
+      if (checked) {
+        const syncAlbumCb = document.getElementById('cw-sync-album');
+        if (syncAlbumCb) syncAlbumCb.checked = false;
+        const vidEl = document.getElementById('custom-wallpaper-video');
+        const imgEl = document.getElementById('custom-wallpaper-img');
+        if (vidEl && vidEl.style.display !== 'none' && vidEl.readyState >= 2) {
+          this.extractWallpaperAccent(vidEl);
+        } else if (imgEl && imgEl.style.display !== 'none' && imgEl.complete) {
+          this.extractWallpaperAccent(imgEl);
+        }
+      }
+    });
+
+    document.getElementById('cw-sync-album')?.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      const patch = checked ? { syncAlbum: true, syncWallpaper: false } : { syncAlbum: false };
+      const next = window.library?.updateCustomThemeSettings(patch);
+      this.applyCustomThemeVars(next);
+      if (checked) {
+        const syncWpCb = document.getElementById('cw-sync-wallpaper');
+        if (syncWpCb) syncWpCb.checked = false;
+      }
+    });
+
+    const imgInput = document.getElementById('input-cw-img');
+    const vidInput = document.getElementById('input-cw-vid');
+    document.getElementById('btn-cw-upload-img')?.addEventListener('click', () => imgInput?.click());
+    document.getElementById('btn-cw-upload-vid')?.addEventListener('click', () => vidInput?.click());
+
+    const handleFileUpload = async (file, kind) => {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const wpType = kind === 'video' ? 'video-blob' : 'image-blob';
+      this.applyCustomWallpaperMedia(wpType, url);
+      this.applyTheme('custom', true);
+      window.library?.updateCustomThemeSettings({ wallpaperType: wpType, wallpaperUrl: '', wallpaperName: file.name });
+      this.syncCustomThemeStudioUI();
+      try {
+        await window.library?.saveCustomWallpaperBlob(file);
+        this.showToast(`Wallpaper ${kind === 'video' ? 'Live Video' : 'Gambar'} diterapkan!`, 'success');
+      } catch (err) {
+        console.warn('IndexedDB save warning:', err);
+        this.showToast(`Wallpaper diterapkan (sesi aktif).`, 'info');
+      }
+    };
+
+    imgInput?.addEventListener('change', (e) => {
+      handleFileUpload(e.target.files?.[0], 'image');
+      imgInput.value = '';
+    });
+    vidInput?.addEventListener('change', (e) => {
+      handleFileUpload(e.target.files?.[0], 'video');
+      vidInput.value = '';
+    });
+
+    document.getElementById('btn-cw-apply-url')?.addEventListener('click', async () => {
+      const url = document.getElementById('input-cw-url')?.value.trim();
+      if (!url) {
+        this.showToast('Masukkan URL gambar atau video terlebih dahulu.');
+        return;
+      }
+      const isVid = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url);
+      const wpType = isVid ? 'video-url' : 'image-url';
+      await window.library.clearCustomWallpaperBlob();
+      window.library.updateCustomThemeSettings({ wallpaperType: wpType, wallpaperUrl: url, wallpaperName: url });
+      this.applyCustomWallpaperMedia(wpType, url);
+      this.applyTheme('custom', true);
+      this.syncCustomThemeStudioUI();
+      this.showToast('Wallpaper URL berhasil dipasang!', 'success');
+    });
+
+    document.getElementById('btn-cw-clear-wp')?.addEventListener('click', async () => {
+      await window.library.clearCustomWallpaperBlob();
+      window.library.updateCustomThemeSettings({ wallpaperType: 'none', wallpaperUrl: '', wallpaperName: '' });
+      this.applyCustomWallpaperMedia('none', '');
+      this.syncCustomThemeStudioUI();
+      this.showToast('Wallpaper dihapus.');
+    });
+
+    document.getElementById('btn-cw-reset')?.addEventListener('click', async () => {
+      await window.library.clearCustomWallpaperBlob();
+      const defaults = {
+        blur: 18,
+        opacity: 45,
+        brightness: 85,
+        saturate: 115,
+        radius: 18,
+        accent: '#38bdf8',
+        syncWallpaper: true,
+        syncAlbum: false,
+        wallpaperType: 'none',
+        wallpaperUrl: '',
+        wallpaperName: ''
+      };
+      window.library.updateCustomThemeSettings(defaults);
+      this.applyCustomThemeVars(defaults);
+      this.applyCustomWallpaperMedia('none', '');
+      this.syncCustomThemeStudioUI();
+      this.showToast('Pengaturan tema custom direset.');
     });
   }
 }

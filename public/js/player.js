@@ -83,8 +83,11 @@ class AudioPlayer {
 
     // Sleep Timer
     this.sleepTimerId = null;
+    this.sleepIntervalId = null;
     this.sleepRemainingMs = 0;
     this.sleepEndTime = 0;
+    this.stopAfterCurrentTrack = false;
+    this._isScrubbing = false;
 
     // DOM Elements cache
     this.cacheDOMElements();
@@ -176,22 +179,42 @@ class AudioPlayer {
     this.mbScVisCtx = this.mbScVisCanvas?.getContext('2d');
 
     // Default Fallback Placeholders (Monochrome Aura Cover)
+    const bindFallback = (el) => {
+      if (!el) return;
+      el.referrerPolicy = 'no-referrer';
+      el.onerror = () => {
+        if (window.miraveImgFallback) {
+          window.miraveImgFallback(el);
+        } else {
+          el.onerror = null;
+          el.src = 'icons/cover-placeholder.svg?v=4.4.0';
+        }
+      };
+    };
+    bindFallback(this.dtThumb);
+    bindFallback(this.mbMiniThumb);
+    bindFallback(this.fsArtwork);
+    bindFallback(this.scArtImg);
+    bindFallback(this.scUpnextThumb);
+  }
+
+  setAlbumImg(el, url) {
+    if (!el) return;
     const defaultCover = 'icons/cover-placeholder.svg?v=4.4.0';
-    if (this.dtThumb) {
-      this.dtThumb.onerror = () => { this.dtThumb.src = defaultCover; };
-    }
-    if (this.mbMiniThumb) {
-      this.mbMiniThumb.onerror = () => { this.mbMiniThumb.src = defaultCover; };
-    }
-    if (this.fsArtwork) {
-      this.fsArtwork.onerror = () => { this.fsArtwork.src = defaultCover; };
-    }
-    if (this.scArtImg) {
-      this.scArtImg.onerror = () => { this.scArtImg.src = defaultCover; };
-    }
-    if (this.scUpnextThumb) {
-      this.scUpnextThumb.onerror = () => { this.scUpnextThumb.src = defaultCover; };
-    }
+    const safeUrl = (window.ui?.safeImgUrl ? window.ui.safeImgUrl(url) : url) || defaultCover;
+    delete el.dataset.fbStep;
+    delete el.dataset.fbDone;
+    delete el.dataset.origSrc;
+    el.referrerPolicy = 'no-referrer';
+    el.onerror = () => {
+      if (window.miraveImgFallback) {
+        window.miraveImgFallback(el);
+      } else {
+        el.onerror = null;
+        el.src = defaultCover;
+      }
+    };
+    el.src = safeUrl;
   }
 
   restoreSettings() {
@@ -216,6 +239,7 @@ class AudioPlayer {
       ambientBg: s.ambientBg !== undefined ? !!s.ambientBg : true
     };
     this.applyPlaybackRateAndPitch();
+    this.updateFXIndicator();
   }
 
   // --- Web Audio API Initialization (EQ & Spectrum) ---
@@ -415,6 +439,11 @@ class AudioPlayer {
         this.midFilter.gain.value = 3;
         this.highFilter.gain.value = 2;
         break;
+      case 'treble':
+        this.lowFilter.gain.value = -1;
+        this.midFilter.gain.value = 1;
+        this.highFilter.gain.value = 7;
+        break;
       case 'flat':
       default:
         this.lowFilter.gain.value = 0;
@@ -425,6 +454,7 @@ class AudioPlayer {
     if (window.library) {
       window.library.updateSettings({ eqPreset: preset });
     }
+    this.updateFXIndicator();
   }
 
   // --- Audio FX Engine (Speed, Pitch, Reverb, Bass, Treble, Lowpass, 8D) ---
@@ -562,6 +592,24 @@ class AudioPlayer {
         ...partial
       });
     }
+    this.updateFXIndicator();
+  }
+
+  updateFXIndicator() {
+    const dot = document.getElementById('fx-active-dot');
+    if (!dot) return;
+    const fx = this.fxState || {};
+    const eqPreset = window.library?.getSettings()?.eqPreset || 'flat';
+    const isModified =
+      Math.abs((fx.speed || 1) - 1) > 0.01 ||
+      Math.abs(fx.pitch || 0) > 0.05 ||
+      (fx.reverb || 0) > 0 ||
+      (fx.bassBoost || 0) !== 0 ||
+      (fx.trebleBoost || 0) !== 0 ||
+      (fx.lowpass || 20000) < 19500 ||
+      !!fx.spatial8d ||
+      eqPreset !== 'flat';
+    dot.style.display = isModified ? 'block' : 'none';
   }
 
   applyFXPreset(presetName) {
@@ -603,10 +651,32 @@ class AudioPlayer {
 
   // --- Dynamic Album Color Background & Engine Accent ---
   getEnginePalette() {
-    const isLight = document.body.classList.contains('theme-doff-white');
-    const c1 = this.albumColors?.c1 || (isLight ? [28, 30, 36] : [255, 255, 255]);
-    const c2 = this.albumColors?.c2 || (isLight ? [82, 88, 102] : [200, 200, 215]);
-    const accent = this.albumColors?.accent || (isLight ? [28, 30, 36] : [255, 255, 255]);
+    const isLight = document.body.classList.contains('theme-comic');
+    const isCustom = document.body.classList.contains('theme-custom');
+    const syncAlbum = document.body.classList.contains('cw-sync-album');
+    const albumActive = document.body.classList.contains('album-ambient-active');
+
+    if (isCustom && (!syncAlbum || !albumActive)) {
+      const cwRgb = getComputedStyle(document.documentElement).getPropertyValue('--cw-accent-rgb').trim();
+      if (cwRgb) {
+        const parts = cwRgb.split(',').map(n => parseInt(n.trim(), 10));
+        if (parts.length === 3 && parts.every(n => !isNaN(n))) {
+          const dim = parts.map(n => Math.max(20, Math.round(n * 0.65)));
+          const str = `${parts[0]}, ${parts[1]}, ${parts[2]}`;
+          const dimStr = `${dim[0]}, ${dim[1]}, ${dim[2]}`;
+          return {
+            c1Str: str,
+            c2Str: dimStr,
+            accentStr: str,
+            isLight: false
+          };
+        }
+      }
+    }
+
+    const c1 = this.albumColors?.c1 || (isLight ? [17, 17, 17] : [255, 255, 255]);
+    const c2 = this.albumColors?.c2 || (isLight ? [255, 59, 92] : [200, 200, 215]);
+    const accent = this.albumColors?.accent || (isLight ? [17, 17, 17] : [255, 255, 255]);
     return {
       c1Str: `${c1[0]}, ${c1[1]}, ${c1[2]}`,
       c2Str: `${c2[0]}, ${c2[1]}, ${c2[2]}`,
@@ -807,8 +877,8 @@ class AudioPlayer {
       console.warn('Audio playback stream error:', e);
       if (!this.streamRetryCount) this.streamRetryCount = 0;
 
-      // Retry 0: Try Invidious fallback (works on cloud/Vercel - browser calls Invidious directly)
-      if (this.streamRetryCount === 0 && this.currentSong) {
+      // Retry 0: Try Invidious fallback (YouTube tracks only)
+      if (this.streamRetryCount === 0 && this.currentSong && !String(this.currentSong.id).startsWith('sc_')) {
         this.streamRetryCount++;
         console.log('Stream failed, trying Invidious fallback...');
         if (window.ui) window.ui.showToast('Memuat ulang audio...', 'info');
@@ -816,13 +886,16 @@ class AudioPlayer {
         return;
       }
 
-      // Retry 1: Switch engine and replay via server
+      // Retry 1: Re-try server stream once (without wiping queue)
       if (this.streamRetryCount === 1 && this.currentSong) {
         this.streamRetryCount++;
         console.log('Invidious failed, retrying with server...');
-        const altEngine = this.currentEngine === 'youtube' ? 'youtube_music' : 'youtube';
-        this.currentEngine = altEngine;
-        setTimeout(() => this.playSong(this.currentSong, this.currentQueueIndex), 800);
+        const retrySong = this.currentSong;
+        setTimeout(() => {
+          if (this.currentSong?.id === retrySong.id) {
+            this.playSong(retrySong, null);
+          }
+        }, 800);
         return;
       }
 
@@ -843,34 +916,45 @@ class AudioPlayer {
 
     const handleSeek = (e) => {
       const rect = container.getBoundingClientRect();
+      if (!rect.width) return;
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      if (this.audio.duration) {
-        this.audio.currentTime = pos * this.audio.duration;
+      const dur = this.audio.duration || this.currentSong?.durationSec || 0;
+      if (dur > 0) {
+        this.audio.currentTime = pos * dur;
+        this.onTimeUpdate(true);
       }
     };
 
     container.addEventListener('mousedown', (e) => {
       isDragging = true;
+      this._isScrubbing = true;
       handleSeek(e);
     });
     window.addEventListener('mousemove', (e) => {
       if (isDragging) handleSeek(e);
     });
     window.addEventListener('mouseup', () => {
-      isDragging = false;
+      if (isDragging) {
+        isDragging = false;
+        this._isScrubbing = false;
+      }
     });
 
     // Touch support for mobile
     container.addEventListener('touchstart', (e) => {
       isDragging = true;
+      this._isScrubbing = true;
       handleSeek(e);
     }, { passive: true });
     window.addEventListener('touchmove', (e) => {
       if (isDragging) handleSeek(e);
     }, { passive: true });
     window.addEventListener('touchend', () => {
-      isDragging = false;
+      if (isDragging) {
+        isDragging = false;
+        this._isScrubbing = false;
+      }
     });
   }
 
@@ -1140,6 +1224,14 @@ class AudioPlayer {
   }
 
   onTrackEnded() {
+    if (this.stopAfterCurrentTrack) {
+      this.stopAfterCurrentTrack = false;
+      this.audio.pause();
+      this.audio.currentTime = 0;
+      this.updateSleepTimerUI();
+      if (window.ui) window.ui.showToast('Waktu tidur aktif: musik berhenti setelah lagu selesai.');
+      return;
+    }
     if (this.repeatMode === 'one') {
       this.audio.currentTime = 0;
       this.audio.play();
@@ -1148,7 +1240,8 @@ class AudioPlayer {
     }
   }
 
-  onTimeUpdate() {
+  onTimeUpdate(force = false) {
+    if (this._isScrubbing && !force) return;
     const cur = this.audio.currentTime || 0;
     const dur = this.audio.duration || this.currentSong?.durationSec || 0;
     const pct = dur > 0 ? (cur / dur) * 100 : 0;
@@ -1283,6 +1376,17 @@ class AudioPlayer {
     return true;
   }
 
+  removeQueueItem(index) {
+    if (index <= this.queueIndex || index >= this.queue.length) return false;
+    const [removed] = this.queue.splice(index, 1);
+    if (window.ui) window.ui.updateQueueUI();
+    if (this.currentSong) this.updateSoundCardUI(this.currentSong);
+    if (removed && window.ui) {
+      window.ui.showToast(`"${removed.title}" dihapus dari antrean.`);
+    }
+    return true;
+  }
+
   setVolume(val) {
     this.volume = Math.max(0, Math.min(1, val));
     this.audio.volume = this.volume;
@@ -1396,21 +1500,84 @@ class AudioPlayer {
       clearTimeout(this.sleepTimerId);
       this.sleepTimerId = null;
     }
+    if (this.sleepIntervalId) {
+      clearInterval(this.sleepIntervalId);
+      this.sleepIntervalId = null;
+    }
+    this.stopAfterCurrentTrack = false;
+    this.sleepEndTime = 0;
 
-    const dot = document.getElementById('sleep-active-dot');
     if (!minutes || minutes <= 0) {
-      if (dot) dot.style.display = 'none';
+      this.updateSleepTimerUI();
       if (window.ui) window.ui.showToast('Pengatur waktu tidur dinonaktifkan.');
       return;
     }
 
-    if (dot) dot.style.display = 'block';
+    const ms = minutes * 60 * 1000;
+    this.sleepEndTime = Date.now() + ms;
+    this.updateSleepTimerUI(String(minutes));
     if (window.ui) window.ui.showToast(`Musik akan berhenti dalam ${minutes} menit. Mode tidur aktif.`, 'success');
 
-    const ms = minutes * 60 * 1000;
     this.sleepTimerId = setTimeout(() => {
+      this.sleepTimerId = null;
+      this.sleepEndTime = 0;
+      if (this.sleepIntervalId) {
+        clearInterval(this.sleepIntervalId);
+        this.sleepIntervalId = null;
+      }
       this.fadeVolumeAndStop();
     }, ms);
+
+    this.sleepIntervalId = setInterval(() => {
+      this.updateSleepTimerUI(String(minutes));
+    }, 1000);
+  }
+
+  setStopAfterTrack() {
+    if (this.sleepTimerId) {
+      clearTimeout(this.sleepTimerId);
+      this.sleepTimerId = null;
+    }
+    if (this.sleepIntervalId) {
+      clearInterval(this.sleepIntervalId);
+      this.sleepIntervalId = null;
+    }
+    this.sleepEndTime = 0;
+    this.stopAfterCurrentTrack = true;
+    this.setRepeat('off', false);
+    this.updateSleepTimerUI('end-of-track');
+    if (window.ui) window.ui.showToast('Musik akan berhenti setelah lagu ini selesai.', 'success');
+  }
+
+  updateSleepTimerUI(activeOpt = null) {
+    const dot = document.getElementById('sleep-active-dot');
+    const countdownEl = document.getElementById('sleep-timer-countdown');
+    const isActive = !!this.sleepTimerId || this.stopAfterCurrentTrack;
+
+    if (dot) dot.style.display = isActive ? 'block' : 'none';
+
+    if (countdownEl) {
+      if (this.stopAfterCurrentTrack) {
+        countdownEl.style.display = 'inline-flex';
+        countdownEl.textContent = 'Berhenti setelah lagu ini selesai';
+      } else if (this.sleepEndTime > Date.now()) {
+        const remSec = Math.max(0, Math.ceil((this.sleepEndTime - Date.now()) / 1000));
+        const m = Math.floor(remSec / 60);
+        const s = remSec % 60;
+        countdownEl.style.display = 'inline-flex';
+        countdownEl.textContent = `Sisa waktu: ${m}:${s < 10 ? '0' : ''}${s}`;
+      } else {
+        countdownEl.style.display = 'none';
+        countdownEl.textContent = '';
+      }
+    }
+
+    if (activeOpt !== null || !isActive) {
+      const targetVal = isActive ? activeOpt : '0';
+      document.querySelectorAll('.sleep-opt-btn').forEach(btn => {
+        btn.classList.toggle('active', isActive && btn.dataset.minutes === targetVal);
+      });
+    }
   }
 
   fadeVolumeAndStop() {
@@ -1426,41 +1593,42 @@ class AudioPlayer {
         clearInterval(fadeTimer);
         this.audio.pause();
         this.audio.volume = initialVol;
-        const dot = document.getElementById('sleep-active-dot');
-        if (dot) dot.style.display = 'none';
+        this.updateSleepTimerUI();
       }
     }, interval);
   }
 
   // --- UI Synchronizations ---
   updateTrackInfoUI(song) {
-    const thumb = song.thumbnail || 'icons/cover-placeholder.svg?v=4.4.0';
+    const rawThumb = song.thumbnail || 'icons/cover-placeholder.svg?v=4.4.0';
+    const thumb = window.ui?.safeImgUrl ? window.ui.safeImgUrl(rawThumb) : rawThumb;
+    const cssSafeThumb = thumb.replace(/["'()\\\r\n]/g, '');
 
     // Desktop
-    if (this.dtThumb) this.dtThumb.src = thumb;
+    this.setAlbumImg(this.dtThumb, thumb);
     if (this.dtTitle) this.dtTitle.textContent = song.title;
     if (this.dtArtist) this.dtArtist.textContent = song.artist;
     this.updateLikeButton(this.dtLikeBtn, song.id);
 
     // Mobile Mini Player
-    if (this.mbMiniThumb) this.mbMiniThumb.src = thumb;
+    this.setAlbumImg(this.mbMiniThumb, thumb);
     if (this.mbMiniTitle) this.mbMiniTitle.textContent = song.title;
     if (this.mbMiniArtist) this.mbMiniArtist.textContent = song.artist;
     this.updateLikeButton(this.mbMiniLikeBtn, song.id);
 
     // Mobile Fullscreen Modal
-    if (this.fsArtwork) this.fsArtwork.src = thumb;
+    this.setAlbumImg(this.fsArtwork, thumb);
     if (this.fsTitle) this.fsTitle.textContent = song.title;
     if (this.fsArtist) this.fsArtist.textContent = song.artist;
     if (this.fsEngineBadge) {
-      this.fsEngineBadge.textContent = song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music';
+      this.fsEngineBadge.textContent = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music');
     }
     if (this.fsAmbientBg) {
-      this.fsAmbientBg.style.backgroundImage = `url('${thumb}')`;
+      this.fsAmbientBg.style.backgroundImage = `url('${cssSafeThumb}')`;
     }
     const appleZoomBg = document.getElementById('apple-zoom-bg');
     if (appleZoomBg) {
-      appleZoomBg.style.backgroundImage = `url('${thumb}')`;
+      appleZoomBg.style.backgroundImage = `url('${cssSafeThumb}')`;
     }
     this.updateLikeButton(this.fsLikeBtn, song.id);
 
@@ -1475,13 +1643,13 @@ class AudioPlayer {
     if (!song) return;
     const thumb = song.thumbnail || 'icons/cover-placeholder.svg?v=4.4.0';
 
-    if (this.scArtImg) this.scArtImg.src = thumb;
+    this.setAlbumImg(this.scArtImg, thumb);
     if (this.scTitle) this.scTitle.textContent = song.title || 'Pilih Lagu';
     if (this.scArtist) this.scArtist.textContent = song.artist || 'Mirave Sound System';
 
-    const engineText = song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music';
+    const engineText = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music');
     if (this.scEngineBadge) this.scEngineBadge.textContent = engineText;
-    if (this.scEngineLabel) this.scEngineLabel.textContent = song.engine === 'youtube' ? 'YouTube' : 'YT Music';
+    if (this.scEngineLabel) this.scEngineLabel.textContent = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music');
 
     const aboutDesc = document.getElementById('soundcard-about-desc');
     if (aboutDesc) {
@@ -1493,11 +1661,11 @@ class AudioPlayer {
     // Update Up-Next Preview Card
     const nextSong = this.queue[this.queueIndex + 1] || null;
     if (nextSong) {
-      if (this.scUpnextThumb) this.scUpnextThumb.src = nextSong.thumbnail || 'icons/cover-placeholder.svg?v=4.4.0';
+      this.setAlbumImg(this.scUpnextThumb, nextSong.thumbnail || 'icons/cover-placeholder.svg?v=4.4.0');
       if (this.scUpnextTitle) this.scUpnextTitle.textContent = nextSong.title;
       if (this.scUpnextArtist) this.scUpnextArtist.textContent = nextSong.artist;
     } else {
-      if (this.scUpnextThumb) this.scUpnextThumb.src = 'icons/cover-placeholder.svg?v=4.4.0';
+      this.setAlbumImg(this.scUpnextThumb, 'icons/cover-placeholder.svg?v=4.4.0');
       if (this.scUpnextTitle) this.scUpnextTitle.textContent = 'Akhir Antrean';
       if (this.scUpnextArtist) this.scUpnextArtist.textContent = 'Pilih lagu untuk menambah antrean';
     }
@@ -1982,8 +2150,9 @@ class AudioPlayer {
         const preset = e.currentTarget.dataset.preset || 'flat';
         this.setEqualizerPreset(preset);
         
-        // Update all pills across desktop & mobile
+        // Update all pills across desktop & mobile & modal
         pills.forEach(p => p.classList.toggle('active', p.dataset.preset === preset));
+        document.querySelectorAll('.eq-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === preset));
         
         const statusLabel = document.getElementById('soundcard-eq-status');
         if (statusLabel) {

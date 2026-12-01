@@ -214,7 +214,8 @@ html, body {
 }
 
 .engine-toggle-group {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: var(--bg-dark);
   border-radius: var(--radius-sm);
   padding: 3px;
@@ -222,20 +223,26 @@ html, body {
 }
 
 .engine-btn {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 4px;
+  gap: 5px;
+  padding: 7px 6px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: all var(--transition-fast);
+}
+
+.engine-btn[data-engine="soundcloud"] {
+  grid-column: 1 / -1;
 }
 
 .engine-btn .engine-indicator {
@@ -253,12 +260,14 @@ html, body {
 }
 
 body.album-ambient-active .engine-btn[data-engine="youtube"].active,
-body.album-ambient-active .engine-btn[data-engine="ytmusic"].active {
+body.album-ambient-active .engine-btn[data-engine="ytmusic"].active,
+body.album-ambient-active .engine-btn[data-engine="soundcloud"].active {
   background: linear-gradient(135deg, rgba(var(--album-accent-rgb), 0.95), rgba(var(--album-accent-rgb), 0.72));
   color: #ffffff;
 }
 body.album-ambient-active .engine-btn[data-engine="youtube"].active .engine-indicator,
-body.album-ambient-active .engine-btn[data-engine="ytmusic"].active .engine-indicator {
+body.album-ambient-active .engine-btn[data-engine="ytmusic"].active .engine-indicator,
+body.album-ambient-active .engine-btn[data-engine="soundcloud"].active .engine-indicator {
   background: #ffffff;
 }
 
@@ -275,6 +284,14 @@ body.album-ambient-active .engine-btn[data-engine="ytmusic"].active .engine-indi
   color: #ffffff;
 }
 .engine-btn[data-engine="ytmusic"].active .engine-indicator {
+  background: #ffffff;
+}
+
+.engine-btn[data-engine="soundcloud"].active {
+  background: linear-gradient(135deg, #ff5500, #d94800);
+  color: #ffffff;
+}
+.engine-btn[data-engine="soundcloud"].active .engine-indicator {
   background: #ffffff;
 }
 
@@ -641,8 +658,8 @@ body.album-ambient-active .engine-btn[data-engine="ytmusic"].active .engine-indi
   flex-wrap: wrap;
 }
 
-body.theme-doff-white .home-editorial-header {
-  border-bottom-color: rgba(15, 20, 30, 0.08);
+body.theme-comic .home-editorial-header {
+  border-bottom: 2.5px solid #111111;
 }
 
 /* Hero Spotlight Banner */
@@ -883,11 +900,6 @@ body.theme-liquid-glass .for-you-album-card {
     inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
     inset 0 -1px 1px rgba(255, 255, 255, 0.14),
     0 12px 34px rgba(0, 0, 0, 0.26);
-}
-
-body.theme-doff-white .for-you-album-card {
-  background: rgba(255, 255, 255, 0.65);
-  border-color: rgba(15, 20, 30, 0.1);
 }
 
 /* Shelves & Cards Grid */
@@ -1328,11 +1340,18 @@ body.theme-doff-white .for-you-album-card {
   border: 1px solid rgba(255, 0, 0, 0.26);
 }
 
+.track-source-pill.badge-sc {
+  background: rgba(255, 85, 0, 0.14);
+  color: #ff7733;
+  border: 1px solid rgba(255, 85, 0, 0.32);
+}
+
 body.album-ambient-active .track-source-pill.badge-ytm,
-body.album-ambient-active .track-source-pill.badge-yt {
-  background: rgba(var(--album-accent-rgb), 0.12);
+body.album-ambient-active .track-source-pill.badge-yt,
+body.album-ambient-active .track-source-pill.badge-sc {
+  background: rgba(var(--album-accent-rgb), 0.14);
   color: rgb(var(--album-accent-rgb));
-  border-color: rgba(var(--album-accent-rgb), 0.28);
+  border-color: rgba(var(--album-accent-rgb), 0.34);
 }
 
 .track-duration-col {
@@ -1398,6 +1417,9 @@ body.album-ambient-active .track-source-pill.badge-yt {
 .search-engine-pill-group {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   background: #101014;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-full);
@@ -1409,8 +1431,8 @@ body.album-ambient-active .track-source-pill.badge-yt {
   background: transparent;
   border: none;
   border-radius: var(--radius-full);
-  padding: 8px 18px;
-  font-size: 0.82rem;
+  padding: 7px 14px;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-secondary);
   cursor: pointer;
@@ -1443,8 +1465,15 @@ body.album-ambient-active .track-source-pill.badge-yt {
   box-shadow: 0 2px 12px rgba(255, 0, 51, 0.35);
 }
 
+.engine-tab[data-engine="soundcloud"].active {
+  background: linear-gradient(135deg, #ff5500, #d94800) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 12px rgba(255, 85, 0, 0.35);
+}
+
 body.album-ambient-active .engine-tab[data-engine="youtube"].active,
-body.album-ambient-active .engine-tab[data-engine="ytmusic"].active {
+body.album-ambient-active .engine-tab[data-engine="ytmusic"].active,
+body.album-ambient-active .engine-tab[data-engine="soundcloud"].active {
   background: linear-gradient(135deg, rgba(var(--album-accent-rgb), 0.95), rgba(var(--album-accent-rgb), 0.72)) !important;
   color: #ffffff !important;
   box-shadow: 0 2px 14px rgba(var(--album-accent-rgb), 0.4);
@@ -3016,23 +3045,7 @@ body.album-ambient-active .engine-tab[data-engine="ytmusic"].active {
   transform: none;
 }
 
-body.theme-doff-white .btn-modal-confirm {
-  background: #1c1e24;
-  color: #f4f5f7;
-}
-
-body.theme-doff-white .btn-modal-cancel {
-  background: rgba(28, 30, 36, 0.07);
-  border-color: rgba(28, 30, 36, 0.12);
-  color: #1c1e24;
-}
-
-body.theme-doff-white .modal-box input[type="text"],
-body.theme-doff-white .modal-box input[type="url"] {
-  background: #d9dce2;
-  border-color: rgba(28, 30, 36, 0.14);
-  color: #1c1e24;
-}
+/* Inputs & buttons in Modals */
 
 /* EQ & Sleep Grids in Modals */
 .eq-presets-grid, .sleep-options-grid {
@@ -4852,108 +4865,121 @@ body.album-ambient-active .brand-icon-gif:hover {
   color: #000000;
 }
 
-/* ---- Refined Liquid Glass (Smoked Frosted Depth, Zero Visual Clutter) ---- */
-body.theme-liquid-glass .glass-3d-grid,
+/* ---- Refined Liquid Glass (Clear, Crisp Animated Background & Optical Refraction) ---- */
+body.theme-liquid-glass .glass-3d-grid {
+  display: block !important;
+  opacity: 0.28;
+}
+
 body.theme-liquid-glass .glass-3d-ring {
-  display: none !important;
+  display: block !important;
+  opacity: 0.42;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 body.theme-liquid-glass .glass-3d-stage {
-  opacity: 0.96;
+  opacity: 1;
   visibility: visible;
 }
 
 body.theme-liquid-glass .glass-3d-orb {
-  filter: blur(72px);
-  opacity: 0.9;
-  transition: background 1.2s ease, opacity 0.8s ease;
+  filter: blur(36px);
+  opacity: 0.95;
+  transition: background 1.1s ease, opacity 0.8s ease;
 }
 
-/* Always animate background orbs smoothly in Liquid Glass & sync colors with current album/song */
+/* Always animate background orbs clearly in Liquid Glass & sync colors with current album/song */
 body.theme-liquid-glass .glass-3d-orb.orb-1 {
-  width: 560px;
-  height: 560px;
-  background: radial-gradient(circle at 30% 30%, rgba(var(--album-accent-rgb), 0.72) 0%, rgba(var(--album-rgb-1), 0.56) 45%, transparent 74%);
-  animation: glassOrbFloat1 15s ease-in-out infinite alternate;
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle at 35% 35%, rgba(var(--album-accent-rgb), 0.92) 0%, rgba(var(--album-rgb-1), 0.72) 48%, transparent 74%);
+  animation: glassOrbFloat1 13s ease-in-out infinite alternate;
 }
 
 body.theme-liquid-glass .glass-3d-orb.orb-2 {
-  width: 520px;
-  height: 520px;
-  background: radial-gradient(circle at 70% 30%, rgba(var(--album-rgb-2), 0.78) 0%, rgba(var(--album-rgb-1), 0.35) 52%, transparent 75%);
-  animation: glassOrbFloat2 18s ease-in-out infinite alternate;
+  width: 450px;
+  height: 450px;
+  background: radial-gradient(circle at 65% 35%, rgba(var(--album-rgb-2), 0.90) 0%, rgba(var(--album-rgb-1), 0.45) 54%, transparent 76%);
+  animation: glassOrbFloat2 15s ease-in-out infinite alternate;
 }
 
 body.theme-liquid-glass .glass-3d-orb.orb-3 {
-  width: 440px;
-  height: 440px;
-  background: radial-gradient(circle, rgba(var(--album-rgb-1), 0.62) 0%, rgba(var(--album-accent-rgb), 0.34) 48%, transparent 76%);
-  animation: glassOrbFloat3 13s ease-in-out infinite alternate;
+  width: 390px;
+  height: 390px;
+  background: radial-gradient(circle, rgba(var(--album-accent-rgb), 0.75) 0%, rgba(var(--album-rgb-2), 0.45) 50%, transparent 76%);
+  animation: glassOrbFloat3 11s ease-in-out infinite alternate;
 }
 
 body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-1 {
-  background: radial-gradient(circle at 30% 30%, rgba(99, 102, 241, 0.55), rgba(56, 189, 248, 0.2) 60%, transparent 78%);
+  background: radial-gradient(circle at 30% 30%, rgba(99, 102, 241, 0.82), rgba(56, 189, 248, 0.42) 55%, transparent 76%);
 }
 
 body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-2 {
-  background: radial-gradient(circle at 70% 30%, rgba(20, 184, 166, 0.48), rgba(168, 85, 247, 0.22) 60%, transparent 78%);
+  background: radial-gradient(circle at 70% 30%, rgba(20, 184, 166, 0.76), rgba(168, 85, 247, 0.42) 55%, transparent 76%);
 }
 
 body.theme-liquid-glass:not(.album-ambient-active) .glass-3d-orb.orb-3 {
-  background: radial-gradient(circle, rgba(236, 72, 153, 0.34), rgba(99, 102, 241, 0.18) 60%, transparent 78%);
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.62), rgba(99, 102, 241, 0.35) 55%, transparent 76%);
 }
 
 body.theme-liquid-glass .spotify-layout {
-  background: #07080d !important;
+  background: #06070c !important;
   transition: background 1.2s ease;
 }
 
 body.theme-liquid-glass.album-ambient-active .spotify-layout {
   background:
-    radial-gradient(ellipse 75% 65% at 15% 15%, rgba(var(--album-rgb-1), 0.52) 0%, transparent 62%),
-    radial-gradient(ellipse 68% 60% at 85% 20%, rgba(var(--album-rgb-2), 0.46) 0%, transparent 60%),
-    radial-gradient(ellipse 65% 55% at 50% 92%, rgba(var(--album-accent-rgb), 0.28) 0%, transparent 62%),
-    linear-gradient(155deg, rgba(var(--album-rgb-1), 0.22) 0%, #07080d 55%, rgba(var(--album-rgb-2), 0.18) 100%) !important;
+    radial-gradient(ellipse 80% 70% at 12% 12%, rgba(var(--album-rgb-1), 0.55) 0%, transparent 60%),
+    radial-gradient(ellipse 72% 65% at 88% 18%, rgba(var(--album-rgb-2), 0.5) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 58% at 50% 94%, rgba(var(--album-accent-rgb), 0.32) 0%, transparent 62%),
+    linear-gradient(155deg, rgba(var(--album-rgb-1), 0.24) 0%, #05060b 54%, rgba(var(--album-rgb-2), 0.22) 100%) !important;
+}
+
+body.theme-liquid-glass .topbar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(12, 14, 22, 0.16) 100%) !important;
+  backdrop-filter: blur(18px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(200%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16) !important;
 }
 
 body.theme-liquid-glass .sidebar,
 body.theme-liquid-glass .main-container,
 body.theme-liquid-glass .right-drawer {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(16, 18, 26, 0.44) 48%, rgba(10, 12, 18, 0.56) 100%) !important;
-  backdrop-filter: blur(36px) saturate(185%) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(185%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(16, 18, 28, 0.20) 50%, rgba(10, 12, 20, 0.28) 100%) !important;
+  backdrop-filter: blur(22px) saturate(195%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(195%) brightness(1.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
-    0 20px 50px rgba(0, 0, 0, 0.4) !important;
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 52px rgba(0, 0, 0, 0.36) !important;
 }
 
 body.theme-liquid-glass.album-ambient-active .sidebar,
 body.theme-liquid-glass.album-ambient-active .main-container,
 body.theme-liquid-glass.album-ambient-active .right-drawer {
-  background: linear-gradient(155deg,
-    rgba(var(--album-accent-rgb), 0.08) 0%,
-    rgba(255, 255, 255, 0.05) 28%,
-    rgba(12, 14, 22, 0.36) 65%,
+  background: linear-gradient(145deg,
+    rgba(var(--album-accent-rgb), 0.10) 0%,
+    rgba(255, 255, 255, 0.06) 26%,
+    rgba(12, 14, 24, 0.18) 64%,
     rgba(var(--album-rgb-2), 0.12) 100%) !important;
-  border-color: rgba(var(--album-accent-rgb), 0.22) !important;
+  border-color: rgba(var(--album-accent-rgb), 0.30) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(var(--album-accent-rgb), 0.10),
-    0 20px 50px rgba(0, 0, 0, 0.36) !important;
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(var(--album-accent-rgb), 0.14),
+    0 20px 54px rgba(0, 0, 0, 0.34) !important;
 }
 
 body.theme-liquid-glass .player-bar,
 body.theme-liquid-glass .mobile-mini-player,
 body.theme-liquid-glass .mobile-bottom-nav {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 16, 24, 0.58) 100%) !important;
-  backdrop-filter: blur(42px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(42px) saturate(190%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(14, 16, 24, 0.36) 100%) !important;
+  backdrop-filter: blur(24px) saturate(195%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(195%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.20) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 14px 38px rgba(0, 0, 0, 0.42) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 14px 36px rgba(0, 0, 0, 0.36) !important;
 }
 
 body.theme-liquid-glass.album-ambient-active .player-bar,
@@ -5004,196 +5030,6 @@ body.theme-liquid-glass .modal-fx-box {
     0 24px 64px rgba(0, 0, 0, 0.5) !important;
 }
 
-/* ---- DOFF PUTIH (Misty Dusty Off-White / Embun Debu) ---- */
-body.theme-doff-white {
-  --bg-base: #d6d8dd;
-  --bg-dark: #cfd2d8;
-  --bg-surface: #e2e4e8;
-  --bg-surface-hover: #d1d4da;
-  --bg-elevated: #cacdd4;
-  --bg-glass: rgba(214, 216, 221, 0.88);
-
-  --accent-primary: #1c1e24;
-  --accent-secondary: #343842;
-  --accent-cyan: #1c1e24;
-  --accent-gradient: #1c1e24;
-  --accent-gradient-hover: #343842;
-  --accent-glow: rgba(28, 30, 36, 0.14);
-
-  --text-primary: #1c1e24;
-  --text-secondary: #50545e;
-  --text-muted: #767b87;
-  --text-subtle: #a7acb7;
-
-  --border-color: rgba(28, 30, 36, 0.08);
-  --border-light: rgba(28, 30, 36, 0.14);
-  --border-strong: rgba(28, 30, 36, 0.24);
-}
-
-body.theme-doff-white,
-body.theme-doff-white .spotify-layout {
-  background: #cfd2d8 !important;
-  color: var(--text-primary);
-}
-
-body.theme-doff-white .sidebar {
-  background: #d5d8de !important;
-  border-right: 1px solid rgba(28, 30, 36, 0.08);
-}
-
-body.theme-doff-white .brand-name {
-  background: none;
-  -webkit-text-fill-color: #1c1e24;
-  color: #1c1e24;
-}
-
-body.theme-doff-white .main-container {
-  background:
-    radial-gradient(ellipse 85% 42% at 50% 0%, rgba(var(--album-rgb-1), 0.12) 0%, transparent 72%),
-    linear-gradient(180deg, #dfe1e6 0%, #d8dadf 280px, #d3d6dc 100%) !important;
-  border: 1px solid rgba(28, 30, 36, 0.07);
-}
-
-body.theme-doff-white .top-header {
-  background: rgba(223, 225, 230, 0.84) !important;
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(28, 30, 36, 0.07);
-}
-
-body.theme-doff-white .topbar-search input {
-  background: #c8cbd2 !important;
-  color: #1c1e24 !important;
-  border-color: rgba(28, 30, 36, 0.09);
-}
-
-body.theme-doff-white .topbar-search input::placeholder {
-  color: #676c78;
-}
-
-body.theme-doff-white .topbar-search input:focus {
-  background: #e4e6ea !important;
-  border-color: #1c1e24;
-}
-
-body.theme-doff-white .music-card,
-body.theme-doff-white .sidebar-engine-box,
-body.theme-doff-white .soundcard-box,
-body.theme-doff-white .soundcard-art-card,
-body.theme-doff-white .soundcard-tuning-box,
-body.theme-doff-white .soundcard-upnext-box,
-body.theme-doff-white .modal-box,
-body.theme-doff-white .modal-fx-box,
-body.theme-doff-white .fx-toggles-list {
-  background: #e2e4e8 !important;
-  border: 1px solid rgba(28, 30, 36, 0.08) !important;
-  box-shadow: 0 2px 8px rgba(20, 22, 28, 0.05) !important;
-}
-
-body.theme-doff-white .music-card:hover,
-body.theme-doff-white .track-row:hover {
-  background: #cdd0d7 !important;
-}
-
-body.theme-doff-white .card-thumb-wrap,
-body.theme-doff-white .playlist-cover-large,
-body.theme-doff-white .player-thumb-wrapper {
-  background: #c9ccd3 !important;
-  box-shadow: 0 4px 12px rgba(20, 22, 28, 0.09);
-}
-
-body.theme-doff-white .player-bar,
-body.theme-doff-white .right-drawer,
-body.theme-doff-white .mobile-mini-player,
-body.theme-doff-white .mobile-bottom-nav {
-  background: #d8dbe0 !important;
-  border-color: rgba(28, 30, 36, 0.09) !important;
-  color: #1c1e24;
-}
-
-body.theme-doff-white .btn-play-primary,
-body.theme-doff-white .nav-item.active,
-body.theme-doff-white .engine-btn.active,
-body.theme-doff-white .fx-preset-chip.active,
-body.theme-doff-white .eq-preset-btn.active,
-body.theme-doff-white .fx-tab-btn.active,
-body.theme-doff-white .fx-theme-opt.active,
-body.theme-doff-white .btn-link-fx.active {
-  background: #1c1e24 !important;
-  color: #e6e8ec !important;
-  border-color: #1c1e24 !important;
-}
-
-body.theme-doff-white .btn-play-primary svg,
-body.theme-doff-white .nav-item.active svg {
-  fill: #e6e8ec !important;
-}
-
-body.theme-doff-white .btn-circle,
-body.theme-doff-white .btn-theme-pill,
-body.theme-doff-white .eq-preset-btn,
-body.theme-doff-white .sleep-opt-btn,
-body.theme-doff-white .fx-preset-chip,
-body.theme-doff-white .btn-secondary-sm,
-body.theme-doff-white .btn-link-fx {
-  background: #cbced5 !important;
-  color: #1c1e24 !important;
-  border-color: rgba(28, 30, 36, 0.09) !important;
-}
-
-body.theme-doff-white .fx-theme-segmented {
-  background: #c8cbd2;
-}
-
-body.theme-doff-white .fx-val-badge {
-  background: #c8cbd2;
-  color: #1c1e24;
-}
-
-body.theme-doff-white .progress-bar-bg,
-body.theme-doff-white .volume-bar-container {
-  background: rgba(28, 30, 36, 0.14) !important;
-}
-
-body.theme-doff-white .progress-bar-fill,
-body.theme-doff-white .volume-bar-fill,
-body.theme-doff-white .progress-handle {
-  background: #1c1e24 !important;
-}
-
-body.theme-doff-white .toast {
-  background: #1c1e24 !important;
-  color: #e6e8ec !important;
-}
-
-/* Lyrics inside normal drawer in Doff Putih */
-body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line {
-  color: rgba(28, 30, 36, 0.42);
-}
-
-body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.past {
-  color: rgba(28, 30, 36, 0.30);
-}
-
-body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line:hover {
-  color: rgba(28, 30, 36, 0.9);
-  background: rgba(28, 30, 36, 0.06);
-}
-
-body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.active {
-  color: #16181d !important;
-  text-shadow: none;
-}
-
-body.theme-doff-white .right-drawer:not(.apple-zoom) .lyric-line.plain {
-  color: rgba(28, 30, 36, 0.86);
-}
-
-body.theme-doff-white .fx-control-row input[type="range"],
-body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
-  accent-color: #1c1e24;
-}
-
-
 /* ============================================================
    DYNAMIC ALBUM COLOR ENGINE SYNC (Visualizer, EQ, Progress, Badges)
    ============================================================ */
@@ -5201,7 +5037,7 @@ body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
   --album-accent-rgb: 255, 255, 255;
 }
 
-/* Theme Segmented Grid for 6 Themes */
+/* Theme Segmented Grid for 5 Themes */
 .fx-theme-segmented {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5211,12 +5047,30 @@ body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
 }
 
 .fx-theme-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   text-align: center;
   white-space: nowrap;
   padding: 7px 6px !important;
   font-size: 11.5px !important;
   border-radius: 8px !important;
 }
+
+.theme-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.theme-dot.dot-default { background: linear-gradient(135deg, #27272a, #09090b); }
+.theme-dot.dot-oled { background: #000000; border-color: rgba(255, 255, 255, 0.6); }
+.theme-dot.dot-glass { background: linear-gradient(135deg, #6366f1, #38bdf8); }
+.theme-dot.dot-material { background: linear-gradient(135deg, #D0BCFF, #4F378B); }
+.theme-dot.dot-comic { background: linear-gradient(135deg, #FFD600, #FF3B5C); border-color: #111111; }
+.theme-dot.dot-custom { background: conic-gradient(from 0deg, #38bdf8, #a855f7, #f43f5e, #38bdf8); }
 
 /* Repeat One Badge Positioning on Fullscreen & Zoom Controls */
 .zoom-ctrl-btn,
@@ -5245,156 +5099,757 @@ body.theme-doff-white .fx-toggle-item input[type="checkbox"] {
 }
 
 /* Sync Audio & UI Engines with Currently Playing Music Color */
-body.album-ambient-active:not(.theme-doff-white) .progress-bar-fill,
-body.album-ambient-active:not(.theme-doff-white) .fs-progress-fill,
-body.album-ambient-active:not(.theme-doff-white) .mini-progress-bar {
+body.album-ambient-active:not(.theme-comic) .progress-bar-fill,
+body.album-ambient-active:not(.theme-comic) .fs-progress-fill,
+body.album-ambient-active:not(.theme-comic) .mini-progress-bar {
   background: rgb(var(--album-accent-rgb)) !important;
   box-shadow: 0 0 10px rgba(var(--album-accent-rgb), 0.45);
 }
 
-body.album-ambient-active:not(.theme-doff-white) .progress-handle,
-body.album-ambient-active:not(.theme-doff-white) .fs-progress-thumb {
+body.album-ambient-active:not(.theme-comic) .progress-handle,
+body.album-ambient-active:not(.theme-comic) .fs-progress-thumb {
   background: rgb(var(--album-accent-rgb)) !important;
   box-shadow: 0 0 8px rgba(var(--album-accent-rgb), 0.65);
 }
 
-body.album-ambient-active:not(.theme-doff-white) .btn-player-ctrl.active,
-body.album-ambient-active:not(.theme-doff-white) .fs-ctrl-btn.active,
-body.album-ambient-active:not(.theme-doff-white) .zoom-ctrl-btn.active {
+body.album-ambient-active:not(.theme-comic) .btn-player-ctrl.active,
+body.album-ambient-active:not(.theme-comic) .fs-ctrl-btn.active,
+body.album-ambient-active:not(.theme-comic) .zoom-ctrl-btn.active {
   color: rgb(var(--album-accent-rgb)) !important;
 }
 
-body.album-ambient-active:not(.theme-doff-white) .soundcard-pulse-dot {
+body.album-ambient-active:not(.theme-comic) .soundcard-pulse-dot {
   background: rgb(var(--album-accent-rgb)) !important;
   box-shadow: 0 0 8px rgba(var(--album-accent-rgb), 0.75) !important;
 }
 
-body.album-ambient-active:not(.theme-doff-white) .soundcard-box,
-body.album-ambient-active:not(.theme-doff-white) .mobile-soundcard-widget {
+body.album-ambient-active:not(.theme-comic) .soundcard-box,
+body.album-ambient-active:not(.theme-comic) .mobile-soundcard-widget {
   border-color: rgba(var(--album-accent-rgb), 0.24) !important;
   box-shadow: inset 0 1px 0 rgba(var(--album-accent-rgb), 0.14), 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
-body.album-ambient-active:not(.theme-doff-white) .soundcard-meter-fill {
-  background: linear-gradient(90deg, rgba(var(--album-rgb-2), 0.9), rgb(var(--album-accent-rgb))) !important;
-}
-
-body.album-ambient-active:not(.theme-doff-white) .fx-control-row input[type="range"],
-body.album-ambient-active:not(.theme-doff-white) .fx-toggle-item input[type="checkbox"],
-body.album-ambient-active:not(.theme-doff-white) .eq-slider {
+body.album-ambient-active:not(.theme-comic) .fx-control-row input[type="range"],
+body.album-ambient-active:not(.theme-comic) .fx-toggle-item input[type="checkbox"] {
   accent-color: rgb(var(--album-accent-rgb));
 }
 
-body.album-ambient-active:not(.theme-doff-white) .engine-pill.active,
-body.album-ambient-active:not(.theme-doff-white) .fx-preset-chip.active,
-body.album-ambient-active:not(.theme-doff-white) .eq-preset-btn.active,
-body.album-ambient-active:not(.theme-doff-white) .genre-chip.active {
-  background: rgba(var(--album-accent-rgb), 0.18) !important;
+body.album-ambient-active:not(.theme-comic) .engine-tab.active,
+body.album-ambient-active:not(.theme-comic) .fx-preset-chip.active,
+body.album-ambient-active:not(.theme-comic) .eq-preset-btn.active,
+body.album-ambient-active:not(.theme-comic) .chip.active {
+  background: rgba(var(--album-accent-rgb), 0.22) !important;
   border-color: rgba(var(--album-accent-rgb), 0.55) !important;
   color: rgb(var(--album-accent-rgb)) !important;
 }
 
-body.album-ambient-active:not(.theme-doff-white) .player-mini-vis span {
+body.album-ambient-active:not(.theme-comic) .player-mini-vis span {
   background: rgb(var(--album-accent-rgb)) !important;
 }
 
 /* ============================================================
-   THEME 4: TRUE OLED BLACK
+   THEME 2: TRUE OLED BLACK (Pure #000000 Zero-Power Canvas)
    ============================================================ */
 body.theme-oled-black {
   --bg-dark: #000000;
-  --bg-surface: #070709;
-  --bg-surface-hover: #101014;
-  --bg-glass: rgba(0, 0, 0, 0.94);
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-light: rgba(255, 255, 255, 0.14);
+  --bg-surface: #040406;
+  --bg-surface-hover: #0d0d11;
+  --bg-elevated: #0a0a0e;
+  --bg-glass: rgba(0, 0, 0, 0.96);
+  --border-color: rgba(255, 255, 255, 0.06);
+  --border-light: rgba(255, 255, 255, 0.12);
 }
 
+body.theme-oled-black .spotify-layout,
 body.theme-oled-black .sidebar,
 body.theme-oled-black .right-drawer,
 body.theme-oled-black .player-bar,
-body.theme-oled-black .main-content {
-  background-color: #000000;
+body.theme-oled-black .main-container,
+body.theme-oled-black .topbar {
+  background: #000000 !important;
+  background-image: none !important;
 }
 
 body.theme-oled-black .music-card,
 body.theme-oled-black .chart-row,
-body.theme-oled-black .soundcard-box {
-  background: #060608;
+body.theme-oled-black .soundcard-box,
+body.theme-oled-black .soundcard-tuning-box,
+body.theme-oled-black .for-you-album-card,
+body.theme-oled-black .stat-pill {
+  background: #050507;
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 /* ============================================================
-   THEME 5: WARM VINYL (Analog Studio Espresso & Brass)
+   THEME 4: MATERIAL YOU (Material Design 3 Tonal Dark)
    ============================================================ */
-body.theme-warm-vinyl {
-  --bg-dark: #110e0c;
-  --bg-surface: #1b1613;
-  --bg-surface-hover: #251e19;
-  --bg-glass: rgba(20, 16, 13, 0.9);
-  --accent-primary: #e8c38a;
-  --accent-secondary: #d4a66a;
-  --accent-gradient: #e8c38a;
-  --text-primary: #f6efe6;
-  --text-secondary: #b9aa99;
-  --text-muted: #7f7061;
-  --border-color: rgba(232, 195, 138, 0.1);
-  --border-light: rgba(232, 195, 138, 0.18);
+body.theme-material {
+  --md-primary: #D0BCFF;
+  --md-on-primary: #381E72;
+  --md-primary-container: #4F378B;
+  --md-on-primary-container: #EADDFF;
+  --md-secondary-container: #4A4458;
+  --md-on-secondary-container: #E8DEF8;
+  --md-tertiary: #EFB8C8;
+  --md-surface: #141218;
+  --md-surface-container-low: #1D1B20;
+  --md-surface-container: #211F26;
+  --md-surface-container-high: #2B2930;
+  --md-surface-container-highest: #36343B;
+  --md-outline: rgba(147, 143, 153, 0.28);
+
+  --bg-base: #141218;
+  --bg-dark: #141218;
+  --bg-surface: #211F26;
+  --bg-surface-hover: #2B2930;
+  --bg-elevated: #2B2930;
+  --bg-glass: rgba(29, 27, 32, 0.92);
+
+  --accent-primary: #D0BCFF;
+  --accent-secondary: #CCC2DC;
+  --accent-cyan: #D0BCFF;
+  --accent-gradient: #D0BCFF;
+  --accent-gradient-hover: #EADDFF;
+  --accent-glow: rgba(208, 188, 255, 0.25);
+
+  --text-primary: #E6E0E9;
+  --text-secondary: #CAC4D0;
+  --text-muted: #938F99;
+  --text-subtle: #49454F;
+
+  --border-color: rgba(202, 196, 208, 0.12);
+  --border-light: rgba(202, 196, 208, 0.2);
 }
 
-body.theme-warm-vinyl .main-content {
+body.theme-material,
+body.theme-material .spotify-layout {
+  background: var(--md-surface) !important;
+  color: var(--text-primary);
+}
+
+body.theme-material .sidebar {
+  background: var(--md-surface-container-low) !important;
+  border-right: none !important;
+  margin: 8px 0 0 8px;
+  border-radius: 24px 24px 0 0;
+}
+
+body.theme-material .brand-name {
+  background: linear-gradient(135deg, #D0BCFF, #EFB8C8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+body.theme-material .nav-item {
+  border-radius: 9999px;
+  padding: 11px 16px;
+}
+
+body.theme-material .nav-item.active {
+  background: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  box-shadow: none !important;
+}
+
+body.theme-material .nav-item.active svg {
+  fill: var(--md-on-secondary-container) !important;
+}
+
+body.theme-material .main-container {
   background:
-    radial-gradient(ellipse 75% 45% at 20% 0%, rgba(232, 195, 138, 0.07) 0%, transparent 65%),
-    radial-gradient(ellipse 60% 45% at 85% 90%, rgba(168, 98, 56, 0.08) 0%, transparent 65%),
-    #110e0c;
+    radial-gradient(ellipse 80% 45% at 25% 0%, rgba(208, 188, 255, 0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 65% 42% at 85% 15%, rgba(239, 184, 200, 0.09) 0%, transparent 65%),
+    var(--md-surface-container-low);
+  border-radius: 24px 24px 0 0;
+  margin: 8px 8px 0 8px;
 }
 
-body.theme-warm-vinyl .music-card,
-body.theme-warm-vinyl .chart-row {
-  background: rgba(29, 23, 19, 0.85);
-  border: 1px solid rgba(232, 195, 138, 0.09);
+/* Material You Monet Dynamic Album Harmonization */
+body.theme-material.album-ambient-active .main-container {
+  background:
+    radial-gradient(ellipse 85% 50% at 22% 0%, rgba(var(--album-accent-rgb), 0.26) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 45% at 85% 20%, rgba(var(--album-rgb-2), 0.20) 0%, transparent 65%),
+    var(--md-surface-container-low) !important;
+}
+
+body.theme-material.album-ambient-active .for-you-album-card {
+  background: linear-gradient(145deg, rgba(var(--album-rgb-1), 0.20) 0%, var(--md-surface-container) 100%) !important;
+  border-color: rgba(var(--album-accent-rgb), 0.25) !important;
+}
+
+body.theme-material.album-ambient-active .player-bar {
+  background: linear-gradient(90deg, rgba(var(--album-rgb-1), 0.16) 0%, var(--md-surface-container) 50%, rgba(var(--album-rgb-2), 0.14) 100%) !important;
+  border-top-color: rgba(var(--album-accent-rgb), 0.28) !important;
+}
+
+body.theme-material.album-ambient-active .right-drawer {
+  background: linear-gradient(180deg, rgba(var(--album-rgb-1), 0.18) 0%, var(--md-surface-container) 320px) !important;
+}
+
+body.theme-material.album-ambient-active .progress-bar-fill,
+body.theme-material.album-ambient-active .fs-progress-fill,
+body.theme-material.album-ambient-active .mini-progress-bar,
+body.theme-material.album-ambient-active .progress-handle,
+body.theme-material.album-ambient-active .fs-progress-thumb {
+  background: rgb(var(--album-accent-rgb)) !important;
+}
+
+body.theme-material .topbar {
+  background: rgba(29, 27, 32, 0.88) !important;
+  border-bottom: 1px solid rgba(202, 196, 208, 0.08);
+}
+
+body.theme-material .topbar-search input {
+  background: var(--md-surface-container-highest) !important;
+  border-color: transparent !important;
+  color: var(--text-primary);
+  border-radius: 9999px;
+}
+
+body.theme-material .topbar-search input:focus {
+  background: #3F3D46 !important;
+  border-color: var(--md-primary) !important;
+  box-shadow: 0 0 0 2px rgba(208, 188, 255, 0.22);
+}
+
+body.theme-material .btn-play-primary,
+body.theme-material .btn-play-main,
+body.theme-material .fs-play-btn {
+  background: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(208, 188, 255, 0.2) !important;
+}
+
+body.theme-material .btn-play-primary svg,
+body.theme-material .btn-play-main svg,
+body.theme-material .fs-play-btn svg {
+  fill: var(--md-on-primary) !important;
+}
+
+body.theme-material .btn-secondary,
+body.theme-material .btn-circle,
+body.theme-material .btn-theme-pill,
+body.theme-material .btn-shelf-play {
+  background: var(--md-surface-container-high) !important;
+  color: var(--md-on-secondary-container) !important;
+  border-color: transparent !important;
+}
+
+body.theme-material .btn-theme-pill.active,
+body.theme-material .chip.active,
+body.theme-material .engine-btn.active,
+body.theme-material .engine-tab.active,
+body.theme-material .eq-pill.active,
+body.theme-material .fx-preset-chip.active,
+body.theme-material .eq-preset-btn.active,
+body.theme-material .fx-tab-btn.active,
+body.theme-material .fx-theme-opt.active {
+  background: var(--md-primary-container) !important;
+  color: var(--md-on-primary-container) !important;
+  border-color: transparent !important;
+}
+
+body.theme-material .music-card,
+body.theme-material .for-you-album-card,
+body.theme-material .soundcard-box,
+body.theme-material .soundcard-tuning-box,
+body.theme-material .sidebar-engine-box,
+body.theme-material .stat-pill {
+  background: var(--md-surface-container) !important;
+  border: 1px solid rgba(202, 196, 208, 0.08) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+body.theme-material .music-card:hover,
+body.theme-material .chart-row:hover {
+  background: var(--md-surface-container-high) !important;
+}
+
+body.theme-material .card-thumb-wrap,
+body.theme-material .playlist-cover-large,
+body.theme-material .for-you-mosaic {
+  border-radius: 16px !important;
+}
+
+body.theme-material .chart-row,
+body.theme-material .track-row {
+  border-radius: 14px;
+}
+
+body.theme-material .track-row.active,
+body.theme-material .chart-row.active {
+  background: rgba(208, 188, 255, 0.14) !important;
+  border-left-color: var(--md-primary) !important;
+}
+
+body.theme-material .player-bar,
+body.theme-material .right-drawer {
+  background: var(--md-surface-container) !important;
+  border-color: rgba(202, 196, 208, 0.1) !important;
+}
+
+body.theme-material .modal-box,
+body.theme-material .modal-fx-box,
+body.theme-material .ios-install-card {
+  background: var(--md-surface-container-high) !important;
+  border: 1px solid rgba(202, 196, 208, 0.14) !important;
+  border-radius: 28px !important;
+}
+
+body.theme-material .progress-bar-fill,
+body.theme-material .volume-bar-fill,
+body.theme-material .progress-handle,
+body.theme-material .fs-progress-fill,
+body.theme-material .fs-progress-thumb,
+body.theme-material .mini-progress-bar {
+  background: var(--md-primary) !important;
+}
+
+/* Material You Expressive Vertical Capsule Scrubber Thumb */
+body.theme-material .progress-handle,
+body.theme-material .fs-progress-thumb {
+  width: 4px !important;
+  height: 16px !important;
+  border-radius: 999px !important;
+  opacity: 1 !important;
+  box-shadow: 0 0 8px rgba(208, 188, 255, 0.45) !important;
+}
+
+body.theme-material .progress-bar-bg,
+body.theme-material .fs-progress-bg {
+  overflow: visible;
+  background: rgba(208, 188, 255, 0.22) !important;
+}
+
+/* Material You Squiggly / Wavy Animated Progress Bar (Active while music is playing) */
+@keyframes materialSquiggleFlow {
+  0% {
+    -webkit-mask-position: 0px 0px;
+    mask-position: 0px 0px;
+  }
+  100% {
+    -webkit-mask-position: 24px 0px;
+    mask-position: 24px 0px;
+  }
+}
+
+body.theme-material.music-playing .progress-bar-fill,
+body.theme-material.music-playing .fs-progress-fill {
+  position: relative;
+  top: -3px;
+  height: 10px !important;
+  border-radius: 0 !important;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5 Q 3 1, 6 5 T 12 5 T 18 5 T 24 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 5 Q 3 1, 6 5 T 12 5 T 18 5 T 24 5' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 24px 10px;
+  mask-size: 24px 10px;
+  animation: materialSquiggleFlow 0.75s linear infinite;
+}
+
+body.theme-material.music-playing .mini-progress-bar {
+  height: 6px !important;
+  border-radius: 0 !important;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='6' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q 2.5 0.5, 5 3 T 10 3 T 15 3 T 20 3' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='6' viewBox='0 0 20 6'%3E%3Cpath d='M0 3 Q 2.5 0.5, 5 3 T 10 3 T 15 3 T 20 3' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-size: 20px 6px;
+  mask-size: 20px 6px;
+  animation: materialSquiggleFlow 0.75s linear infinite;
+}
+
+body.theme-material.music-playing .mobile-mini-player {
+  overflow: visible;
+}
+
+body.theme-material .toast {
+  background: #E6E0E9 !important;
+  color: #1D1B20 !important;
+  border: none !important;
 }
 
 /* ============================================================
-   THEME 6: AURORA BOREALIS (Arctic Midnight & Frosted Emerald)
+   THEME 5: KOMIK POP-ART (Ink Borders, Halftone Dots & Bold Shadows)
    ============================================================ */
-body.theme-aurora {
-  --bg-dark: #071016;
-  --bg-surface: rgba(15, 30, 42, 0.78);
-  --bg-surface-hover: rgba(22, 44, 60, 0.88);
-  --bg-glass: rgba(8, 18, 26, 0.84);
-  --accent-primary: #7be0d6;
-  --accent-secondary: #98b8ff;
-  --accent-gradient: #7be0d6;
-  --text-primary: #eef8fb;
-  --text-secondary: #9db8c7;
-  --text-muted: #658394;
-  --border-color: rgba(123, 224, 214, 0.11);
-  --border-light: rgba(123, 224, 214, 0.2);
+body.theme-comic {
+  --comic-paper: #FFFDF5;
+  --comic-cream: #F6F0DC;
+  --comic-ink: #111111;
+  --comic-yellow: #FFD600;
+  --comic-red: #FF3B5C;
+  --comic-cyan: #00D2FF;
+  --comic-purple: #8B5CF6;
+
+  --bg-base: #F6F0DC;
+  --bg-dark: #F6F0DC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #FFF3B0;
+  --bg-elevated: #FFFFFF;
+  --bg-glass: rgba(255, 253, 245, 0.96);
+
+  --accent-primary: #FFD600;
+  --accent-secondary: #FF3B5C;
+  --accent-cyan: #00D2FF;
+  --accent-gradient: #FF3B5C;
+  --accent-gradient-hover: #E11D48;
+  --accent-glow: rgba(17, 17, 17, 0.2);
+
+  --text-primary: #111111;
+  --text-secondary: #373737;
+  --text-muted: #5C5C5C;
+  --text-subtle: #9A9A9A;
+
+  --border-color: #111111;
+  --border-light: #111111;
+  --border-strong: #111111;
 }
 
-body.theme-aurora .main-content {
-  background:
-    radial-gradient(ellipse 70% 50% at 15% 8%, rgba(45, 212, 191, 0.14) 0%, transparent 62%),
-    radial-gradient(ellipse 65% 50% at 85% 18%, rgba(99, 102, 241, 0.14) 0%, transparent 64%),
-    radial-gradient(ellipse 60% 45% at 50% 90%, rgba(var(--album-rgb-1), 0.18) 0%, transparent 70%),
-    #071016;
+body.theme-comic,
+body.theme-comic .spotify-layout {
+  background: var(--comic-cream) !important;
+  color: var(--comic-ink);
 }
 
-body.theme-aurora .sidebar,
-body.theme-aurora .right-drawer,
-body.theme-aurora .player-bar {
-  background: rgba(8, 17, 24, 0.78) !important;
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+body.theme-comic .sidebar {
+  background: #FFFFFF !important;
+  border-right: 3px solid var(--comic-ink) !important;
 }
 
-body.theme-aurora .music-card,
-body.theme-aurora .chart-row,
-body.theme-aurora .soundcard-box {
-  background: rgba(13, 27, 37, 0.65);
-  border: 1px solid rgba(123, 224, 214, 0.11);
-  backdrop-filter: blur(12px);
+body.theme-comic .brand-name {
+  background: none;
+  -webkit-text-fill-color: var(--comic-ink);
+  color: var(--comic-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-shadow: 2px 2px 0 var(--comic-yellow);
+}
+
+body.theme-comic .brand-icon-gif {
+  border: 2.5px solid var(--comic-ink);
+  box-shadow: 3px 3px 0 var(--comic-ink);
+}
+
+body.theme-comic .nav-item {
+  color: var(--comic-ink);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+body.theme-comic .nav-item:hover {
+  background: #FFF3B0;
+  border-color: var(--comic-ink);
+}
+
+body.theme-comic .nav-item.active {
+  background: var(--comic-yellow) !important;
+  color: var(--comic-ink) !important;
+  border: 2px solid var(--comic-ink) !important;
+  box-shadow: 3px 3px 0 var(--comic-ink) !important;
+}
+
+body.theme-comic .nav-item .icon.filled-accent {
+  fill: var(--comic-red);
+}
+
+body.theme-comic .main-container {
+  background-color: var(--comic-paper) !important;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.08) 1.3px, transparent 1.3px) !important;
+  background-size: 14px 14px !important;
+  border-top: 3px solid var(--comic-ink);
+  border-left: 3px solid var(--comic-ink);
+  border-right: 3px solid var(--comic-ink);
+  margin: 8px 8px 0 8px;
+  border-radius: 16px 16px 0 0;
+}
+
+body.theme-comic .topbar {
+  background: #FFFFFF !important;
+  border-bottom: 3px solid var(--comic-ink) !important;
+}
+
+body.theme-comic .topbar-search input {
+  background: #FFFDF5 !important;
+  color: var(--comic-ink) !important;
+  border: 2.5px solid var(--comic-ink) !important;
+  box-shadow: 3px 3px 0 var(--comic-ink);
+  font-weight: 600;
+}
+
+body.theme-comic .topbar-search input::placeholder {
+  color: #666666;
+}
+
+body.theme-comic .topbar-search input:focus {
+  background: #FFFBE6 !important;
+  box-shadow: 4px 4px 0 var(--comic-red);
+}
+
+body.theme-comic .music-card,
+body.theme-comic .chart-row,
+body.theme-comic .for-you-album-card,
+body.theme-comic .sidebar-engine-box,
+body.theme-comic .soundcard-box,
+body.theme-comic .soundcard-tuning-box,
+body.theme-comic .upnext-preview-card,
+body.theme-comic .modal-box,
+body.theme-comic .modal-fx-box,
+body.theme-comic .fx-toggles-list,
+body.theme-comic .stat-pill,
+body.theme-comic .liked-big-card {
+  background: #FFFFFF !important;
+  border: 2.5px solid var(--comic-ink) !important;
+  border-radius: 12px !important;
+  box-shadow: 4px 4px 0 var(--comic-ink) !important;
+  color: var(--comic-ink);
+}
+
+body.theme-comic .liked-big-card {
+  background: linear-gradient(135deg, #FFD600 0%, #FFE866 100%) !important;
+}
+body.theme-comic .liked-big-card p {
+  color: var(--comic-ink);
+}
+body.theme-comic .liked-heart-bg svg {
+  fill: var(--comic-red);
+  stroke: var(--comic-ink);
+  stroke-width: 1.5px;
+}
+
+body.theme-comic .music-card:hover,
+body.theme-comic .chart-row:hover {
+  background: #FFF9D6 !important;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--comic-ink) !important;
+}
+
+body.theme-comic .card-thumb-wrap,
+body.theme-comic .chart-thumb-wrap,
+body.theme-comic .playlist-cover-large,
+body.theme-comic .player-thumb-wrapper,
+body.theme-comic .for-you-mosaic,
+body.theme-comic .soundcard-art-wrap {
+  border: 2px solid var(--comic-ink) !important;
+  background: #F6F0DC !important;
+  box-shadow: 3px 3px 0 var(--comic-ink) !important;
+}
+
+body.theme-comic .chart-rank.top3 {
+  background: var(--comic-yellow);
+  border: 2px solid var(--comic-ink);
+  border-radius: 6px;
+  padding: 2px 0;
+  color: var(--comic-ink);
+}
+
+body.theme-comic .btn-play-primary,
+body.theme-comic .btn-play-main,
+body.theme-comic .fs-play-btn,
+body.theme-comic .btn-modal-confirm,
+body.theme-comic .card-play-btn {
+  background: var(--comic-yellow) !important;
+  color: var(--comic-ink) !important;
+  border: 2.5px solid var(--comic-ink) !important;
+  box-shadow: 3px 3px 0 var(--comic-ink) !important;
+  font-weight: 800;
+}
+
+body.theme-comic .btn-play-primary svg,
+body.theme-comic .btn-play-main svg,
+body.theme-comic .fs-play-btn svg,
+body.theme-comic .card-play-btn svg {
+  fill: var(--comic-ink) !important;
+}
+
+body.theme-comic .btn-secondary,
+body.theme-comic .btn-circle,
+body.theme-comic .btn-round,
+body.theme-comic .btn-theme-pill,
+body.theme-comic .btn-shelf-play,
+body.theme-comic .chip,
+body.theme-comic .eq-pill,
+body.theme-comic .eq-preset-btn,
+body.theme-comic .sleep-opt-btn,
+body.theme-comic .fx-preset-chip,
+body.theme-comic .btn-secondary-sm,
+body.theme-comic .btn-link-fx,
+body.theme-comic .mobile-connect-pill,
+body.theme-comic .active-engine-badge,
+body.theme-comic .btn-quick-tool {
+  background: #FFFFFF !important;
+  color: var(--comic-ink) !important;
+  border: 2px solid var(--comic-ink) !important;
+  box-shadow: 2px 2px 0 var(--comic-ink) !important;
+}
+
+body.theme-comic .badge-dot {
+  background: var(--comic-red);
+  box-shadow: none;
+}
+
+body.theme-comic .chip.active,
+body.theme-comic .btn-theme-pill.active,
+body.theme-comic .engine-btn.active,
+body.theme-comic .engine-tab.active,
+body.theme-comic .eq-pill.active,
+body.theme-comic .fx-preset-chip.active,
+body.theme-comic .eq-preset-btn.active,
+body.theme-comic .sleep-opt-btn.active,
+body.theme-comic .fx-tab-btn.active,
+body.theme-comic .fx-theme-opt.active,
+body.theme-comic .btn-link-fx.active {
+  background: var(--comic-red) !important;
+  color: #FFFFFF !important;
+  border: 2px solid var(--comic-ink) !important;
+  box-shadow: 2px 2px 0 var(--comic-ink) !important;
+}
+
+body.theme-comic .engine-toggle-group,
+body.theme-comic .search-engine-pill-group,
+body.theme-comic .fx-tabs,
+body.theme-comic .fx-theme-segmented,
+body.theme-comic .drawer-tabs {
+  background: var(--comic-cream) !important;
+  border: 2px solid var(--comic-ink) !important;
+}
+
+body.theme-comic .drawer-tab {
+  color: var(--comic-ink);
+}
+body.theme-comic .drawer-tab.active {
+  background: var(--comic-yellow) !important;
+  color: var(--comic-ink) !important;
+  border: 2px solid var(--comic-ink);
+}
+
+body.theme-comic .player-bar,
+body.theme-comic .right-drawer {
+  background: #FFFFFF !important;
+  border-color: var(--comic-ink) !important;
+  border-width: 3px !important;
+  color: var(--comic-ink);
+}
+
+body.theme-comic .track-row {
+  color: var(--comic-ink);
+  border: 2px solid transparent;
+}
+body.theme-comic .track-row:hover {
+  background: #FFF9D6 !important;
+  border-color: var(--comic-ink);
+}
+body.theme-comic .track-row.active {
+  background: #FFF3B0 !important;
+  border: 2px solid var(--comic-ink) !important;
+  box-shadow: 3px 3px 0 var(--comic-ink);
+}
+body.theme-comic .track-row.active .track-title-text {
+  color: var(--comic-red) !important;
+}
+
+body.theme-comic .btn-like.liked,
+body.theme-comic .btn-track-action.liked,
+body.theme-comic .soundcard-like-btn.liked,
+body.theme-comic .btn-fs-like.liked,
+body.theme-comic .mini-btn-like.liked {
+  color: var(--comic-red) !important;
+}
+
+body.theme-comic .progress-bar-bg,
+body.theme-comic .volume-bar-container,
+body.theme-comic .fs-progress-bg {
+  background: #E5DFC8 !important;
+  border: 1.5px solid var(--comic-ink);
+}
+
+body.theme-comic .progress-bar-fill,
+body.theme-comic .volume-bar-fill,
+body.theme-comic .fs-progress-fill,
+body.theme-comic .mini-progress-bar {
+  background: var(--comic-red) !important;
+}
+
+body.theme-comic .progress-handle,
+body.theme-comic .fs-progress-thumb {
+  background: var(--comic-yellow) !important;
+  border: 2px solid var(--comic-ink);
+}
+
+body.theme-comic .soundcard-canvas-container {
+  background: #FFFDF5 !important;
+  border: 2px solid var(--comic-ink) !important;
+}
+body.theme-comic .soundcard-live-tag,
+body.theme-comic .tuning-status,
+body.theme-comic .upnext-play-btn,
+body.theme-comic .upnext-play-btn svg {
+  color: var(--comic-ink) !important;
+  fill: var(--comic-ink) !important;
+}
+body.theme-comic .soundcard-pulse-dot {
+  background: var(--comic-red) !important;
+  box-shadow: none !important;
+  border: 1.5px solid var(--comic-ink);
+}
+
+body.theme-comic .right-drawer:not(.apple-zoom) .lyric-line {
+  color: rgba(17, 17, 17, 0.45);
+}
+body.theme-comic .right-drawer:not(.apple-zoom) .lyric-line.past {
+  color: rgba(17, 17, 17, 0.32);
+}
+body.theme-comic .right-drawer:not(.apple-zoom) .lyric-line:hover {
+  color: var(--comic-ink);
+  background: #FFF3B0;
+}
+body.theme-comic .right-drawer:not(.apple-zoom) .lyric-line.active {
+  color: var(--comic-ink) !important;
+  background: var(--comic-yellow);
+  border: 2px solid var(--comic-ink);
+  box-shadow: 3px 3px 0 var(--comic-ink);
+  text-shadow: none;
+}
+
+body.theme-comic .toast {
+  background: var(--comic-yellow) !important;
+  color: var(--comic-ink) !important;
+  border: 2.5px solid var(--comic-ink) !important;
+  box-shadow: 4px 4px 0 var(--comic-ink) !important;
+  font-weight: 800;
+}
+body.theme-comic .toast.toast-error {
+  background: var(--comic-red) !important;
+  color: #FFFFFF !important;
+}
+
+body.theme-comic .modal-box input[type="text"],
+body.theme-comic .modal-box input[type="url"] {
+  background: #FFFDF5 !important;
+  color: var(--comic-ink) !important;
+  border: 2px solid var(--comic-ink) !important;
+}
+
+body.theme-comic .fx-control-row input[type="range"],
+body.theme-comic .fx-toggle-item input[type="checkbox"] {
+  accent-color: var(--comic-red);
+}
+
+body.theme-comic .artist-link:hover {
+  color: var(--comic-red);
+}
+
+body.theme-comic .stat-pill strong,
+body.theme-comic .play-count-badge {
+  color: var(--comic-red);
+}
+body.theme-comic .play-count-badge {
+  background: var(--comic-yellow);
+  border: 1.5px solid var(--comic-ink);
+  color: var(--comic-ink);
 }
 
 
@@ -5413,7 +5868,7 @@ body.theme-aurora .soundcard-box {
 }
 
 /* Smooth Ambient Backdrop Aura behind Main Content when music plays */
-body.album-ambient-active:not(.theme-doff-white) .main-content {
+body.album-ambient-active:not(.theme-comic):not(.theme-oled-black) .main-container {
   position: relative;
   background-image:
     radial-gradient(ellipse 68% 46% at 24% 8%, rgba(var(--album-rgb-1), 0.22) 0%, transparent 66%),
@@ -5457,15 +5912,20 @@ body.album-ambient-active .fs-artwork-container {
   box-shadow: 0 16px 34px rgba(0, 0, 0, 0.34);
 }
 
-body.album-ambient-active:not(.theme-doff-white) .music-card:hover {
+body.album-ambient-active:not(.theme-comic) .music-card:hover {
   border-color: rgba(var(--album-accent-rgb), 0.28);
 }
 
-.music-card:hover .card-img-wrap img {
+.music-card.playing-card {
+  border-color: rgba(var(--album-accent-rgb), 0.45);
+  background: rgba(var(--album-accent-rgb), 0.08);
+}
+
+.music-card:hover .card-thumb-wrap img {
   transform: scale(1.045);
 }
 
-.card-img-wrap img {
+.card-thumb-wrap img {
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -5479,7 +5939,15 @@ body.album-ambient-active:not(.theme-doff-white) .music-card:hover {
   border-color: rgba(var(--album-accent-rgb), 0.26) !important;
 }
 
-body.album-ambient-active:not(.theme-doff-white) .track-row.active .track-title-text {
+body.album-ambient-active:not(.theme-comic) .track-row.active .track-title-text {
+  color: rgb(var(--album-accent-rgb));
+}
+
+.chart-row.active {
+  background: rgba(var(--album-accent-rgb), 0.12);
+  border: 1px solid rgba(var(--album-accent-rgb), 0.3);
+}
+body.album-ambient-active:not(.theme-comic) .chart-row.active .chart-title {
   color: rgb(var(--album-accent-rgb));
 }
 
@@ -5565,8 +6033,9 @@ button,
 .btn-secondary,
 .btn-player-ctrl,
 .btn-play-main,
-.genre-chip,
-.engine-pill,
+.chip,
+.engine-tab,
+.engine-btn,
 .fx-preset-chip,
 .eq-preset-btn,
 .fx-theme-opt,
@@ -5592,8 +6061,9 @@ button,
 button:active:not(:disabled),
 .btn-primary:active,
 .btn-secondary:active,
-.genre-chip:active,
-.engine-pill:active,
+.chip:active,
+.engine-tab:active,
+.engine-btn:active,
 .fx-preset-chip:active,
 .eq-preset-btn:active,
 .fx-theme-opt:active,
@@ -5766,4 +6236,570 @@ button:active:not(:disabled),
   background: rgba(var(--album-accent-rgb), 0.2);
   border-color: rgba(var(--album-accent-rgb), 0.55);
   color: rgb(var(--album-accent-rgb));
+}
+
+/* ============================================================
+   NEW FEATURES UI: THEME PICKER, FILTER BAR, RECENT SEARCHES, SLEEP COUNTDOWN
+   ============================================================ */
+.queue-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  color: #f87171 !important;
+}
+
+/* Playlist Inline Filter & Sort Bar */
+.playlist-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.playlist-filter-input-wrap {
+  position: relative;
+  flex: 1 1 220px;
+}
+
+.playlist-filter-input-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  fill: var(--text-muted);
+  pointer-events: none;
+}
+
+.playlist-filter-input-wrap input {
+  width: 100%;
+  height: 36px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  padding: 0 14px 0 36px;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.playlist-filter-input-wrap input:focus {
+  border-color: var(--accent-primary);
+}
+
+.playlist-sort-select {
+  height: 36px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+  padding: 0 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+body.theme-comic .playlist-filter-input-wrap input,
+body.theme-comic .playlist-sort-select {
+  background: #FFFFFF;
+  color: #111111;
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+
+/* Recent Searches */
+.search-recent-wrapper {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  width: 100%;
+}
+
+.search-recent-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.search-recent-clear {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-recent-clear:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.search-recent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.recent-search-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.recent-chip-text {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 10px 6px 13px;
+  cursor: pointer;
+}
+
+.recent-chip-text:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.recent-chip-del {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 6px 10px 6px 4px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.recent-chip-del:hover {
+  color: #f87171;
+}
+
+body.theme-comic .recent-search-chip {
+  background: #FFFFFF;
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0 #111111;
+}
+body.theme-comic .recent-chip-text {
+  color: #111111;
+}
+
+/* Sleep Timer Countdown Pill */
+.sleep-countdown-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 5px 14px;
+  border-radius: var(--radius-full);
+  background: rgba(var(--album-accent-rgb), 0.16);
+  border: 1px solid rgba(var(--album-accent-rgb), 0.4);
+  color: rgb(var(--album-accent-rgb));
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+body.theme-comic .sleep-countdown-pill {
+  background: #FFD600;
+  color: #111111;
+  border: 2px solid #111111;
+}
+
+/* Quick Theme Picker Modal */
+.modal-theme-box {
+  max-width: 480px;
+}
+
+.theme-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.theme-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-preview-card:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--border-light);
+}
+
+.theme-preview-card.active {
+  background: rgba(var(--album-accent-rgb), 0.15);
+  border-color: rgba(var(--album-accent-rgb), 0.65);
+  box-shadow: 0 0 0 1px rgba(var(--album-accent-rgb), 0.25);
+}
+
+.theme-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.swatch-default { background: linear-gradient(135deg, #1f1f29 0%, #09090d 100%); }
+.swatch-oled { background: #000000; border-color: rgba(255, 255, 255, 0.45); }
+.swatch-glass { background: linear-gradient(135deg, rgba(99, 102, 241, 0.8), rgba(56, 189, 248, 0.7)); }
+.swatch-material { background: linear-gradient(135deg, #D0BCFF 0%, #4F378B 55%, #141218 100%); }
+.swatch-comic { background: linear-gradient(135deg, #FFD600 0%, #FFFDF5 50%, #FF3B5C 100%); border: 2px solid #111111; }
+.swatch-custom { background: conic-gradient(from 45deg, #38bdf8, #818cf8, #f472b6, #34d399, #38bdf8); }
+
+/* ============================================================
+   THEME 6: CUSTOM WALLPAPER (Static Image/GIF & Live Video)
+   ============================================================ */
+:root {
+  --cw-blur: 18px;
+  --cw-opacity: 0.45;
+  --cw-brightness: 0.85;
+  --cw-saturate: 1.15;
+  --cw-radius: 18px;
+  --cw-accent: #38bdf8;
+  --cw-accent-rgb: 56, 189, 248;
+}
+
+.custom-wallpaper-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  background: radial-gradient(ellipse at 20% 20%, rgba(56, 189, 248, 0.25), transparent 55%),
+              radial-gradient(ellipse at 80% 80%, rgba(168, 85, 247, 0.25), transparent 55%),
+              #090a10;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+body.theme-custom .custom-wallpaper-stage {
+  opacity: 1;
+  visibility: visible;
+}
+
+.custom-wallpaper-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(var(--cw-brightness)) saturate(var(--cw-saturate));
+  transition: filter 0.2s ease;
+}
+
+.custom-wallpaper-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 35%, rgba(0, 0, 0, 0.45) 100%);
+}
+
+body.theme-custom,
+body.theme-custom .spotify-layout {
+  background: transparent !important;
+}
+
+body.theme-custom .sidebar,
+body.theme-custom .main-container,
+body.theme-custom .right-drawer {
+  position: relative;
+  z-index: 2;
+  background: rgba(10, 12, 20, var(--cw-opacity)) !important;
+  backdrop-filter: blur(var(--cw-blur)) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(var(--cw-blur)) saturate(175%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: var(--cw-radius) !important;
+}
+
+@media (min-width: 769px) {
+  body.theme-custom .sidebar { margin: 8px 0 8px 8px; }
+  body.theme-custom .main-container { margin: 8px; }
+  body.theme-custom .right-drawer { margin: 8px 8px 8px 0; }
+  body.theme-custom .player-bar {
+    margin: 0 8px 8px 8px;
+    width: calc(100% - 16px);
+    border-radius: var(--cw-radius) !important;
+  }
+}
+
+body.theme-custom .player-bar,
+body.theme-custom .mobile-mini-player,
+body.theme-custom .mobile-bottom-nav,
+body.theme-custom .topbar {
+  background: rgba(10, 12, 20, calc(var(--cw-opacity) + 0.08)) !important;
+  backdrop-filter: blur(var(--cw-blur)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--cw-blur)) saturate(180%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.theme-custom .music-card,
+body.theme-custom .chart-row,
+body.theme-custom .for-you-album-card,
+body.theme-custom .soundcard-box,
+body.theme-custom .soundcard-tuning-box,
+body.theme-custom .sidebar-engine-box,
+body.theme-custom .stat-pill {
+  background: rgba(16, 18, 28, calc(var(--cw-opacity) * 0.85)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: calc(var(--cw-radius) * 0.85) !important;
+}
+
+body.theme-custom .modal-box,
+body.theme-custom .modal-fx-box {
+  background: rgba(14, 16, 24, 0.78) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border-radius: var(--cw-radius) !important;
+}
+
+body.theme-custom:not(.cw-sync-album),
+body.theme-custom:not(.album-ambient-active) {
+  --accent-primary: var(--cw-accent);
+  --accent-secondary: var(--cw-accent);
+  --accent-cyan: var(--cw-accent);
+  --accent-gradient: var(--cw-accent);
+  --accent-glow: rgba(var(--cw-accent-rgb), 0.28);
+  --accent-cyan-glow: rgba(var(--cw-accent-rgb), 0.22);
+  --album-accent-rgb: var(--cw-accent-rgb);
+}
+
+body.theme-custom:not(.cw-sync-album) .progress-bar-fill,
+body.theme-custom:not(.cw-sync-album) .progress-handle,
+body.theme-custom:not(.cw-sync-album) .fs-progress-fill,
+body.theme-custom:not(.cw-sync-album) .fs-progress-thumb,
+body.theme-custom:not(.cw-sync-album) .mini-progress-bar,
+body.theme-custom:not(.album-ambient-active) .progress-bar-fill,
+body.theme-custom:not(.album-ambient-active) .progress-handle,
+body.theme-custom:not(.album-ambient-active) .fs-progress-fill,
+body.theme-custom:not(.album-ambient-active) .fs-progress-thumb,
+body.theme-custom:not(.album-ambient-active) .mini-progress-bar,
+body.theme-custom:not(.cw-sync-album) .btn-play-primary,
+body.theme-custom:not(.album-ambient-active) .btn-play-primary,
+body.theme-custom:not(.cw-sync-album) .chip.active,
+body.theme-custom:not(.album-ambient-active) .chip.active {
+  background: var(--cw-accent) !important;
+  border-color: var(--cw-accent) !important;
+  box-shadow: 0 0 12px rgba(var(--cw-accent-rgb), 0.45);
+}
+
+body.theme-custom:not(.cw-sync-album) .nav-item.active,
+body.theme-custom:not(.cw-sync-album) .track-row.active .track-title-text,
+body.theme-custom:not(.cw-sync-album) .chart-row.active .chart-title,
+body.theme-custom:not(.cw-sync-album) .stat-pill strong,
+body.theme-custom:not(.album-ambient-active) .nav-item.active,
+body.theme-custom:not(.album-ambient-active) .track-row.active .track-title-text,
+body.theme-custom:not(.album-ambient-active) .chart-row.active .chart-title,
+body.theme-custom:not(.album-ambient-active) .stat-pill strong {
+  color: var(--cw-accent) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .music-card.playing-card,
+body.theme-custom:not(.album-ambient-active) .music-card.playing-card,
+body.theme-custom:not(.cw-sync-album) .chart-row.active,
+body.theme-custom:not(.album-ambient-active) .chart-row.active {
+  border-color: rgba(var(--cw-accent-rgb), 0.45) !important;
+  background: rgba(var(--cw-accent-rgb), 0.1) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .soundcard-box,
+body.theme-custom:not(.cw-sync-album) .mobile-soundcard-widget,
+body.theme-custom:not(.album-ambient-active) .soundcard-box,
+body.theme-custom:not(.album-ambient-active) .mobile-soundcard-widget {
+  border-color: rgba(var(--cw-accent-rgb), 0.28) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .nav-item.active,
+body.theme-custom:not(.album-ambient-active) .nav-item.active {
+  box-shadow: inset 3px 0 0 var(--cw-accent) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .fx-control-row input[type="range"],
+body.theme-custom:not(.cw-sync-album) .fx-toggle-item input[type="checkbox"],
+body.theme-custom:not(.album-ambient-active) .fx-control-row input[type="range"],
+body.theme-custom:not(.album-ambient-active) .fx-toggle-item input[type="checkbox"] {
+  accent-color: var(--cw-accent);
+}
+
+/* Sync Search Engine buttons, Search source pills & Visualizer accents with Custom Wallpaper */
+body.theme-custom:not(.cw-sync-album) .engine-btn.active,
+body.theme-custom:not(.album-ambient-active) .engine-btn.active,
+body.theme-custom:not(.cw-sync-album) .engine-tab.active,
+body.theme-custom:not(.album-ambient-active) .engine-tab.active {
+  background: linear-gradient(135deg, rgba(var(--cw-accent-rgb), 0.95), rgba(var(--cw-accent-rgb), 0.72)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 14px rgba(var(--cw-accent-rgb), 0.4) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .engine-btn.active .engine-indicator,
+body.theme-custom:not(.album-ambient-active) .engine-btn.active .engine-indicator {
+  background: #ffffff !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .active-engine-badge,
+body.theme-custom:not(.album-ambient-active) .active-engine-badge {
+  border-color: rgba(var(--cw-accent-rgb), 0.48) !important;
+  background: rgba(var(--cw-accent-rgb), 0.14) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .active-engine-badge .badge-dot,
+body.theme-custom:not(.album-ambient-active) .active-engine-badge .badge-dot,
+body.theme-custom:not(.cw-sync-album) .soundcard-pulse-dot,
+body.theme-custom:not(.album-ambient-active) .soundcard-pulse-dot,
+body.theme-custom:not(.cw-sync-album) .player-mini-vis span,
+body.theme-custom:not(.album-ambient-active) .player-mini-vis span {
+  background: rgb(var(--cw-accent-rgb)) !important;
+  box-shadow: 0 0 8px rgba(var(--cw-accent-rgb), 0.8) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .track-source-pill.badge-ytm,
+body.theme-custom:not(.cw-sync-album) .track-source-pill.badge-yt,
+body.theme-custom:not(.cw-sync-album) .track-source-pill.badge-sc,
+body.theme-custom:not(.album-ambient-active) .track-source-pill.badge-ytm,
+body.theme-custom:not(.album-ambient-active) .track-source-pill.badge-yt,
+body.theme-custom:not(.album-ambient-active) .track-source-pill.badge-sc {
+  background: rgba(var(--cw-accent-rgb), 0.16) !important;
+  color: rgb(var(--cw-accent-rgb)) !important;
+  border-color: rgba(var(--cw-accent-rgb), 0.38) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .btn-player-ctrl.active,
+body.theme-custom:not(.cw-sync-album) .fs-ctrl-btn.active,
+body.theme-custom:not(.cw-sync-album) .zoom-ctrl-btn.active,
+body.theme-custom:not(.album-ambient-active) .btn-player-ctrl.active,
+body.theme-custom:not(.album-ambient-active) .fs-ctrl-btn.active,
+body.theme-custom:not(.album-ambient-active) .zoom-ctrl-btn.active {
+  color: rgb(var(--cw-accent-rgb)) !important;
+}
+
+body.theme-custom:not(.cw-sync-album) .fx-preset-chip.active,
+body.theme-custom:not(.cw-sync-album) .eq-preset-btn.active,
+body.theme-custom:not(.album-ambient-active) .fx-preset-chip.active,
+body.theme-custom:not(.album-ambient-active) .eq-preset-btn.active {
+  background: rgba(var(--cw-accent-rgb), 0.22) !important;
+  border-color: rgba(var(--cw-accent-rgb), 0.6) !important;
+  color: rgb(var(--cw-accent-rgb)) !important;
+}
+
+/* Custom Theme Studio Modal Controls */
+.custom-studio-launch-row {
+  margin-top: 12px;
+}
+
+.custom-wp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.custom-wp-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.custom-wp-url-row input[type="url"] {
+  margin: 0 !important;
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-wp-status {
+  font-size: 0.78rem !important;
+  color: var(--text-muted) !important;
+  margin-top: 8px;
+  word-break: break-all;
+}
+
+.cw-color-picker {
+  width: 38px;
+  height: 28px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.theme-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.theme-card-meta strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.theme-card-meta small {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+body.theme-comic .theme-preview-card {
+  background: #FFFFFF;
+  border: 2px solid #111111;
+  color: #111111;
+}
+body.theme-comic .theme-preview-card.active {
+  background: #FFD600;
+  box-shadow: 3px 3px 0 #111111;
+}
+
+.shortcuts-mini-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-family: inherit;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+}
+
+body.theme-comic kbd {
+  background: #FFFDF5;
+  border: 1.5px solid #111111;
+  color: #111111;
 }

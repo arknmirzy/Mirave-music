@@ -1,9 +1,10 @@
-const CACHE_NAME = 'mirave-v5.5.1';
+const CACHE_NAME = 'mirave-v6.7.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/css/style.css',
   '/css/responsive.css',
+  '/js/pwa.js',
   '/js/app.js',
   '/js/player.js',
   '/js/search.js',
@@ -16,7 +17,8 @@ const STATIC_ASSETS = [
   '/icons/maskable-icon-192.png',
   '/icons/maskable-icon-512.png',
   '/icons/apple-touch-icon.png',
-  '/icons/cover-placeholder.svg'
+  '/icons/cover-placeholder.svg',
+  '/icons/mirave-logo.svg'
 ];
 
 self.addEventListener('install', event => {

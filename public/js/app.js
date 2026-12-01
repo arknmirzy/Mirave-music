@@ -72,11 +72,12 @@ function bindPlaybackButtons() {
     if (e) e.stopPropagation();
     if (!p.currentSong) return;
     const liked = window.library.toggleLike(p.currentSong);
-    p.updateLikeButton(document.getElementById('player-like-btn'), p.currentSong.id);
-    p.updateLikeButton(document.getElementById('mini-like-btn'), p.currentSong.id);
-    p.updateLikeButton(document.getElementById('fs-like-btn'), p.currentSong.id);
     if (window.ui) {
+      window.ui.syncLikeState(p.currentSong.id);
       window.ui.showToast(liked ? 'Ditambahkan ke Lagu yang Disukai' : 'Dihapus dari Lagu yang Disukai');
+      if (window.ui.activePlaylistId === 'liked' && document.getElementById('view-playlist-detail')?.classList.contains('active')) {
+        window.ui.openLikedView();
+      }
     }
   };
 
@@ -92,7 +93,9 @@ function bindPlaybackButtons() {
     let isDraggingVol = false;
     const updateVol = (e) => {
       const rect = volContainer.getBoundingClientRect();
-      const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      if (!rect.width) return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       p.setVolume(pos);
     };
 
@@ -106,16 +109,38 @@ function bindPlaybackButtons() {
     window.addEventListener('mouseup', () => {
       isDraggingVol = false;
     });
+    volContainer.addEventListener('touchstart', (e) => {
+      isDraggingVol = true;
+      updateVol(e);
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (isDraggingVol) updateVol(e);
+    }, { passive: true });
+    window.addEventListener('touchend', () => {
+      isDraggingVol = false;
+    });
   }
 }
 
 function bindKeyboardShortcuts() {
   window.addEventListener('keydown', (e) => {
-    // Avoid triggering shortcuts while typing in search or modal inputs
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    // Avoid triggering shortcuts while typing in search, select, or modal inputs
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
 
     const p = window.player;
     if (!p) return;
+
+    if (e.key === '/') {
+      e.preventDefault();
+      document.getElementById('global-search-input')?.focus();
+      return;
+    }
+
+    if (e.key === '?') {
+      e.preventDefault();
+      document.getElementById('btn-topbar-theme')?.click();
+      return;
+    }
 
     switch (e.code) {
       case 'Space':
@@ -149,6 +174,15 @@ function bindKeyboardShortcuts() {
         break;
       case 'KeyL':
         document.getElementById('player-like-btn')?.click();
+        break;
+      case 'KeyS':
+        p.toggleShuffle();
+        break;
+      case 'KeyR':
+        p.cycleRepeat();
+        break;
+      case 'KeyF':
+        document.getElementById('btn-zoom-apple-music')?.click();
         break;
     }
   });

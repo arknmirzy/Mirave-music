@@ -22,13 +22,15 @@ class SearchManager {
   init() {
     if (!this.searchInput) return;
 
-    // Restore saved engine
+    // Restore saved engine silently (no startup toast)
     if (window.library) {
       const s = window.library.getSettings();
       if (s.engine) {
-        this.setEngine(s.engine);
+        this.setEngine(s.engine, true);
       }
     }
+
+    this.renderRecentSearches();
 
     // Input debounce listener
     this.searchInput.addEventListener('input', (e) => {
@@ -94,11 +96,12 @@ class SearchManager {
       });
     });
 
-    // Topbar engine badge click to toggle
+    // Topbar engine badge click to cycle between YT Music -> YouTube -> SoundCloud
     const badge = document.getElementById('active-engine-badge');
     if (badge) {
       badge.addEventListener('click', () => {
-        const next = this.activeEngine === 'ytmusic' ? 'youtube' : 'ytmusic';
+        const order = ['ytmusic', 'youtube', 'soundcloud'];
+        const next = order[(order.indexOf(this.activeEngine) + 1) % order.length];
         this.setEngine(next);
         if (this.searchInput.value.trim()) {
           this.executeSearch(this.searchInput.value.trim(), true);
@@ -121,7 +124,7 @@ class SearchManager {
     });
   }
 
-  setEngine(engine) {
+  setEngine(engine, silent = false) {
     this.activeEngine = engine;
     if (window.library) {
       window.library.updateSettings({ engine });
@@ -135,11 +138,16 @@ class SearchManager {
     // Update topbar badge
     const badgeText = document.querySelector('#active-engine-badge .badge-text');
     if (badgeText) {
-      badgeText.textContent = engine === 'ytmusic' ? 'YT Music' : 'YouTube';
+      badgeText.textContent = engine === 'soundcloud' ? 'SoundCloud' : (engine === 'ytmusic' ? 'YT Music' : 'YouTube');
     }
 
-    if (window.ui) {
-      window.ui.showToast(`Engine diubah ke: ${engine === 'ytmusic' ? 'YouTube Music (Lagu & Album)' : 'YouTube Standard (Video & Cover)'}`);
+    if (!silent && window.ui) {
+      const names = {
+        ytmusic: 'YouTube Music (Lagu & Album)',
+        youtube: 'YouTube Standard (Video & Cover)',
+        soundcloud: 'SoundCloud (Indie, DJ & Remix)'
+      };
+      window.ui.showToast(`Engine diubah ke: ${names[engine] || engine}`);
     }
   }
 
@@ -170,11 +178,17 @@ class SearchManager {
 
       this.currentResults = data.songs || [];
 
+      if (window.library && query.trim().length >= 2) {
+        window.library.addRecentSearch(query.trim());
+        this.renderRecentSearches();
+      }
+
       if (this.loadingEl) this.loadingEl.style.display = 'none';
 
       if (this.currentResults.length === 0) {
         if (this.resultsList) {
-          this.resultsList.innerHTML = `<div class="empty-text">Tidak ada hasil ditemukan untuk "${query}". Coba kata kunci lain atau ganti search engine.</div>`;
+          const safeQ = window.ui ? window.ui.escapeHtml(query) : query;
+          this.resultsList.innerHTML = `<div class="empty-text">Tidak ada hasil ditemukan untuk "${safeQ}". Coba kata kunci lain atau ganti search engine.</div>`;
           this.resultsList.style.display = 'flex';
         }
         return;
@@ -212,6 +226,59 @@ class SearchManager {
     }
     if (this.initialState) this.initialState.style.display = 'flex';
     if (this.loadingEl) this.loadingEl.style.display = 'none';
+    this.renderRecentSearches();
+  }
+
+  renderRecentSearches() {
+    const container = document.getElementById('search-recent-container');
+    if (!container || !window.library) return;
+    const recents = window.library.getRecentSearches();
+    if (!recents || recents.length === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    container.style.display = 'flex';
+    container.innerHTML = `
+      <div class="search-recent-header">
+        <span>Pencarian Terakhir</span>
+        <button type="button" class="search-recent-clear" id="btn-clear-recent-searches">Hapus</button>
+      </div>
+      <div class="search-recent-chips"></div>
+    `;
+
+    const chipsWrap = container.querySelector('.search-recent-chips');
+    recents.forEach(term => {
+      const chip = document.createElement('div');
+      chip.className = 'recent-search-chip';
+
+      const textBtn = document.createElement('button');
+      textBtn.type = 'button';
+      textBtn.className = 'recent-chip-text';
+      textBtn.textContent = term;
+      textBtn.addEventListener('click', () => this.searchQuery(term));
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'recent-chip-del';
+      delBtn.title = 'Hapus dari riwayat';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.library.removeRecentSearch(term);
+        this.renderRecentSearches();
+      });
+
+      chip.appendChild(textBtn);
+      chip.appendChild(delBtn);
+      chipsWrap.appendChild(chip);
+    });
+
+    container.querySelector('#btn-clear-recent-searches')?.addEventListener('click', () => {
+      window.library.clearRecentSearches();
+      this.renderRecentSearches();
+    });
   }
 }
 
