@@ -1645,7 +1645,7 @@ class AudioPlayer {
 
     this.setAlbumImg(this.scArtImg, thumb);
     if (this.scTitle) this.scTitle.textContent = song.title || 'Pilih Lagu';
-    if (this.scArtist) this.scArtist.textContent = song.artist || 'Mirave Sound System';
+    if (this.scArtist) this.scArtist.textContent = song.artist || 'Mirave Audio';
 
     const engineText = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music');
     if (this.scEngineBadge) this.scEngineBadge.textContent = engineText;
@@ -1653,7 +1653,7 @@ class AudioPlayer {
 
     const aboutDesc = document.getElementById('soundcard-about-desc');
     if (aboutDesc) {
-      aboutDesc.textContent = `Audio resolusi tinggi 48 kHz Opus tanpa iklan langsung dari pipeline ${engineText}. Menghadirkan reproduksi suara natural dan jernih.`;
+      aboutDesc.textContent = `Audio 48 kHz • Streaming langsung dari ${engineText} tanpa iklan.`;
     }
 
     if (this.scLikeBtn) this.updateLikeButton(this.scLikeBtn, song.id);
