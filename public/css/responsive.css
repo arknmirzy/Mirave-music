@@ -1136,6 +1136,25 @@
     background: linear-gradient(165deg, #211F26 0%, #141218 100%) !important;
   }
 
+  /* Glassmorphism Mobile Overrides */
+  body.theme-glassmorphism .topbar,
+  body.theme-glassmorphism .mobile-mini-player,
+  body.theme-glassmorphism .mobile-bottom-nav,
+  body.theme-glassmorphism .right-drawer {
+    background: rgba(15, 23, 42, 0.58) !important;
+    backdrop-filter: blur(24px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+  }
+  body.theme-glassmorphism .fullscreen-player-modal {
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.78) 0%, rgba(11, 17, 32, 0.86) 100%) !important;
+    backdrop-filter: blur(30px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(155%) !important;
+  }
+  body.theme-glassmorphism .mobile-nav-item.active {
+    color: #f8fafc !important;
+  }
+
   /* Custom Wallpaper Theme Mobile Overrides */
   body.theme-custom .topbar,
   body.theme-custom .mobile-mini-player,

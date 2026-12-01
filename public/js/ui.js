@@ -81,7 +81,7 @@ class UIManager {
   }
 
   applyTheme(theme, save = true) {
-    const validThemes = ['default', 'oled-black', 'liquid-glass', 'material', 'comic', 'custom'];
+    const validThemes = ['default', 'oled-black', 'liquid-glass', 'glassmorphism', 'material', 'comic', 'custom'];
     const target = validThemes.includes(theme) ? theme : 'default';
 
     if (save) {
@@ -94,6 +94,7 @@ class UIManager {
 
     document.body.classList.toggle('theme-oled-black', target === 'oled-black');
     document.body.classList.toggle('theme-liquid-glass', target === 'liquid-glass');
+    document.body.classList.toggle('theme-glassmorphism', target === 'glassmorphism');
     document.body.classList.toggle('theme-material', target === 'material');
     document.body.classList.toggle('theme-comic', target === 'comic');
     document.body.classList.toggle('theme-custom', target === 'custom');
@@ -113,6 +114,7 @@ class UIManager {
         default: '#000000',
         'oled-black': '#000000',
         'liquid-glass': '#07080d',
+        glassmorphism: '#0f172a',
         material: '#141218',
         comic: '#FFFDF5',
         custom: '#07080d'
@@ -1432,7 +1434,7 @@ class UIManager {
       if (window.player.isRadioMode && cur) {
         const modeTag = document.createElement('div');
         modeTag.className = 'queue-mode-pill';
-        modeTag.innerHTML = `<span class="queue-mode-dot"></span><span>Radio Algoritma • Lagu Serupa</span>`;
+        modeTag.innerHTML = `<span class="queue-mode-dot"></span><span>Putar Otomatis • Lagu Serupa</span>`;
         upcomingList.appendChild(modeTag);
       }
 
