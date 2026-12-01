@@ -1,27 +1,3 @@
-# Mirave Music Player (`v1.3.0`)
-
-
-> **Penting (Jika Sebelumnya Pernah Install / Masih Muncul Versi Lama):**
-> 1. Matikan server lama terlebih dahulu (`Ctrl + C` di terminal lama, atau jalankan `pkill -f "node server.js" || true`).
-> 2. Hapus folder lama sebelum clone ulang agar tidak masuk ke folder versi lama:
->    ```bash
->    pkill -f "node server.js" || true
->    rm -rf Mirave-music
->    git clone https://github.com/arknmirzy/Mirave-music.git
->    cd Mirave-music
->    chmod +x start.sh
->    ./start.sh
->    ```
-> 3. Setelah browser terbuka, tekan **`Ctrl + Shift + R`** (`Cmd + Shift + R` di macOS) untuk membersihkan cache Service Worker lama.
-
----
-
-## Kebutuhan Sistem
-
-- [Node.js](https://nodejs.org/) (versi **18** atau yang lebih baru).
-
----
-
 ## Cara Download & Instalasi
 
 ### Opsi A: Download dari GitHub Releases (Direkomendasikan)
