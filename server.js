@@ -1424,6 +1424,10 @@ function formatViews(num) {
   return num + ' views';
 }
 
+app.get('/healthz', (req, res) => {
+  res.json({ ok: true });
+});
+
 // Start Server on all interfaces (0.0.0.0) so phone and PC can connect
 app.listen(PORT, '0.0.0.0', () => {
   const localIp = getLocalNetworkIp();
@@ -1434,12 +1438,21 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
   console.log(`======================================================\n`);
 
-  // Buka browser secara otomatis saat server siap
-  const url = `http://localhost:${PORT}`;
-  const opener = process.platform === 'win32'
-    ? `start "" "${url}"`
-    : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
-  exec(opener, () => {});
+  // Buka browser secara otomatis hanya di lingkungan desktop lokal
+  const isHeadless = Boolean(
+    process.env.RENDER ||
+    process.env.RAILWAY_ENVIRONMENT ||
+    process.env.KOYEB_APP_NAME ||
+    process.env.NO_OPEN ||
+    (process.env.PREFIX || '').includes('com.termux')
+  );
+  if (!isHeadless) {
+    const url = `http://localhost:${PORT}`;
+    const opener = process.platform === 'win32'
+      ? `start "" "${url}"`
+      : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
+    exec(opener, () => {});
+  }
 });
 
 export default app;
