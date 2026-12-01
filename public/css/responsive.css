@@ -875,13 +875,31 @@
    LIQUID GLASS - MOBILE RESPONSIVE OVERRIDES
    ========================================================================== */
 @media (max-width: 768px) {
+  body.theme-liquid-glass .topbar {
+    background: rgba(14, 16, 26, 0.45) !important;
+    backdrop-filter: blur(32px) saturate(210%) !important;
+    -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+  }
+
   body.theme-liquid-glass .fullscreen-player-modal {
     background: linear-gradient(165deg,
-      rgba(var(--album-rgb-1), 0.3) 0%,
-      rgba(20, 18, 32, 0.55) 45%,
-      rgba(var(--album-rgb-2), 0.25) 100%) !important;
-    backdrop-filter: blur(40px) saturate(200%) brightness(1.05);
-    -webkit-backdrop-filter: blur(40px) saturate(200%) brightness(1.05);
+      rgba(var(--album-rgb-1), 0.36) 0%,
+      rgba(16, 14, 28, 0.56) 45%,
+      rgba(var(--album-rgb-2), 0.30) 100%) !important;
+    backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
+    -webkit-backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
+  }
+
+  .search-engine-pill-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .search-engine-pill-group .engine-tab {
+    flex: 1;
+    text-align: center;
+    padding: 7px 8px;
+    font-size: 0.74rem;
   }
 
   body.theme-liquid-glass .mobile-bottom-nav {
@@ -999,21 +1017,81 @@
     font-size: 0.76rem;
   }
 
-  /* Doff Putih Mobile Overrides */
-  body.theme-doff-white .right-drawer {
-    background: #dcdde2 !important;
-    border-top-color: rgba(15, 20, 30, 0.14);
-    box-shadow: 0 -12px 36px rgba(15, 20, 30, 0.18);
+  /* True OLED Mobile Overrides */
+  body.theme-oled-black .topbar,
+  body.theme-oled-black .mobile-mini-player,
+  body.theme-oled-black .mobile-bottom-nav,
+  body.theme-oled-black .right-drawer,
+  body.theme-oled-black .fullscreen-player-modal {
+    background: #000000 !important;
   }
 
-  body.theme-doff-white .mobile-mini-player,
-  body.theme-doff-white .mobile-bottom-nav {
-    background: rgba(226, 227, 232, 0.94) !important;
-    border-color: rgba(15, 20, 30, 0.12) !important;
+  /* Material You Mobile Overrides */
+  body.theme-material .topbar {
+    background: rgba(29, 27, 32, 0.94) !important;
+  }
+  body.theme-material .mobile-mini-player,
+  body.theme-material .mobile-bottom-nav,
+  body.theme-material .right-drawer {
+    background: #211F26 !important;
+    border-color: rgba(202, 196, 208, 0.14) !important;
+  }
+  body.theme-material .mobile-nav-item.active {
+    color: #D0BCFF;
+  }
+  body.theme-material .fullscreen-player-modal {
+    background: linear-gradient(165deg, #211F26 0%, #141218 100%) !important;
   }
 
-  body.theme-doff-white .fullscreen-player-modal {
-    background: linear-gradient(165deg, #e5e6eb 0%, #d8d9e0 100%) !important;
+  /* Komik Pop-Art Mobile Overrides */
+  body.theme-comic .topbar {
+    background: #FFFFFF !important;
+    border-bottom: 3px solid #111111 !important;
+  }
+  body.theme-comic .mobile-mini-player {
+    background: #FFFFFF !important;
+    border: 2.5px solid #111111 !important;
+    box-shadow: 4px 4px 0 #111111 !important;
+  }
+  body.theme-comic .mobile-bottom-nav {
+    background: #FFFFFF !important;
+    border-top: 3px solid #111111 !important;
+  }
+  body.theme-comic .mobile-nav-item {
+    color: #5C5C5C;
+  }
+  body.theme-comic .mobile-nav-item.active {
+    color: #111111;
+    background: #FFD600;
+  }
+  body.theme-comic .mobile-nav-item.active svg {
+    fill: #111111;
+  }
+  body.theme-comic .right-drawer {
+    background: #FFFDF5 !important;
+    border-top: 3px solid #111111 !important;
+    box-shadow: 0 -8px 0 #111111 !important;
+  }
+  body.theme-comic .fullscreen-player-modal {
+    background: #FFFDF5 !important;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.08) 1.3px, transparent 1.3px) !important;
+    background-size: 14px 14px !important;
+  }
+  body.theme-comic .fullscreen-ambient-bg {
+    opacity: 0.12 !important;
+  }
+  body.theme-comic .fs-source-badge {
+    background: #FFD600 !important;
+    color: #111111 !important;
+    border: 2px solid #111111 !important;
+  }
+  body.theme-comic .mobile-soundcard-widget {
+    background: #FFFFFF !important;
+    border: 2.5px solid #111111 !important;
+    box-shadow: 4px 4px 0 #111111 !important;
+  }
+  body.theme-comic .fullscreen-bottom-toolbar {
+    border-top: 2px solid #111111 !important;
   }
 }
 

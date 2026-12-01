@@ -11,7 +11,8 @@ class MusicLibrary {
       HISTORY: 'aura_play_history',
       SETTINGS: 'aura_user_settings',
       TASTE: 'mirave_taste_profile',
-      PLAY_COUNTS: 'mirave_play_counts'
+      PLAY_COUNTS: 'mirave_play_counts',
+      RECENT_SEARCHES: 'mirave_recent_searches'
     };
 
     // Migrate old keys if available
@@ -22,6 +23,7 @@ class MusicLibrary {
     this.history = this.load(this.STORAGE_KEYS.HISTORY, []);
     this.tasteProfile = this.load(this.STORAGE_KEYS.TASTE, { artists: {}, genres: {} });
     this.playCounts = this.load(this.STORAGE_KEYS.PLAY_COUNTS, {});
+    this.recentSearches = this.load(this.STORAGE_KEYS.RECENT_SEARCHES, []);
     this.settings = this.load(this.STORAGE_KEYS.SETTINGS, {
       engine: 'ytmusic',
       volume: 0.8,
@@ -42,6 +44,29 @@ class MusicLibrary {
       ambientBg: true,
       theme: 'default'
     });
+
+    // Migrate deprecated themes cleanly to default
+    const allowedThemes = ['default', 'oled-black', 'liquid-glass', 'material', 'comic', 'custom'];
+    if (!allowedThemes.includes(this.settings.theme)) {
+      this.settings.theme = 'default';
+      this.save(this.STORAGE_KEYS.SETTINGS, this.settings);
+    }
+
+    if (!this.settings.customTheme) {
+      this.settings.customTheme = {
+        blur: 18,
+        opacity: 45,
+        brightness: 85,
+        saturate: 115,
+        radius: 18,
+        accent: '#38bdf8',
+        syncWallpaper: true,
+        syncAlbum: false,
+        wallpaperType: 'none', // 'none', 'image-url', 'video-url', 'image-blob', 'video-blob'
+        wallpaperUrl: '',
+        wallpaperName: ''
+      };
+    }
   }
 
   migrateOldKeys() {
@@ -147,6 +172,16 @@ class MusicLibrary {
     this.save(this.STORAGE_KEYS.PLAYLISTS, this.playlists);
   }
 
+  renamePlaylist(id, newName) {
+    const trimmed = (newName || '').trim();
+    if (!trimmed) return false;
+    const pl = this.getPlaylist(id);
+    if (!pl) return false;
+    pl.name = trimmed.slice(0, 50);
+    this.save(this.STORAGE_KEYS.PLAYLISTS, this.playlists);
+    return true;
+  }
+
   updatePlaylistCover(playlistId, coverDataUrl) {
     const pl = this.getPlaylist(playlistId);
     if (!pl) return false;
@@ -224,6 +259,36 @@ class MusicLibrary {
 
   getHistory() {
     return this.history;
+  }
+
+  clearHistory() {
+    this.history = [];
+    this.save(this.STORAGE_KEYS.HISTORY, this.history);
+  }
+
+  // --- Recent Searches ---
+  getRecentSearches() {
+    return Array.isArray(this.recentSearches) ? this.recentSearches : [];
+  }
+
+  addRecentSearch(query) {
+    const q = (query || '').trim();
+    if (!q || q.length < 2) return;
+    this.recentSearches = this.getRecentSearches().filter(item => item.toLowerCase() !== q.toLowerCase());
+    this.recentSearches.unshift(q);
+    if (this.recentSearches.length > 8) this.recentSearches = this.recentSearches.slice(0, 8);
+    this.save(this.STORAGE_KEYS.RECENT_SEARCHES, this.recentSearches);
+  }
+
+  removeRecentSearch(query) {
+    const q = (query || '').trim().toLowerCase();
+    this.recentSearches = this.getRecentSearches().filter(item => item.toLowerCase() !== q);
+    this.save(this.STORAGE_KEYS.RECENT_SEARCHES, this.recentSearches);
+  }
+
+  clearRecentSearches() {
+    this.recentSearches = [];
+    this.save(this.STORAGE_KEYS.RECENT_SEARCHES, this.recentSearches);
   }
 
   getTopPlayedSongs(limit = 10) {
@@ -348,6 +413,77 @@ class MusicLibrary {
   updateSettings(partial) {
     this.settings = { ...this.settings, ...partial };
     this.save(this.STORAGE_KEYS.SETTINGS, this.settings);
+  }
+
+  getCustomThemeSettings() {
+    return this.settings.customTheme || {
+      blur: 18,
+      opacity: 45,
+      brightness: 85,
+      saturate: 115,
+      radius: 18,
+      accent: '#38bdf8',
+      syncWallpaper: true,
+      syncAlbum: false,
+      wallpaperType: 'none',
+      wallpaperUrl: '',
+      wallpaperName: ''
+    };
+  }
+
+  updateCustomThemeSettings(partial) {
+    const next = { ...this.getCustomThemeSettings(), ...partial };
+    this.updateSettings({ customTheme: next });
+    return next;
+  }
+
+  _openWallpaperDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
+      const req = indexedDB.open('mirave_custom_wallpapers', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('wallpapers')) {
+          db.createObjectStore('wallpapers');
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async saveCustomWallpaperBlob(blob) {
+    const db = await this._openWallpaperDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('wallpapers', 'readwrite');
+      tx.objectStore('wallpapers').put(blob, 'active_wallpaper');
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async loadCustomWallpaperBlob() {
+    const db = await this._openWallpaperDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('wallpapers', 'readonly');
+      const req = tx.objectStore('wallpapers').get('active_wallpaper');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async clearCustomWallpaperBlob() {
+    try {
+      const db = await this._openWallpaperDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction('wallpapers', 'readwrite');
+        tx.objectStore('wallpapers').delete('active_wallpaper');
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
   }
 
   // --- Import / Export Backup ---
