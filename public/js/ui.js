@@ -2189,11 +2189,6 @@ class UIManager {
       this.showToast('Equalizer 5-Band direset ke 0 dB.');
     });
 
-    // Picture-in-Picture Floating Mini Player
-    document.getElementById('btn-pip-player')?.addEventListener('click', () => {
-      window.player?.togglePictureInPicture();
-    });
-
     // Language Switcher (ID / EN)
     document.getElementById('btn-lang-toggle')?.addEventListener('click', () => {
       if (!window.i18n) return;
