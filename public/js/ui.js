@@ -184,7 +184,12 @@ class UIManager {
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
       item.addEventListener('click', (e) => {
         const view = e.currentTarget.dataset.view;
+        const alreadyHome = view === 'home' && this.currentView === 'home';
         this.navigateTo(view);
+        if (alreadyHome && window.refreshHomeNow) {
+          this.showToast(window.i18n?.tr ? window.i18n.tr('Memperbarui Beranda...', 'Refreshing Home...') : 'Memperbarui Beranda...', 'info');
+          window.refreshHomeNow();
+        }
       });
     });
 
@@ -192,7 +197,12 @@ class UIManager {
     document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item').forEach(item => {
       item.addEventListener('click', (e) => {
         const view = e.currentTarget.dataset.view;
+        const alreadyHome = view === 'home' && this.currentView === 'home';
         this.navigateTo(view);
+        if (alreadyHome && window.refreshHomeNow) {
+          this.showToast(window.i18n?.tr ? window.i18n.tr('Memperbarui Beranda...', 'Refreshing Home...') : 'Memperbarui Beranda...', 'info');
+          window.refreshHomeNow();
+        }
       });
     });
 
@@ -1382,8 +1392,6 @@ class UIManager {
                 <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                 <span>Putar Album</span>
               </button>
-              <button type="button" class="btn-secondary" id="btn-shuffle-foryou-album">Acak</button>
-              <button type="button" class="btn-secondary" id="btn-refresh-foryou-album" title="Racik ulang mix">Perbarui</button>
             </div>
           </div>
         </div>
@@ -1392,33 +1400,11 @@ class UIManager {
     `;
 
     const playBtn = container.querySelector('#btn-play-foryou-album');
-    const shuffleBtn = container.querySelector('#btn-shuffle-foryou-album');
-    const refreshBtn = container.querySelector('#btn-refresh-foryou-album');
 
     if (playBtn) {
       playBtn.addEventListener('click', () => {
         if (window.player && album.items.length > 0) {
           window.player.playSong(album.items[0], album.items);
-        }
-      });
-    }
-    if (shuffleBtn) {
-      shuffleBtn.addEventListener('click', () => {
-        if (window.player && album.items.length > 0) {
-          const shuffled = [...album.items].sort(() => Math.random() - 0.5);
-          window.player.playSong(shuffled[0], shuffled);
-        }
-      });
-    }
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        if (window.refreshForYouAlbum) {
-          refreshBtn.disabled = true;
-          refreshBtn.textContent = window.i18n?.tr ? window.i18n.tr('Meracik...', 'Mixing...') : 'Meracik...';
-          window.refreshForYouAlbum().finally(() => {
-            refreshBtn.disabled = false;
-            refreshBtn.textContent = window.i18n?.tr ? window.i18n.tr('Perbarui', 'Refresh') : 'Perbarui';
-          });
         }
       });
     }

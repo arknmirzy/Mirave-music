@@ -229,6 +229,9 @@ async function loadForYouAlbum() {
 }
 
 window.refreshForYouAlbum = loadForYouAlbum;
+window.refreshHomeNow = async () => {
+  await Promise.all([loadTrendingData(true), loadForYouAlbum()]);
+};
 window.refreshHomeIfStale = () => {
   const now = Date.now();
   if (now - lastHomeRefreshAt > 3 * 60 * 1000) {
