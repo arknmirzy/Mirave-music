@@ -560,10 +560,17 @@ class UIManager {
     const sortSelect = document.getElementById('playlist-sort-select');
     const tracklist = document.getElementById('detail-tracklist');
 
+    const songs = window.library.getOfflineTracks();
     if (cover) {
       cover.classList.remove('editable-cover');
       cover.onclick = null;
-      cover.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#ffffff;"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>`;
+      const firstThumb = songs.find(s => s.thumbnail)?.thumbnail;
+      if (firstThumb) {
+        const safeThumb = this.escapeHtml(this.safeImgUrl(firstThumb));
+        cover.innerHTML = `<img src="${safeThumb}" alt="Offline Cover" class="detail-cover-img" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">`;
+      } else {
+        cover.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#ffffff;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>`;
+      }
     }
     if (title) title.textContent = 'Lagu Offline & Audio Lokal';
     const totalMb = (window.library.getOfflineTotalBytes() / (1024 * 1024)).toFixed(1);
@@ -589,7 +596,6 @@ class UIManager {
       };
     }
 
-    const songs = window.library.getOfflineTracks();
     if (count) count.textContent = `${songs.length} lagu`;
 
     this.detailBaseSongs = [...songs];
@@ -1435,14 +1441,32 @@ class UIManager {
     const likedSongs = window.library.getLikedSongs();
     if (likedCount) likedCount.textContent = `${likedSongs.length} lagu`;
 
-    // Offline songs count & storage size
+    // Offline songs count, storage size & album mosaic
     const offlineCountEl = document.getElementById('library-offline-count');
+    const offlineMosaicEl = document.getElementById('offline-card-mosaic');
+    const offTracks = window.library.getOfflineTracks();
     if (offlineCountEl) {
-      const offTracks = window.library.getOfflineTracks();
       const totalMb = (window.library.getOfflineTotalBytes() / (1024 * 1024)).toFixed(1);
       offlineCountEl.textContent = offTracks.length > 0
-        ? `${offTracks.length} lagu (${totalMb} MB)`
+        ? `${offTracks.length} lagu • ${totalMb} MB`
         : '0 lagu tersimpan';
+    }
+    if (offlineMosaicEl) {
+      if (offTracks.length === 0) {
+        offlineMosaicEl.classList.remove('has-grid');
+        offlineMosaicEl.innerHTML = `
+          <div class="offline-mosaic-empty">
+            <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+          </div>
+        `;
+      } else {
+        const covers = offTracks.slice(0, 4).map(s => this.safeImgUrl(s.thumbnail));
+        while (covers.length < 4) covers.push(covers[0] || 'icons/cover-placeholder.svg?v=4.4.0');
+        offlineMosaicEl.classList.add('has-grid');
+        offlineMosaicEl.innerHTML = covers
+          .map(src => `<img src="${this.escapeHtml(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">`)
+          .join('');
+      }
     }
 
     // Dynamic playlists grid

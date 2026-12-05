@@ -319,12 +319,17 @@
 
           <!-- Offline Songs Quick Card -->
           <div class="playlist-card offline-big-card" id="card-open-offline">
-            <div class="offline-icon-bg">
-              <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
+            <div class="offline-card-left">
+              <span class="offline-pill-tag">PUTAR TANPA INTERNET</span>
+              <div class="card-info">
+                <h3>Lagu Offline</h3>
+                <p id="library-offline-count">0 lagu tersimpan</p>
+              </div>
             </div>
-            <div class="card-info">
-              <h3>Lagu Offline</h3>
-              <p id="library-offline-count">0 lagu tersimpan</p>
+            <div class="offline-card-mosaic" id="offline-card-mosaic" aria-hidden="true">
+              <div class="offline-mosaic-empty">
+                <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+              </div>
             </div>
             <button class="card-play-btn" id="btn-play-offline-all" title="Putar Semua Lagu Offline">
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
