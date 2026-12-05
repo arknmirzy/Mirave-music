@@ -665,13 +665,13 @@ class AudioPlayer {
       badge.textContent = `${srKhz} kHz • FLAC`;
       badge.className = 'soundcard-quality-pill is-lossless';
     } else if (isOffline && isBitPerfect) {
-      badge.textContent = `${srKhz} kHz • BIT-PERFECT`;
+      badge.textContent = `${srKhz} kHz • LOSSLESS AUDIO`;
       badge.className = 'soundcard-quality-pill is-offline';
     } else if (isOffline) {
       badge.textContent = `OFFLINE • ${srKhz} kHz`;
       badge.className = 'soundcard-quality-pill is-offline';
     } else if (isBitPerfect) {
-      badge.textContent = `${srKhz} kHz • BIT-PERFECT`;
+      badge.textContent = `${srKhz} kHz • LOSSLESS AUDIO`;
       badge.className = 'soundcard-quality-pill is-lossless';
     } else {
       badge.textContent = `${srKhz} kHz`;
@@ -1743,7 +1743,7 @@ class AudioPlayer {
     const aboutDesc = document.getElementById('soundcard-about-desc');
     if (aboutDesc) {
       const srKhz = this.audioCtx?.sampleRate ? (this.audioCtx.sampleRate / 1000).toFixed(1).replace(/\.0$/, '') : '48';
-      const modeText = this.fxState?.lossless ? 'Bit-Perfect Bypass' : `${srKhz} kHz`;
+      const modeText = this.fxState?.lossless ? 'Lossless Audio' : `${srKhz} kHz`;
       aboutDesc.textContent = this._playingOffline
         ? `Diputar offline dari penyimpanan perangkat (${modeText}).`
         : `Audio ${modeText} • Streaming langsung dari ${engineText} tanpa iklan.`;
