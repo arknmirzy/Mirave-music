@@ -7317,7 +7317,7 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   box-shadow: none !important;
   z-index: 9999 !important;
   background: #07080c !important;
-  grid-template-columns: minmax(340px, 44%) 1fr !important;
+  grid-template-columns: minmax(340px, 45%) 1fr !important;
   grid-template-rows: 1fr auto !important;
   grid-template-areas:
     "zcard zlyrics"
@@ -7365,8 +7365,23 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-volume-pi
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
   align-items: center !important;
-  justify-content: flex-end !important;
-  padding: 64px 36px 8px 56px !important;
+  justify-content: center !important;
+  padding: 72px 24px 6px 56px !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-art-wrap {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 14px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-art-wrap img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-like-btn,
@@ -7434,9 +7449,9 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-controls 
   backdrop-filter: none !important;
   border: none !important;
   box-shadow: none !important;
-  padding: 4px 20px 34px 40px !important;
+  padding: 0 24px 10vh 56px !important;
   margin: 0 !important;
-  gap: 22px !important;
+  gap: 24px !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-bg {
@@ -7465,38 +7480,44 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-track-arti
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-lyrics-content {
-  padding: 48px 96px 16px 24px !important;
+  padding: 40px 88px 24px 24px !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyrics-container {
+  gap: 30px !important;
+  padding: 16vh 16px 35vh 16px !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line {
-  font-size: 1.85rem !important;
+  font-size: 2.05rem !important;
   font-weight: 700 !important;
-  line-height: 1.28 !important;
-  letter-spacing: -0.02em !important;
-  color: rgba(255, 255, 255, 0.36) !important;
+  line-height: 1.24 !important;
+  letter-spacing: -0.025em !important;
+  color: #ffffff !important;
+  opacity: 0.48 !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.near {
-  opacity: 0.58 !important;
-  filter: none !important;
+  opacity: 0.66 !important;
+  filter: blur(0.35px) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.mid {
-  opacity: 0.36 !important;
-  filter: blur(0.75px) !important;
+  opacity: 0.46 !important;
+  filter: blur(0.85px) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.far {
-  opacity: 0.22 !important;
+  opacity: 0.28 !important;
   filter: blur(1.6px) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.active {
-  font-size: 2.35rem !important;
+  font-size: 2.45rem !important;
   font-weight: 800 !important;
   color: #ffffff !important;
   opacity: 1 !important;
   filter: none !important;
-  text-shadow: 0 2px 22px rgba(255, 255, 255, 0.16) !important;
+  text-shadow: 0 2px 24px rgba(255, 255, 255, 0.18) !important;
   transform: scale(1.02) !important;
 }
