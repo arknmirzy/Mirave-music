@@ -56,6 +56,7 @@ class UIManager {
     this.initDrawers();
     this.initMobileModals();
     this.initModals();
+    this.initScrollTopbar();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.initTheme());
     } else if (window.library) {
@@ -63,6 +64,33 @@ class UIManager {
     } else {
       document.addEventListener('DOMContentLoaded', () => this.initTheme());
     }
+  }
+
+  initScrollTopbar() {
+    const scroller = document.getElementById('main-container');
+    const topbar = document.getElementById('topbar');
+    if (!scroller || !topbar) return;
+
+    let lastTop = 0;
+    let ticking = false;
+
+    scroller.addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const curTop = scroller.scrollTop;
+        const searchFocused = document.activeElement?.id === 'global-search-input';
+        if (curTop <= 24 || searchFocused) {
+          topbar.classList.remove('topbar-hidden');
+        } else if (curTop > lastTop + 8) {
+          topbar.classList.add('topbar-hidden');
+        } else if (curTop < lastTop - 6) {
+          topbar.classList.remove('topbar-hidden');
+        }
+        lastTop = Math.max(0, curTop);
+        ticking = false;
+      });
+    }, { passive: true });
   }
 
   // --- Theme Management (Default / OLED / Glass / Material / Komik / Custom) ---
@@ -337,11 +365,18 @@ class UIManager {
       item.classList.toggle('active', item.dataset.view === viewId);
     });
 
-    // Scroll main container to top
+    // Scroll main container to top & reveal topbar
     const mainContainer = document.getElementById('main-container');
     if (mainContainer) mainContainer.scrollTop = 0;
+    document.getElementById('topbar')?.classList.remove('topbar-hidden');
 
     // View specific updates
+    if (viewId === 'explore' && !this._trendingCategorySelected && this.homePrimaryQueue?.length > 0) {
+      const catList = document.getElementById('category-tracklist');
+      if (catList && !catList.querySelector('.track-row')) {
+        this.renderTrendingCategoryTracks(this.homePrimaryQueue.slice(0, 12), 'Lagu Populer Saat Ini');
+      }
+    }
     if (viewId === 'home') {
       if (window.refreshHomeIfStale) window.refreshHomeIfStale();
     } else if (viewId === 'library') {
@@ -1372,6 +1407,7 @@ class UIManager {
     if (!listEl) return;
     if (section) section.style.display = 'block';
     if (titleEl) titleEl.textContent = titleText;
+    listEl.innerHTML = '';
     if (!Array.isArray(tracks) || tracks.length === 0) {
       listEl.innerHTML = '<p class="empty-text">Belum ada lagu ditemukan untuk kategori ini.</p>';
       return;

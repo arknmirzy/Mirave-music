@@ -448,6 +448,14 @@ body.album-ambient-active .engine-btn[data-engine="soundcloud"].active .engine-i
   gap: 14px;
   z-index: 20;
   border-bottom: 1px solid var(--border-color);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+
+.topbar.topbar-hidden {
+  transform: translateY(-108%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .topbar-nav-buttons {
