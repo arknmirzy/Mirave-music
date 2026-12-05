@@ -185,12 +185,30 @@ class UIManager {
       });
     }
 
-    // Genre Cards on Explore view
+    // Genre Cards on Explore / Trending view
     document.querySelectorAll('.genre-card[data-query]').forEach(card => {
-      card.addEventListener('click', (e) => {
-        const q = e.currentTarget.dataset.query;
-        if (window.searchManager) {
-          window.searchManager.searchQuery(q);
+      card.addEventListener('click', async (e) => {
+        const el = e.currentTarget;
+        const q = el.dataset.query;
+        const label = el.querySelector('h3')?.textContent || q;
+        document.querySelectorAll('.genre-card').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        this._trendingCategorySelected = true;
+
+        const titleEl = document.getElementById('category-results-title');
+        const listEl = document.getElementById('category-tracklist');
+        if (titleEl) titleEl.textContent = label;
+        if (listEl) {
+          listEl.innerHTML = '<div class="loading-spinner"><div class="spinner"></div><span>Memuat lagu...</span></div>';
+        }
+        try {
+          const engine = window.searchManager?.currentEngine || 'ytmusic';
+          const res = await fetch(`${window.API_BASE || ''}/api/search?q=${encodeURIComponent(q)}&engine=${encodeURIComponent(engine)}`);
+          const data = await res.json();
+          const tracks = Array.isArray(data?.songs) ? data.songs.slice(0, 15) : [];
+          this.renderTrendingCategoryTracks(tracks, label);
+        } catch {
+          if (listEl) listEl.innerHTML = '<p class="empty-text">Gagal memuat lagu kategori.</p>';
         }
       });
     });
@@ -1347,6 +1365,20 @@ class UIManager {
   }
 
   // --- Render Home Shelves & Ranked Charts ---
+  renderTrendingCategoryTracks(tracks, titleText = 'Lagu Populer Saat Ini') {
+    const section = document.getElementById('category-results-section');
+    const titleEl = document.getElementById('category-results-title');
+    const listEl = document.getElementById('category-tracklist');
+    if (!listEl) return;
+    if (section) section.style.display = 'block';
+    if (titleEl) titleEl.textContent = titleText;
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+      listEl.innerHTML = '<p class="empty-text">Belum ada lagu ditemukan untuk kategori ini.</p>';
+      return;
+    }
+    this.renderTrackRows(listEl, tracks, tracks);
+  }
+
   renderHomeShelves(data) {
     const container = document.getElementById('home-shelves-container');
     if (!container || !data || !Array.isArray(data.sections)) return;
@@ -1404,6 +1436,9 @@ class UIManager {
     });
 
     container.appendChild(fragment);
+    if (!this._trendingCategorySelected && this.homePrimaryQueue.length > 0) {
+      this.renderTrendingCategoryTracks(this.homePrimaryQueue.slice(0, 12), 'Lagu Populer Saat Ini');
+    }
   }
 
   // --- Library & Sidebar Playlists Sync ---
