@@ -16,8 +16,8 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=6.0.0">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.0.0">
   <link rel="icon" type="image/svg+xml" href="icons/cover-placeholder.svg?v=6.0.0">
-  <link rel="stylesheet" href="css/style.css?v=7.1.0">
-  <link rel="stylesheet" href="css/responsive.css?v=7.1.0">
+  <link rel="stylesheet" href="css/style.css?v=7.3.0">
+  <link rel="stylesheet" href="css/responsive.css?v=7.3.0">
 </head>
 <body>
   <div id="app" class="spotify-layout">
@@ -319,21 +319,23 @@
 
           <!-- Offline Songs Quick Card -->
           <div class="playlist-card offline-big-card" id="card-open-offline">
-            <div class="offline-card-left">
-              <span class="offline-pill-tag">PUTAR TANPA INTERNET</span>
+            <div class="offline-card-top">
+              <div class="offline-card-mosaic" id="offline-card-mosaic" aria-hidden="true">
+                <div class="offline-mosaic-empty">
+                  <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                </div>
+              </div>
+              <span class="offline-pill-tag">OFFLINE</span>
+            </div>
+            <div class="offline-card-bottom">
               <div class="card-info">
                 <h3>Lagu Offline</h3>
                 <p id="library-offline-count">0 lagu tersimpan</p>
               </div>
+              <button class="card-play-btn" id="btn-play-offline-all" title="Putar Semua Lagu Offline">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              </button>
             </div>
-            <div class="offline-card-mosaic" id="offline-card-mosaic" aria-hidden="true">
-              <div class="offline-mosaic-empty">
-                <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-              </div>
-            </div>
-            <button class="card-play-btn" id="btn-play-offline-all" title="Putar Semua Lagu Offline">
-              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-            </button>
           </div>
 
           <!-- User Created Playlists -->
@@ -507,7 +509,7 @@
                 <span class="soundcard-pulse-dot"></span>
                 <span id="soundcard-status-label">AUDIO AKTIF</span>
               </div>
-              <span class="soundcard-codec-label soundcard-quality-pill" id="soundcard-quality-badge">48 kHz STREAM</span>
+              <span class="soundcard-codec-label soundcard-quality-pill" id="soundcard-quality-badge">48 kHz</span>
             </div>
             <div class="soundcard-canvas-container">
               <canvas id="soundcard-vis-canvas" class="soundcard-vis-canvas"></canvas>
@@ -1064,7 +1066,7 @@
 
           <div class="fx-toggles-list">
             <label class="fx-toggle-item">
-              <span>Lossless Audio (Bit-Perfect &amp; Hi-Res)</span>
+              <span>Lossless Bit-Perfect (Bypass EQ/FX + Bitrate Maks)</span>
               <input type="checkbox" id="fx-lossless">
             </label>
             <label class="fx-toggle-item">
@@ -1086,18 +1088,6 @@
                 <button type="button" class="fx-crossfade-opt" data-crossfade="2">2 dtk</button>
                 <button type="button" class="fx-crossfade-opt" data-crossfade="4">4 dtk</button>
                 <button type="button" class="fx-crossfade-opt" data-crossfade="6">6 dtk</button>
-              </div>
-            </div>
-            <div class="fx-theme-picker-row">
-              <span class="fx-theme-picker-label">Tema Tampilan</span>
-              <div class="fx-theme-segmented" id="fx-theme-segmented">
-                <button type="button" class="fx-theme-opt active" data-theme-opt="default"><span class="theme-dot dot-default"></span>Default</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="oled-black"><span class="theme-dot dot-oled"></span>OLED</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="liquid-glass"><span class="theme-dot dot-glass"></span>Liquid Glass</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="glassmorphism"><span class="theme-dot dot-glassmorphism"></span>Glassmorphism</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="material"><span class="theme-dot dot-material"></span>Material</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="comic"><span class="theme-dot dot-comic"></span>Komik</button>
-                <button type="button" class="fx-theme-opt" data-theme-opt="custom"><span class="theme-dot dot-custom"></span>Custom</button>
               </div>
             </div>
           </div>

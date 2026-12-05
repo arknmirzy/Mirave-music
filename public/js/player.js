@@ -408,6 +408,7 @@ class AudioPlayer {
         this.setEqualizerPreset(window.library.getSettings().eqPreset || 'flat');
       }
       this.applyAudioFX();
+      this.updateWebAudioRouting();
     } catch (e) {
       console.warn('Web Audio initialization error:', e);
     }
@@ -614,11 +615,26 @@ class AudioPlayer {
     dot.style.display = (isModified || !!fx.lossless) ? 'block' : 'none';
   }
 
+  updateWebAudioRouting() {
+    if (!this.audioSource || !this.lowFilter || !this.analyser) return;
+    try {
+      this.audioSource.disconnect();
+      if (this.fxState?.lossless) {
+        // Bit-Perfect Bypass: route directly to Analyser -> Destination (zero EQ/FX/Convolver/Delay coloration)
+        this.audioSource.connect(this.analyser);
+      } else {
+        this.audioSource.connect(this.lowFilter);
+      }
+    } catch {}
+  }
+
   toggleLossless(enabled) {
     this.fxState.lossless = !!enabled;
     if (window.library) {
       window.library.updateSettings({ lossless: this.fxState.lossless });
     }
+    this.updateWebAudioRouting();
+    this.applyPlaybackRateAndPitch();
     this.updateFXIndicator();
     this.updateQualityBadge(this.currentSong);
 
@@ -640,19 +656,25 @@ class AudioPlayer {
   updateQualityBadge(song = this.currentSong) {
     const badge = document.getElementById('soundcard-quality-badge');
     if (!badge) return;
+    const srKhz = this.audioCtx?.sampleRate ? (this.audioCtx.sampleRate / 1000).toFixed(1).replace(/\.0$/, '') : '48';
     const isOffline = Boolean(this._playingOffline || (song && window.library?.isOfflineSaved?.(song.id)));
-    const isLossless = Boolean(this.fxState?.lossless || song?.lossless || this._playingOfflineMeta?.lossless);
-    if (isOffline && isLossless) {
-      badge.textContent = 'OFFLINE • LOSSLESS';
+    const isLocalFlac = Boolean((song?.isLocal && song?.lossless) || (this._playingOfflineMeta?.isLocal && this._playingOfflineMeta?.lossless));
+    const isBitPerfect = Boolean(this.fxState?.lossless);
+
+    if (isLocalFlac) {
+      badge.textContent = `${srKhz} kHz • FLAC`;
       badge.className = 'soundcard-quality-pill is-lossless';
-    } else if (isOffline) {
-      badge.textContent = 'OFFLINE READY';
+    } else if (isOffline && isBitPerfect) {
+      badge.textContent = `${srKhz} kHz • BIT-PERFECT`;
       badge.className = 'soundcard-quality-pill is-offline';
-    } else if (isLossless) {
-      badge.textContent = 'LOSSLESS HI-RES';
+    } else if (isOffline) {
+      badge.textContent = `OFFLINE • ${srKhz} kHz`;
+      badge.className = 'soundcard-quality-pill is-offline';
+    } else if (isBitPerfect) {
+      badge.textContent = `${srKhz} kHz • BIT-PERFECT`;
       badge.className = 'soundcard-quality-pill is-lossless';
     } else {
-      badge.textContent = '48 kHz STREAM';
+      badge.textContent = `${srKhz} kHz`;
       badge.className = 'soundcard-quality-pill';
     }
   }
@@ -1720,10 +1742,11 @@ class AudioPlayer {
 
     const aboutDesc = document.getElementById('soundcard-about-desc');
     if (aboutDesc) {
-      const qLabel = (this.fxState?.lossless || song.lossless) ? 'Lossless / Hi-Res' : '48 kHz';
+      const srKhz = this.audioCtx?.sampleRate ? (this.audioCtx.sampleRate / 1000).toFixed(1).replace(/\.0$/, '') : '48';
+      const modeText = this.fxState?.lossless ? 'Bit-Perfect Bypass' : `${srKhz} kHz`;
       aboutDesc.textContent = this._playingOffline
-        ? `Diputar offline dari penyimpanan perangkat (${qLabel}).`
-        : `Audio ${qLabel} • Streaming langsung dari ${engineText} tanpa iklan.`;
+        ? `Diputar offline dari penyimpanan perangkat (${modeText}).`
+        : `Audio ${modeText} • Streaming langsung dari ${engineText} tanpa iklan.`;
     }
     this.updateQualityBadge(song);
 
