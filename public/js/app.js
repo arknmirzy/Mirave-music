@@ -23,7 +23,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const greetingEl = document.getElementById('home-greeting-title');
   if (greetingEl) {
     const h = new Date().getHours();
-    greetingEl.textContent = h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 18 ? 'Selamat Sore' : 'Selamat Malam';
+    const isEn = window.i18n?.getLang?.() === 'en';
+    greetingEl.textContent = isEn
+      ? (h < 12 ? 'Good Morning' : h < 18 ? 'Good Afternoon' : 'Good Evening')
+      : (h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 18 ? 'Selamat Sore' : 'Selamat Malam');
   }
   loadForYouAlbum();
   loadTrendingData();

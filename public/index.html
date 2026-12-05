@@ -55,7 +55,7 @@
           </li>
           <li class="nav-item" data-view="search">
             <svg class="icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
-            <span>Cari</span>
+            <span data-i18n="nav_search">Cari</span>
           </li>
           <li class="nav-item" data-view="explore">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
@@ -96,7 +96,7 @@
       <!-- Playlists Section -->
       <div class="sidebar-playlists">
         <div class="playlists-header">
-          <span>PLAYLIST SAYA</span>
+          <span data-i18n="sidebar_playlists">PLAYLIST SAYA</span>
           <div style="display:inline-flex;align-items:center;gap:4px;">
             <button class="btn-icon" id="btn-import-playlist-sidebar" title="Impor Playlist dari Spotify / YouTube">
               <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
@@ -115,7 +115,7 @@
       <div class="sidebar-footer">
         <button class="mobile-connect-pill" id="btn-mobile-connect">
           <svg viewBox="0 0 24 24"><path d="M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
-          <span>Buka di HP (QR Code)</span>
+          <span data-i18n="btn_mobile_qr">Buka di HP (QR Code)</span>
         </button>
       </div>
     </aside>
@@ -145,7 +145,7 @@
           <!-- Install PWA App Button -->
           <button class="btn-install-pwa" id="btn-topbar-install" title="Pasang Aplikasi Mirave di HP / PC">
             <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3V9h4v4h3z"/></svg>
-            <span class="btn-install-text">Pasang App</span>
+            <span class="btn-install-text" data-i18n="btn_install">Pasang App</span>
           </button>
 
           <!-- Active Engine Indicator badge -->
@@ -180,14 +180,14 @@
         <div class="home-editorial-header">
           <div class="home-greeting-wrap">
             <h1 class="home-greeting" id="home-greeting-title">Selamat Mendengarkan</h1>
-            <p class="home-greeting-sub">Pilihan populer dan mix harianmu.</p>
+            <p class="home-greeting-sub" data-i18n="home_greeting_sub">Pilihan populer dan mix harianmu.</p>
           </div>
           <div class="home-quick-actions">
             <button class="btn-play-primary" id="btn-hero-play-popular">
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-              <span>Putar Top Hits</span>
+              <span data-i18n="btn_play_hits">Putar Top Hits</span>
             </button>
-            <button class="btn-secondary" id="btn-hero-explore">Jelajahi</button>
+            <button class="btn-secondary" id="btn-hero-explore" data-i18n="btn_explore">Jelajahi</button>
           </div>
         </div>
 
@@ -233,7 +233,7 @@
 
         <div class="search-state-box" id="search-initial-state">
           <svg viewBox="0 0 24 24" class="state-icon"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-          <h3>Cari lagu, musisi, atau genre kesukaanmu</h3>
+          <h3 data-i18n="search_empty_title">Cari lagu, musisi, atau genre kesukaanmu</h3>
           <p>Ketik judul di kolom atas untuk mulai mendengarkan secara instan (tekan <kbd>/</kbd> untuk fokus cepat).</p>
           <div class="search-recent-wrapper" id="search-recent-container" style="display:none;"></div>
         </div>
@@ -279,7 +279,7 @@
         </div>
 
         <div class="category-results-section" id="category-results-section" style="margin-top: 28px;">
-          <h3 class="shelf-title" id="category-results-title">Lagu Populer Saat Ini</h3>
+          <h3 class="shelf-title" id="category-results-title" data-i18n="trending_popular">Lagu Populer Saat Ini</h3>
           <div class="tracklist-container" id="category-tracklist">
             <p class="empty-text">Memuat daftar lagu populer...</p>
           </div>
@@ -290,18 +290,18 @@
       <section class="view-content" id="view-library">
         <div class="library-header">
           <div>
-            <h2 class="section-title">Koleksi Musik Anda</h2>
-            <p class="section-subtitle">Playlist kustom, lagu disukai, dan riwayat yang tersimpan di perangkat Anda.</p>
+            <h2 class="section-title" data-i18n="lib_title">Koleksi Musik Anda</h2>
+            <p class="section-subtitle" data-i18n="lib_sub">Playlist kustom, lagu disukai, dan riwayat yang tersimpan di perangkat Anda.</p>
           </div>
           <div class="library-actions">
             <button class="btn-secondary" id="btn-library-new-playlist">
               <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align: -2px; margin-right: 4px; fill: currentColor;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-              <span>Playlist Baru</span>
+              <span data-i18n="btn_new_playlist">Playlist Baru</span>
             </button>
-            <button class="btn-secondary" id="btn-library-import-audio" title="Impor file audio lokal (FLAC, WAV, MP3, M4A) untuk diputar offline">Impor Audio / FLAC</button>
-            <button class="btn-secondary" id="btn-library-import-url" title="Impor Playlist dari link Spotify atau YouTube">Impor Spotify / YT</button>
-            <button class="btn-secondary" id="btn-export-library" title="Ekspor Cadangan Playlist ke File">Ekspor</button>
-            <button class="btn-secondary" id="btn-import-library" title="Impor Playlist dari File">Impor</button>
+            <button class="btn-secondary" id="btn-library-import-audio" data-i18n="btn_import_audio" title="Impor file audio lokal (FLAC, WAV, MP3, M4A) untuk diputar offline">Impor Audio / FLAC</button>
+            <button class="btn-secondary" id="btn-library-import-url" data-i18n="btn_import_url" title="Impor Playlist dari link Spotify atau YouTube">Impor Spotify / YT</button>
+            <button class="btn-secondary" id="btn-export-library" data-i18n="btn_export" title="Ekspor Cadangan Playlist ke File">Ekspor</button>
+            <button class="btn-secondary" id="btn-import-library" data-i18n="btn_import" title="Impor Playlist dari File">Impor</button>
             <input type="file" id="file-import-input" accept=".json" style="display:none;">
             <input type="file" id="file-import-audio-input" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm,.aac" multiple style="display:none;">
           </div>
@@ -320,7 +320,7 @@
             </div>
             <div class="offline-card-bottom">
               <div class="card-info">
-                <h3>Lagu Offline</h3>
+                <h3 data-i18n="offline_card_title">Lagu Offline</h3>
                 <p id="library-offline-count">0 lagu tersimpan</p>
               </div>
               <button class="card-play-btn" id="btn-play-offline-all" title="Putar Semua Lagu Offline">
@@ -334,14 +334,14 @@
         </div>
 
         <div class="library-stats-bar" id="library-stats-bar">
-          <div class="stat-pill"><strong id="stat-total-plays">0</strong><span>Total Putar</span></div>
-          <div class="stat-pill"><strong id="stat-unique-tracks">0</strong><span>Lagu Unik</span></div>
-          <div class="stat-pill"><strong id="stat-liked-count">0</strong><span>Disukai</span></div>
+          <div class="stat-pill"><strong id="stat-total-plays">0</strong><span data-i18n="stat_plays">Total Putar</span></div>
+          <div class="stat-pill"><strong id="stat-unique-tracks">0</strong><span data-i18n="stat_unique">Lagu Unik</span></div>
+          <div class="stat-pill"><strong id="stat-liked-count">0</strong><span data-i18n="stat_liked">Disukai</span></div>
           <div class="stat-pill"><strong id="stat-playlist-count">0</strong><span>Playlist</span></div>
         </div>
 
         <div class="history-section" style="margin-top: 28px;">
-          <h3 class="shelf-title">Paling Sering Diputar</h3>
+          <h3 class="shelf-title" data-i18n="top_played_title">Paling Sering Diputar</h3>
           <div class="tracklist-container" id="top-played-tracklist">
             <p class="empty-text">Putar beberapa lagu untuk melihat statistik favorit Anda.</p>
           </div>
@@ -349,8 +349,8 @@
 
         <div class="history-section" style="margin-top: 32px;">
           <div class="shelf-header" style="margin-bottom: 10px;">
-            <h3 class="shelf-title">Baru Saja Diputar</h3>
-            <button type="button" class="btn-secondary-sm" id="btn-clear-history" title="Hapus semua riwayat putar">Bersihkan Riwayat</button>
+            <h3 class="shelf-title" data-i18n="recent_played_title">Baru Saja Diputar</h3>
+            <button type="button" class="btn-secondary-sm" id="btn-clear-history" data-i18n="btn_clear_history" title="Hapus semua riwayat putar">Bersihkan Riwayat</button>
           </div>
           <div class="tracklist-container" id="history-tracklist">
             <p class="empty-text">Belum ada riwayat lagu yang diputar.</p>
@@ -461,9 +461,9 @@
       <div class="drawer-drag-handle"></div>
       <div class="drawer-header">
         <div class="drawer-tabs">
-          <button class="drawer-tab active" data-drawer="nowplaying">Sedang Diputar</button>
-          <button class="drawer-tab" data-drawer="lyrics">Lirik</button>
-          <button class="drawer-tab" data-drawer="queue">Antrean</button>
+          <button class="drawer-tab active" data-drawer="nowplaying" data-i18n="drawer_tab_now">Sedang Diputar</button>
+          <button class="drawer-tab" data-drawer="lyrics" data-i18n="drawer_tab_lyrics">Lirik</button>
+          <button class="drawer-tab" data-drawer="queue" data-i18n="drawer_tab_queue">Antrean</button>
         </div>
         <div class="drawer-header-actions">
           <button class="btn-zoom-drawer" id="btn-zoom-apple-music" title="Zoom Card &amp; Lirik (Mode Apple Music)">
@@ -721,9 +721,6 @@
         <button class="btn-player-extra" id="btn-sleep-timer-modal" title="Pengatur Waktu Tidur (Sleep Timer)">
           <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
           <span class="sleep-active-dot" id="sleep-active-dot" style="display:none;"></span>
-        </button>
-        <button class="btn-player-extra" id="btn-pip-player" title="Mini Player Melayang (Picture-in-Picture)">
-          <svg viewBox="0 0 24 24"><path d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/></svg>
         </button>
 
         <div class="volume-container">
@@ -1174,8 +1171,8 @@
         <button class="modal-close-btn" id="btn-close-theme-modal" title="Tutup"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
         <div class="modal-header">
           <svg class="modal-icon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
-          <h3>Pilih Tema Tampilan</h3>
-          <p>Ubah nuansa antarmuka Mirave sesuai gayamu:</p>
+          <h3 data-i18n="theme_title">Pilih Tema Tampilan</h3>
+          <p data-i18n="theme_sub">Ubah nuansa antarmuka Mirave sesuai gayamu:</p>
         </div>
         <div class="theme-cards-grid" id="theme-cards-grid">
           <button type="button" class="theme-preview-card active" data-theme-opt="default">
