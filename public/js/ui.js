@@ -1023,14 +1023,14 @@ class UIManager {
       const isLiked = window.library.isLiked(song.id);
       const isOffline = window.library.isOfflineSaved(song.id);
       const offlineMeta = isOffline ? window.library.getOfflineTrackMeta(song.id) : null;
-      const isLossless = Boolean(song.lossless || offlineMeta?.lossless);
+      const isLossless = Boolean((song.isLocal && song.lossless) || (offlineMeta?.isLocal && offlineMeta?.lossless));
+      const losslessBadge = isLossless ? `<span class="track-badge-lossless" title="Audio Lossless">FLAC</span>` : '';
 
       const sourceLabel = song.engine === 'local'
         ? 'Lokal'
         : (song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music'));
       const sourceClass = song.engine === 'local' ? 'badge-local' : (song.engine === 'soundcloud' ? 'badge-sc' : (song.engine === 'youtube' ? 'badge-yt' : 'badge-ytm'));
       const offlineBadge = isOffline ? `<span class="track-badge-offline" title="Siap diputar tanpa internet">OFFLINE</span>` : '';
-      const losslessBadge = isLossless ? `<span class="track-badge-lossless" title="Audio Lossless">LOSSLESS</span>` : '';
 
       const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
       row.innerHTML = `
