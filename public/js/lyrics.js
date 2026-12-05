@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Delay lyric highlight slightly (-350ms) to match audio pipeline & vocal onset so lyrics don't jump ahead
-    this.syncLeadOffset = -0.35;
+    // Subtle -50ms alignment so highlight lands right on vocal onset without jumping early or lagging
+    this.syncLeadOffset = -0.05;
     this.userOffset = 0;
     this.savedOffsets = this.loadSavedOffsets();
 
