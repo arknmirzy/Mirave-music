@@ -1269,3 +1269,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
+
+@media (max-width: 768px) {
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    transform: none !important;
+  }
+}
