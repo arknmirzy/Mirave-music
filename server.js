@@ -128,12 +128,16 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   if (!trackRes.ok) return null;
   const track = await trackRes.json();
   const transcodings = track?.media?.transcodings || [];
-  const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
-  const chosen = progressive || transcodings.find(t => t?.url);
+  const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
+    || transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
+  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
+  const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
+  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url);
   if (!chosen) return null;
 
   const sep = chosen.url.includes('?') ? '&' : '?';
-  const streamMetaRes = await fetch(`${chosen.url}${sep}client_id=${clientId}`, {
+  const authParam = track.track_authorization ? `&track_authorization=${encodeURIComponent(track.track_authorization)}` : '';
+  const streamMetaRes = await fetch(`${chosen.url}${sep}client_id=${clientId}${authParam}`, {
     headers: { 'User-Agent': ua },
     signal: AbortSignal.timeout(8000)
   });
@@ -141,14 +145,69 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   const streamMeta = await streamMetaRes.json();
   if (!streamMeta?.url) return null;
 
+  const rawMime = chosen.format?.mime_type?.split(';')[0] || 'audio/mpeg';
+  const isHls = chosen.format?.protocol === 'hls' || /\.m3u8(\?|$)/i.test(streamMeta.url);
+
   cached = {
     url: streamMeta.url,
-    mimeType: chosen.format?.mime_type?.split(';')[0] || 'audio/mpeg',
+    mimeType: rawMime === 'audio/mpegurl' ? 'audio/mp4' : rawMime,
     contentLength: null,
+    isHls,
     expiresAt: now + (20 * 60 * 1000)
   };
   streamUrlCache.set(scId, cached);
   return cached;
+}
+
+async function streamHlsToResponse(m3u8Url, mimeType, req, res, isDownload = false, filename = '') {
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const plRes = await fetch(m3u8Url, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(8000) });
+  if (!plRes.ok) {
+    if (!res.headersSent) res.status(502).json({ error: 'Upstream HLS playlist failed' });
+    return;
+  }
+  const m3u8Text = await plRes.text();
+  const segments = [];
+  for (const rawLine of m3u8Text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXT-X-MAP:')) {
+      const m = line.match(/URI="([^"]+)"/);
+      if (m && m[1]) segments.push(new URL(m[1], m3u8Url).toString());
+    } else if (!line.startsWith('#')) {
+      segments.push(new URL(line, m3u8Url).toString());
+    }
+  }
+  if (segments.length === 0) {
+    if (!res.headersSent) res.status(502).json({ error: 'Empty HLS playlist' });
+    return;
+  }
+
+  res.status(200);
+  res.setHeader('Content-Type', mimeType || 'audio/mp4');
+  if (isDownload && filename) {
+    const ext = (mimeType || '').includes('mpeg') ? 'mp3' : 'm4a';
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}.${ext}"`);
+  } else {
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+  }
+
+  let aborted = false;
+  req.on('close', () => { aborted = true; });
+
+  for (const segUrl of segments) {
+    if (aborted || res.destroyed) break;
+    try {
+      const segRes = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(10000) });
+      if (!segRes.ok) continue;
+      const buf = Buffer.from(await segRes.arrayBuffer());
+      if (aborted || res.destroyed) break;
+      res.write(buf);
+    } catch {
+      if (aborted) break;
+    }
+  }
+  if (!res.writableEnded) res.end();
 }
 
 async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard') {
@@ -198,6 +257,10 @@ app.get('/api/stream', async (req, res) => {
     let cached = await resolveAudioStreamInfo(videoId, false, quality);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream format not available' });
+    }
+
+    if (cached.isHls) {
+      return await streamHlsToResponse(cached.url, cached.mimeType, req, res, false);
     }
 
     // Stream proxy with Range support for seeking
@@ -282,6 +345,9 @@ app.get('/api/download', async (req, res) => {
     let cached = await resolveAudioStreamInfo(videoId, false, quality);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream not available' });
+    }
+    if (cached.isHls) {
+      return await streamHlsToResponse(cached.url, cached.mimeType, req, res, true, safeName);
     }
     const fetchHeaders = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
