@@ -7361,6 +7361,37 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
   transform: scale(0.96) !important;
 }
 
+/* Red Heart / Love State Across All Views & Themes */
+@keyframes miraveHeartPop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.28); }
+  65%  { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.btn-like.liked,
+.btn-track-action.liked,
+.card-like-btn.liked,
+.chart-like-btn.liked,
+.soundcard-like-btn.liked,
+.mini-btn-like.liked,
+.btn-fs-like.liked,
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-like-btn.liked {
+  color: #ff3b5c !important;
+}
+
+.btn-like.liked svg,
+.btn-track-action.liked svg,
+.card-like-btn.liked svg,
+.chart-like-btn.liked svg,
+.soundcard-like-btn.liked svg,
+.mini-btn-like.liked svg,
+.btn-fs-like.liked svg {
+  fill: #ff3b5c !important;
+  filter: drop-shadow(0 0 8px rgba(255, 59, 92, 0.45));
+  animation: miraveHeartPop 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* Staggered Pop-Up Entrance Animation on View Switch (Home, Trending, Library, etc.) */
 @keyframes miravePopIn {
   0% {
