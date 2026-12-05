@@ -237,8 +237,11 @@ class AudioPlayer {
       spatial8d: !!s.spatial8d,
       fxPreset: s.fxPreset || 'normal',
       ambientBg: s.ambientBg !== undefined ? !!s.ambientBg : true,
-      lossless: !!s.lossless
+      lossless: !!s.lossless,
+      normalize: !!s.normalize,
+      skipSilence: !!s.skipSilence
     };
+    this.customEqBands = Array.isArray(s.eqBands) && s.eqBands.length === 5 ? [...s.eqBands] : [0, 0, 0, 0, 0];
     this.applyPlaybackRateAndPitch();
     this.updateFXIndicator();
     this.updateQualityBadge();
@@ -371,13 +374,33 @@ class AudioPlayer {
       this.fxPannerDepth.connect(this.fxPanner.pan);
       this.fxPannerLfo.start();
 
+      // Custom 5-Band Graphic EQ (60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz)
+      const bandFreqs = [60, 230, 910, 3600, 14000];
+      this.eqBandFilters = bandFreqs.map((freq, idx) => {
+        const f = this.audioCtx.createBiquadFilter();
+        f.type = idx === 0 ? 'lowshelf' : (idx === bandFreqs.length - 1 ? 'highshelf' : 'peaking');
+        f.frequency.value = freq;
+        f.Q.value = 1.1;
+        f.gain.value = this.customEqBands?.[idx] || 0;
+        return f;
+      });
+
+      // Loudness Normalization Compressor
+      this.normalizeCompressor = this.audioCtx.createDynamicsCompressor();
+      this.applyNormalizationState();
+
       // Connect graph:
-      // Source -> EQ (Low -> Mid -> High) -> FX Tone (Bass -> Treble -> Lowpass)
-      // -> Reverb (Dry/Wet) -> Pitch (Dry/Wet) -> 8D Panner -> Analyser -> Destination
+      // Source -> EQ Preset -> 5-Band EQ -> Compressor -> FX Tone -> Reverb -> Pitch -> 8D -> Analyser -> Dest
       this.audioSource.connect(this.lowFilter);
       this.lowFilter.connect(this.midFilter);
       this.midFilter.connect(this.highFilter);
-      this.highFilter.connect(this.fxBassFilter);
+      let chainNode = this.highFilter;
+      for (const bf of this.eqBandFilters) {
+        chainNode.connect(bf);
+        chainNode = bf;
+      }
+      chainNode.connect(this.normalizeCompressor);
+      this.normalizeCompressor.connect(this.fxBassFilter);
       this.fxBassFilter.connect(this.fxTrebleFilter);
       this.fxTrebleFilter.connect(this.fxLowpassFilter);
 
@@ -612,7 +635,81 @@ class AudioPlayer {
       (fx.lowpass || 20000) < 19500 ||
       !!fx.spatial8d ||
       eqPreset !== 'flat';
-    dot.style.display = (isModified || !!fx.lossless) ? 'block' : 'none';
+    dot.style.display = (isModified || !!fx.lossless || !!fx.normalize || !!fx.skipSilence || (this.customEqBands || []).some(g => g !== 0)) ? 'block' : 'none';
+  }
+
+  applyNormalizationState() {
+    if (!this.normalizeCompressor || !this.audioCtx) return;
+    const now = this.audioCtx.currentTime;
+    if (this.fxState?.normalize) {
+      this.normalizeCompressor.threshold.setTargetAtTime(-18, now, 0.02);
+      this.normalizeCompressor.knee.setTargetAtTime(24, now, 0.02);
+      this.normalizeCompressor.ratio.setTargetAtTime(4, now, 0.02);
+      this.normalizeCompressor.attack.setTargetAtTime(0.005, now, 0.02);
+      this.normalizeCompressor.release.setTargetAtTime(0.25, now, 0.02);
+    } else {
+      this.normalizeCompressor.threshold.setTargetAtTime(0, now, 0.02);
+      this.normalizeCompressor.ratio.setTargetAtTime(1, now, 0.02);
+    }
+  }
+
+  setNormalize(enabled) {
+    this.fxState.normalize = !!enabled;
+    if (window.library) window.library.updateSettings({ normalize: this.fxState.normalize });
+    this.applyNormalizationState();
+    this.updateFXIndicator();
+  }
+
+  setSkipSilence(enabled) {
+    this.fxState.skipSilence = !!enabled;
+    if (window.library) window.library.updateSettings({ skipSilence: this.fxState.skipSilence });
+    this.updateFXIndicator();
+  }
+
+  setEQBandGain(idx, gainDb) {
+    if (!this.customEqBands) this.customEqBands = [0, 0, 0, 0, 0];
+    const val = Math.max(-12, Math.min(12, Number(gainDb) || 0));
+    this.customEqBands[idx] = val;
+    if (this.eqBandFilters && this.eqBandFilters[idx] && this.audioCtx) {
+      this.eqBandFilters[idx].gain.setTargetAtTime(val, this.audioCtx.currentTime, 0.02);
+    }
+    if (window.library) window.library.updateSettings({ eqBands: [...this.customEqBands] });
+    this.updateFXIndicator();
+  }
+
+  resetCustomEQ() {
+    this.customEqBands = [0, 0, 0, 0, 0];
+    if (this.eqBandFilters && this.audioCtx) {
+      this.eqBandFilters.forEach(f => f.gain.setTargetAtTime(0, this.audioCtx.currentTime, 0.02));
+    }
+    if (window.library) window.library.updateSettings({ eqBands: [0, 0, 0, 0, 0] });
+    this.updateFXIndicator();
+  }
+
+  _checkSilenceSkip(cur, dur) {
+    if (!this.fxState?.skipSilence || !this.analyser || !this.isPlaying || !dur || !isFinite(dur)) return;
+    if (!this._silenceTimeBuf) this._silenceTimeBuf = new Uint8Array(this.analyser.fftSize);
+    this.analyser.getByteTimeDomainData(this._silenceTimeBuf);
+    let sumSq = 0;
+    for (let i = 0; i < this._silenceTimeBuf.length; i++) {
+      const v = (this._silenceTimeBuf[i] - 128) / 128;
+      sumSq += v * v;
+    }
+    const rms = Math.sqrt(sumSq / this._silenceTimeBuf.length);
+    const now = Date.now();
+    if (rms < 0.004) {
+      if (!this._silenceStartAt) this._silenceStartAt = now;
+      const silentMs = now - this._silenceStartAt;
+      if (cur < 10 && silentMs > 1200 && cur + 1.5 < dur - 2) {
+        this._silenceStartAt = now - 700;
+        this.audio.currentTime = cur + 1.5;
+      } else if (dur - cur < 14 && dur - cur > 1.5 && silentMs > 1600) {
+        this._silenceStartAt = 0;
+        this.playNext();
+      }
+    } else {
+      this._silenceStartAt = 0;
+    }
   }
 
   updateWebAudioRouting() {
@@ -1375,6 +1472,8 @@ class AudioPlayer {
       });
     }
 
+    this._checkSilenceSkip(cur, dur);
+
     // Update MediaSession lockscreen position state
     if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession && dur > 0) {
       if (!this._lastMediaPosUpdate || Date.now() - this._lastMediaPosUpdate > 2000) {
@@ -1828,11 +1927,14 @@ class AudioPlayer {
     if (!('mediaSession' in navigator) || !song) return;
 
     const defaultCover = 'icons/icon-512.png?v=4.6.0';
-    const thumbUrl = song.thumbnail || defaultCover;
+    const rawThumb = song.thumbnail || defaultCover;
+    const thumbUrl = /^https:\/\//i.test(rawThumb)
+      ? `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(rawThumb)}`
+      : rawThumb;
 
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: song.title,
-      artist: song.artist,
+      title: song.title || 'Mirave',
+      artist: song.artist || 'Mirave Audio',
       album: 'Mirave Music',
       artwork: [
         { src: thumbUrl, sizes: '192x192', type: 'image/png' },
@@ -1844,6 +1946,113 @@ class AudioPlayer {
     if ('playbackState' in navigator.mediaSession) {
       navigator.mediaSession.playbackState = this.isPlaying ? 'playing' : 'paused';
     }
+    this._drawPiPFrame?.();
+  }
+
+  // --- Floating Mini Player (Picture-in-Picture Canvas Video) ---
+  async togglePictureInPicture() {
+    if (!document.pictureInPictureEnabled) {
+      window.ui?.showToast('Browser tidak mendukung mode Picture-in-Picture.', 'error');
+      return;
+    }
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return;
+      }
+      if (!this._pipCanvas) {
+        this._pipCanvas = document.createElement('canvas');
+        this._pipCanvas.width = 480;
+        this._pipCanvas.height = 270;
+        this._pipCtx = this._pipCanvas.getContext('2d');
+        this._pipVideo = document.createElement('video');
+        this._pipVideo.muted = true;
+        this._pipVideo.playsInline = true;
+        this._pipVideo.style.display = 'none';
+        document.body.appendChild(this._pipVideo);
+        this._pipVideo.srcObject = this._pipCanvas.captureStream(10);
+        this._pipVideo.addEventListener('leavepictureinpicture', () => {
+          clearInterval(this._pipTimer);
+          document.getElementById('btn-pip-player')?.classList.remove('active');
+        });
+      }
+      await this._drawPiPFrame();
+      await this._pipVideo.play().catch(() => {});
+      await this._pipVideo.requestPictureInPicture();
+      document.getElementById('btn-pip-player')?.classList.add('active');
+      clearInterval(this._pipTimer);
+      this._pipTimer = setInterval(() => this._drawPiPFrame(), 500);
+    } catch (err) {
+      console.warn('PiP error:', err);
+      window.ui?.showToast('Gagal membuka Mini Player melayang.', 'error');
+    }
+  }
+
+  async _drawPiPFrame() {
+    if (!this._pipCtx || !this._pipCanvas) return;
+    const ctx = this._pipCtx;
+    const W = this._pipCanvas.width;
+    const H = this._pipCanvas.height;
+    const song = this.currentSong || { title: 'Pilih Lagu', artist: 'Mirave' };
+
+    ctx.fillStyle = '#0c0e14';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle album gradient backdrop
+    const c1 = this.albumColors?.c1 || [40, 44, 62];
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.45)`);
+    grad.addColorStop(1, 'rgba(10, 12, 18, 0.96)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw cached cover art if loaded
+    const thumb = song.thumbnail || '';
+    if (thumb && this._pipLastThumb !== thumb) {
+      this._pipLastThumb = thumb;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = /^https:\/\//i.test(thumb) ? `${window.API_BASE || ''}/api/image-proxy?url=${encodeURIComponent(thumb)}` : thumb;
+      img.onload = () => { this._pipCoverImg = img; };
+      img.onerror = () => { this._pipCoverImg = null; };
+    }
+    if (this._pipCoverImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(28, 42, 150, 150, 14);
+      ctx.clip();
+      ctx.drawImage(this._pipCoverImg, 28, 42, 150, 150);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath();
+      ctx.roundRect(28, 42, 150, 150, 14);
+      ctx.fill();
+    }
+
+    // Track info
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 21px sans-serif';
+    const title = (song.title || 'Pilih Lagu').slice(0, 26);
+    ctx.fillText(title, 198, 96);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '16px sans-serif';
+    const artist = (song.artist || 'Mirave').slice(0, 30);
+    ctx.fillText(artist, 198, 128);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(this.isPlaying ? 'MEMUTAR • MIRAVE' : 'JEDA • MIRAVE', 198, 162);
+
+    // Progress bar
+    const cur = this.audio?.currentTime || 0;
+    const dur = this.audio?.duration || 0;
+    const pct = dur > 0 ? Math.min(1, cur / dur) : 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(28, 224, W - 56, 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(28, 224, (W - 56) * pct, 6);
   }
 
   // --- Real-time 60fps Canvas Spectrum Visualizer ---

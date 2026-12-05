@@ -98,6 +98,9 @@ class UIManager {
     const savedTheme = window.library?.getSettings()?.theme || 'default';
     this.initCustomThemeStudio();
     this.applyTheme(savedTheme, false);
+    if (window.i18n) {
+      window.i18n.applyLanguage();
+    }
   }
 
   getActiveTheme() {
@@ -2048,6 +2051,17 @@ class UIManager {
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
       setCheck('fx-lossless', fx.lossless);
+      setCheck('fx-normalize', fx.normalize);
+      setCheck('fx-skip-silence', fx.skipSilence);
+
+      const bands = window.player?.customEqBands || [0, 0, 0, 0, 0];
+      document.querySelectorAll('.eq-band-slider').forEach((sl) => {
+        const idx = parseInt(sl.dataset.band, 10);
+        const val = bands[idx] || 0;
+        sl.value = val;
+        const badge = document.getElementById(`eq-val-${idx}`);
+        if (badge) badge.textContent = `${val > 0 ? '+' : ''}${val} dB`;
+      });
       const activeTheme = this.getActiveTheme();
       document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
         opt.classList.toggle('active', opt.dataset.themeOpt === activeTheme);
@@ -2147,6 +2161,45 @@ class UIManager {
           : 'Mode Lossless Audio dimatikan.',
         'success'
       );
+    });
+    document.getElementById('fx-normalize')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.setNormalize(e.target.checked);
+      this.showToast(e.target.checked ? 'Normalisasi volume aktif.' : 'Normalisasi volume dimatikan.');
+    });
+    document.getElementById('fx-skip-silence')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.setSkipSilence(e.target.checked);
+      this.showToast(e.target.checked ? 'Auto-Skip bagian hening aktif.' : 'Auto-Skip bagian hening dimatikan.');
+    });
+
+    // 5-Band Custom EQ Sliders & Reset
+    document.querySelectorAll('.eq-band-slider').forEach((sl) => {
+      sl.addEventListener('input', (e) => {
+        const idx = parseInt(e.currentTarget.dataset.band, 10);
+        const val = parseInt(e.currentTarget.value, 10);
+        window.player?.setEQBandGain(idx, val);
+        const badge = document.getElementById(`eq-val-${idx}`);
+        if (badge) badge.textContent = `${val > 0 ? '+' : ''}${val} dB`;
+      });
+    });
+    document.getElementById('btn-reset-eq')?.addEventListener('click', () => {
+      window.player?.resetCustomEQ();
+      syncFXUI();
+      this.showToast('Equalizer 5-Band direset ke 0 dB.');
+    });
+
+    // Picture-in-Picture Floating Mini Player
+    document.getElementById('btn-pip-player')?.addEventListener('click', () => {
+      window.player?.togglePictureInPicture();
+    });
+
+    // Language Switcher (ID / EN)
+    document.getElementById('btn-lang-toggle')?.addEventListener('click', () => {
+      if (!window.i18n) return;
+      const next = window.i18n.getLang() === 'id' ? 'en' : 'id';
+      window.i18n.setLang(next);
+      this.showToast(next === 'en' ? 'Language switched to English' : 'Bahasa diubah ke Indonesia', 'success');
     });
     document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
       opt.addEventListener('click', (e) => {
