@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Exact timestamp alignment (0s lead; user can fine-tune per song with -/+ controls)
-    this.syncLeadOffset = 0;
+    // Delay lyric highlight slightly (-350ms) to match audio pipeline & vocal onset so lyrics don't jump ahead
+    this.syncLeadOffset = -0.35;
     this.userOffset = 0;
     this.savedOffsets = this.loadSavedOffsets();
 
@@ -195,6 +195,35 @@ class LyricsManager {
             Object.assign(data, retryData);
           }
         }
+      }
+
+      // If audio metadata still hasn't arrived when lyrics returned, re-query once loadedmetadata fires
+      if (!knownDuration && audioEl && (!audioEl.duration || !isFinite(audioEl.duration))) {
+        const songIdAtFetch = song.id;
+        const lrcDurAtFetch = data.lrcDuration || 0;
+        const onMetaLate = async () => {
+          if (this.currentSongId !== songIdAtFetch) return;
+          if (!audioEl.duration || !isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+          const realDur = Math.round(audioEl.duration);
+          if (!lrcDurAtFetch || Math.abs(lrcDurAtFetch - realDur) > 6) {
+            try {
+              const retryParams = new URLSearchParams({
+                track: song.title,
+                artist: song.artist,
+                duration: realDur
+              });
+              const retryRes = await fetch(`${window.API_BASE || ''}/api/lyrics?${retryParams.toString()}`);
+              const retryData = await retryRes.json();
+              if (this.currentSongId !== songIdAtFetch) return;
+              if (retryData.syncedLyrics) {
+                this.renderSyncedLyrics(retryData.syncedLyrics);
+              } else if (retryData.plainLyrics && !data.syncedLyrics) {
+                this.renderPlainLyrics(retryData.plainLyrics);
+              }
+            } catch {}
+          }
+        };
+        audioEl.addEventListener('loadedmetadata', onMetaLate, { once: true });
       }
 
       if (data.syncedLyrics) {
