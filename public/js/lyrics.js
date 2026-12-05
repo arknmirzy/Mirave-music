@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Vocal lead compensation (140ms lead eliminates audio pipeline & vocal onset delay)
-    this.syncLeadOffset = 0.14;
+    // Exact timestamp alignment (0s lead; user can fine-tune per song with -/+ controls)
+    this.syncLeadOffset = 0;
     this.userOffset = 0;
     this.savedOffsets = this.loadSavedOffsets();
 
@@ -240,7 +240,7 @@ class LyricsManager {
 
       div.addEventListener('click', () => {
         if (window.player) {
-          window.player.seek(item.time);
+          window.player.seek(Math.max(0, item.time - (this.userOffset || 0)));
         }
       });
 
