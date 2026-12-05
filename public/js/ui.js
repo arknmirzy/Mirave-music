@@ -401,8 +401,6 @@ class UIManager {
     const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
     const importAudioBtn = document.getElementById('btn-detail-import-audio');
     const detailAudioInput = document.getElementById('detail-import-audio-input');
-    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
-    const importAudioBtn = document.getElementById('btn-detail-import-audio');
     const coverInput = document.getElementById('playlist-cover-input');
     const filterBar = document.getElementById('playlist-filter-bar');
     const filterInput = document.getElementById('playlist-filter-input');
