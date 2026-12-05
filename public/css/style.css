@@ -7155,9 +7155,9 @@ body.theme-glassmorphism .btn-play-primary {
 }
 
 .soundcard-quality-pill.is-lossless {
-  color: #fde047;
-  border-color: rgba(250, 204, 21, 0.42);
-  background: rgba(250, 204, 21, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
   padding: 2px 8px;
   border-radius: 999px;
 }
