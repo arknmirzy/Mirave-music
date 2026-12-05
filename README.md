@@ -1,17 +1,17 @@
-## Cara Download & Instalasi
+## Download & Installation
 
-### Opsi A: Download dari GitHub Releases (Direkomendasikan)
-1. Buka halaman **[Releases Terbaru (v1.6.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)**.
-2. Unduh file **`Mirave-Music.zip`**.
-3. Ekstrak file ZIP tersebut, lalu masuk ke folder **`Mirave-Music`**.
+### Option A: Download from GitHub Releases (Recommended)
+1. Open the **[Latest Releases (v1.6.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)** page.
+2. Download **`Mirave-Music.zip`**.
+3. Extract the ZIP archive and open the **`Mirave-Music`** folder.
 
-### Opsi B: Menggunakan Git
-- **Install baru:**
+### Option B: Using Git
+- **Fresh install:**
   ```bash
   git clone https://github.com/arknmirzy/Mirave-music.git
   cd Mirave-music
   ```
-- **Update dari clone yang sudah ada:**
+- **Update an existing clone:**
   ```bash
   cd Mirave-music
   git pull origin main
@@ -19,43 +19,43 @@
 
 ---
 
-## Cara Menjalankan
+## How to Run
 
-### 1. Di Windows
-Di dalam folder hasil ekstrak/clone, klik dua kali (double click) file **`start.bat`**.
-- Saat pertama kali dijalankan, skrip otomatis menjalankan `npm install`.
-- Browser akan terbuka ke `http://localhost:3000`.
+### 1. On Windows
+Inside the extracted or cloned folder, double-click **`start.bat`**.
+- On first launch, the script automatically runs `npm install`.
+- Your browser will open to `http://localhost:3000`.
 
-### 2. Di Linux / macOS
-Pastikan **Node.js (>= 18)** sudah terpasang (`node -v`). Jika belum:
+### 2. On Linux / macOS
+Make sure **Node.js (>= 18)** is installed (`node -v`). If not:
 - **Ubuntu/Debian:** `sudo apt update && sudo apt install -y nodejs npm`
 - **Fedora:** `sudo dnf install -y nodejs npm`
 - **Arch Linux:** `sudo pacman -S nodejs npm`
 - **macOS (Homebrew):** `brew install node`
 
-Jalankan di terminal dari dalam folder project (`Mirave-Music` atau `Mirave-music`):
+Run from inside the project folder (`Mirave-Music` or `Mirave-music`):
 ```bash
 chmod +x start.sh
 ./start.sh
 ```
-Atau jalankan secara manual:
+Or run manually:
 ```bash
 npm install
 npm start
 ```
-Setelah server aktif, buka **`http://localhost:3000`** di browser (jika tidak terbuka otomatis).
+Once the server is running, open **`http://localhost:3000`** in your browser if it does not open automatically.
 
 ---
 
-## Cara Memutar dari HP (Wi-Fi Lokal)
+## Listening on Mobile (Local Wi-Fi)
 
-1. Pastikan HP dan PC/laptop terhubung ke jaringan Wi-Fi yang sama.
-2. Jalankan aplikasi di PC lewat `start.bat` atau `./start.sh`.
-3. Buka alamat IP Mobile yang tampil di terminal (contoh: `http://192.168.1.31:3000`) atau scan QR Code dari menu pairing di aplikasi.
-4. Di browser HP (Chrome / Safari), pilih **Tambahkan ke Layar Utama** / **Install App** untuk memasangnya seperti aplikasi biasa (PWA).
+1. Make sure your phone and PC/laptop are connected to the same Wi-Fi network.
+2. Start the app on your PC via `start.bat` or `./start.sh`.
+3. Open the Mobile IP address shown in the terminal (e.g., `http://192.168.1.31:3000`) or scan the QR code from the pairing menu in the app.
+4. In your mobile browser (Chrome / Safari), choose **Add to Home Screen** / **Install App** to use it as a standalone PWA.
 
 ---
 
-## Cara Mematikan Server
+## Stopping the Server
 
-Di jendela terminal atau Command Prompt yang sedang berjalan, tekan **`Ctrl + C`**.
+In the running terminal or Command Prompt window, press **`Ctrl + C`**.
