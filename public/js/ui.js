@@ -1414,10 +1414,10 @@ class UIManager {
       refreshBtn.addEventListener('click', () => {
         if (window.refreshForYouAlbum) {
           refreshBtn.disabled = true;
-          refreshBtn.textContent = 'Meracik...';
+          refreshBtn.textContent = window.i18n?.tr ? window.i18n.tr('Meracik...', 'Mixing...') : 'Meracik...';
           window.refreshForYouAlbum().finally(() => {
             refreshBtn.disabled = false;
-            refreshBtn.textContent = 'Perbarui';
+            refreshBtn.textContent = window.i18n?.tr ? window.i18n.tr('Perbarui', 'Refresh') : 'Perbarui';
           });
         }
       });
@@ -1427,6 +1427,9 @@ class UIManager {
     album.items.forEach(song => {
       grid.appendChild(this.createMusicCard(song, album.items));
     });
+    if (window.i18n?.getLang?.() === 'en') {
+      window.i18n.applyLanguage('en');
+    }
   }
 
   // --- Render Home Shelves & Ranked Charts ---
@@ -1504,6 +1507,9 @@ class UIManager {
     container.appendChild(fragment);
     if (!this._trendingCategorySelected && this.homePrimaryQueue.length > 0) {
       this.renderTrendingCategoryTracks(this.homePrimaryQueue.slice(0, 12), 'Lagu Populer Saat Ini');
+    }
+    if (window.i18n?.getLang?.() === 'en') {
+      window.i18n.applyLanguage('en');
     }
   }
 
