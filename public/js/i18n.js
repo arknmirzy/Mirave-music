@@ -257,7 +257,27 @@
     'Pasang Mirave di iPhone / iPad': 'Install Mirave on iPhone / iPad',
     'Jadikan aplikasi di layar utama tanpa batas': 'Add as a full-screen app on your home screen',
     'Saya Mengerti': 'Got It',
-    'Putar Otomatis • Lagu Serupa': 'Autoplay • Similar Songs'
+    'Putar Otomatis • Lagu Serupa': 'Autoplay • Similar Songs',
+    'Mencari lirik lagu...': 'Searching for lyrics...',
+    'Lirik tidak ditemukan untuk lagu ini.': 'Lyrics not found for this song.',
+    'Gagal memuat lirik.': 'Failed to load lyrics.',
+    'Yang Mungkin Anda Suka': 'Made For You',
+    'Diracik dari artis & genre favoritmu': 'Crafted from your favorite artists & genres',
+    'Putar Album': 'Play Album',
+    'Perbarui': 'Refresh',
+    'Putar Semua': 'Play All',
+    'Mencari lagu artis...': 'Searching artist tracks...',
+    'Tidak ditemukan lagu untuk artis ini.': 'No tracks found for this artist.',
+    'Gagal memuat lagu artis.': 'Failed to load artist tracks.',
+    'Lagu Offline & Audio Lokal': 'Offline Songs & Local Audio',
+    'Akhir Antrean': 'End of Queue',
+    'Pilih lagu untuk menambah antrean': 'Select a song to add to queue',
+    'Antrean selesai atau kosong.': 'Queue is empty or finished.',
+    'Tidak ada lagu yang sedang diputar.': 'No song is currently playing.',
+    'Terjadi kesalahan saat mencari lagu.': 'An error occurred while searching.',
+    'Playlist ini masih kosong. Cari lagu atau impor audio lokal untuk memutarnya di sini!': 'This playlist is empty. Search for songs or import local audio to play here!',
+    'Belum ada lagu yang disukai. Klik ikon hati pada lagu untuk menambahkannya ke sini!': 'No liked songs yet. Click the heart icon on any song to add it here!',
+    'Belum ada lagu offline. Klik tombol unduh pada lagu mana saja atau impor file FLAC/MP3/WAV dari perangkat Anda.': 'No offline songs yet. Click the download icon on any track or import FLAC/MP3/WAV files from your device.'
   };
 
   const PLACEHOLDER_EN = {
@@ -378,6 +398,24 @@
       if (code === 'en') {
         if (EXACT_EN[trimmed]) {
           node.nodeValue = orig.replace(trimmed, EXACT_EN[trimmed]);
+        } else {
+          let translated = trimmed;
+          if (/^Mix Personal • \d+ lagu$/.test(trimmed)) {
+            translated = trimmed.replace(/^Mix Personal • (\d+) lagu$/, 'Personal Mix • $1 songs');
+          } else if (/^\d+ lagu • [\d.]+ MB$/.test(trimmed)) {
+            translated = trimmed.replace(/^(\d+) lagu • ([\d.]+ MB)$/, '$1 songs • $2');
+          } else if (/^\d+ lagu$/.test(trimmed)) {
+            translated = trimmed.replace(/^(\d+) lagu$/, '$1 songs');
+          } else if (/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/.test(trimmed)) {
+            translated = trimmed.replace(/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/, 'Playing offline from device storage ($1).');
+          } else if (/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/.test(trimmed)) {
+            translated = trimmed.replace(/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/, 'Audio $1 • Streaming directly from $2 ad-free.');
+          } else if (/^Dibuat pada /.test(trimmed)) {
+            translated = trimmed.replace(/^Dibuat pada /, 'Created on ');
+          }
+          if (translated !== trimmed) {
+            node.nodeValue = orig.replace(trimmed, translated);
+          }
         }
       } else {
         node.nodeValue = orig;
@@ -436,5 +474,9 @@
     return code;
   }
 
-  window.i18n = { t, getLang, setLang, applyLanguage };
+  function tr(idText, enText) {
+    return getLang() === 'en' ? enText : idText;
+  }
+
+  window.i18n = { t, tr, getLang, setLang, applyLanguage };
 })();

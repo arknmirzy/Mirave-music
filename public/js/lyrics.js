@@ -137,7 +137,8 @@ class LyricsManager {
     if (this.artistEl) this.artistEl.textContent = song.artist || 'Artis';
 
     if (this.lyricsContainer) {
-      this.lyricsContainer.innerHTML = '<p class="lyrics-placeholder">Mencari lirik lagu...</p>';
+      const msg = window.i18n?.tr ? window.i18n.tr('Mencari lirik lagu...', 'Searching for lyrics...') : 'Mencari lirik lagu...';
+      this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
     }
 
     try {
@@ -159,14 +160,16 @@ class LyricsManager {
         this.renderPlainLyrics(data.plainLyrics);
       } else {
         if (this.lyricsContainer) {
-          this.lyricsContainer.innerHTML = '<p class="lyrics-placeholder">Lirik tidak ditemukan untuk lagu ini.</p>';
+          const msg = window.i18n?.tr ? window.i18n.tr('Lirik tidak ditemukan untuk lagu ini.', 'Lyrics not found for this song.') : 'Lirik tidak ditemukan untuk lagu ini.';
+          this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
         }
       }
     } catch (err) {
       if (this.currentSongId !== song.id) return;
       console.warn('Lyrics fetch failed:', err);
       if (this.lyricsContainer) {
-        this.lyricsContainer.innerHTML = '<p class="lyrics-placeholder">Gagal memuat lirik.</p>';
+        const msg = window.i18n?.tr ? window.i18n.tr('Gagal memuat lirik.', 'Failed to load lyrics.') : 'Gagal memuat lirik.';
+        this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
       }
     }
   }
@@ -410,7 +413,8 @@ class LyricsManager {
     if (this.titleEl) this.titleEl.textContent = '-';
     if (this.artistEl) this.artistEl.textContent = '-';
     if (this.lyricsContainer) {
-      this.lyricsContainer.innerHTML = '<p class="lyrics-placeholder">Lirik akan muncul di sini saat lagu diputar...</p>';
+      const msg = window.i18n?.tr ? window.i18n.tr('Lirik akan muncul di sini saat lagu diputar...', 'Lyrics will appear here when a song plays...') : 'Lirik akan muncul di sini saat lagu diputar...';
+      this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
     }
   }
 }
