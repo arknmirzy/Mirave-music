@@ -776,20 +776,26 @@ class UIManager {
       clearTimeout(this._zoomCloseTimer);
       if (enable) {
         rightDrawer.classList.remove('apple-zoom-closing');
+        document.body.classList.remove('apple-zoom-closing');
         if (!appLayout.classList.contains('drawer-open')) {
           openDrawer('lyrics');
         }
         rightDrawer.classList.add('apple-zoom');
         document.body.classList.add('apple-zoom-open');
       } else if (rightDrawer.classList.contains('apple-zoom')) {
-        rightDrawer.classList.add('apple-zoom-closing');
+        // Reveal underlying app immediately so the fullscreen overlay dissolves smoothly into it
+        document.body.classList.add('apple-zoom-closing');
+        void rightDrawer.offsetWidth;
+        requestAnimationFrame(() => {
+          rightDrawer.classList.add('apple-zoom-closing');
+        });
         this._zoomCloseTimer = setTimeout(() => {
           rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
-          document.body.classList.remove('apple-zoom-open');
-        }, 280);
+          document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
+        }, 360);
       } else {
         rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
-        document.body.classList.remove('apple-zoom-open');
+        document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
       }
 
       const expandIcon = btnZoom?.querySelector('.icon-expand');

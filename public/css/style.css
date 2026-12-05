@@ -7283,11 +7283,11 @@ body.theme-glassmorphism .btn-play-primary {
 /* ============================================================
    APPLE MUSIC FULLSCREEN LYRICS — TRUE 0-GAP & SIGNATURE LOOK
    ============================================================ */
-body.apple-zoom-open .sidebar,
-body.apple-zoom-open .main-container,
-body.apple-zoom-open .player-bar,
-body.apple-zoom-open .mobile-mini-player,
-body.apple-zoom-open .mobile-bottom-nav {
+body.apple-zoom-open:not(.apple-zoom-closing) .sidebar,
+body.apple-zoom-open:not(.apple-zoom-closing) .main-container,
+body.apple-zoom-open:not(.apple-zoom-closing) .player-bar,
+body.apple-zoom-open:not(.apple-zoom-closing) .mobile-mini-player,
+body.apple-zoom-open:not(.apple-zoom-closing) .mobile-bottom-nav {
   visibility: hidden !important;
   pointer-events: none !important;
 }
@@ -7321,20 +7321,51 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   grid-template-rows: 1fr !important;
   align-content: stretch !important;
   grid-template-areas: "zcard zlyrics" !important;
-  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition: opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1), transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), filter 0.36s ease !important;
+  will-change: opacity, transform, filter;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
   opacity: 0 !important;
-  transform: scale(0.97) !important;
+  transform: scale(0.96) !important;
+  filter: blur(8px) !important;
   pointer-events: none !important;
+}
+
+/* Smooth View, Modal & Tactile Micro-Animations */
+@keyframes viewFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.view-content.active {
+  animation: viewFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPopIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-backdrop.open .modal-box,
+.modal-backdrop.open .modal-fx-box {
+  animation: modalPopIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.music-card:active,
+.genre-card:active,
+.btn-play-main:active,
+.btn-play-primary:active,
+.chip:active,
+.zoom-ctrl-btn:active {
+  transform: scale(0.96) !important;
 }
 
 /* Staggered Pop-Up Entrance Animation on View Switch (Home, Trending, Library, etc.) */
 @keyframes miravePopIn {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.95);
+    transform: translateY(12px) scale(0.965);
   }
   100% {
     opacity: 1;
@@ -7347,7 +7378,7 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
 .view-content.active .genre-card,
 .view-content.active .track-row,
 .view-content.active .for-you-album-card {
-  animation: miravePopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: miravePopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .view-content.active .music-card:nth-child(1),
