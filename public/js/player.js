@@ -774,6 +774,8 @@ class AudioPlayer {
       badge.textContent = `${srKhz} kHz`;
       badge.className = 'soundcard-quality-pill';
     }
+    const zoomTag = document.getElementById('zoom-quality-tag');
+    if (zoomTag) zoomTag.textContent = badge.textContent;
   }
 
   applyFXPreset(presetName) {
@@ -1447,6 +1449,14 @@ class AudioPlayer {
     if (this.fsTimeDuration && dur > 0) this.fsTimeDuration.textContent = durFormatted;
     if (this.fsProgressFill) this.fsProgressFill.style.width = pct + '%';
     if (this.fsProgressThumb) this.fsProgressThumb.style.left = pct + '%';
+
+    // Apple Music Zoom timeline
+    const zoomFill = document.getElementById('zoom-progress-fill');
+    const zoomCur = document.getElementById('zoom-time-cur');
+    const zoomRem = document.getElementById('zoom-time-rem');
+    if (zoomFill) zoomFill.style.width = pct + '%';
+    if (zoomCur) zoomCur.textContent = curFormatted;
+    if (zoomRem) zoomRem.textContent = dur > 0 ? `-${this.formatTime(Math.max(0, dur - cur))}` : '-0:00';
 
     // Update synced lyrics
     if (window.lyricsManager) {
