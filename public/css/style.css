@@ -7325,11 +7325,13 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   will-change: opacity, transform, filter;
 }
 
-body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
-  opacity: 0 !important;
-  transform: scale(0.96) !important;
-  filter: blur(8px) !important;
-  pointer-events: none !important;
+@keyframes drawerDockIn {
+  from { opacity: 0.55; transform: scale(1.02); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.right-drawer.drawer-dock-in {
+  animation: drawerDockIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Smooth View, Modal & Tactile Micro-Animations */
