@@ -161,7 +161,19 @@ class LyricsManager {
       } else {
         if (this.lyricsContainer) {
           const msg = window.i18n?.tr ? window.i18n.tr('Lirik tidak ditemukan untuk lagu ini.', 'Lyrics not found for this song.') : 'Lirik tidak ditemukan untuk lagu ini.';
-          this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
+          const sub = window.i18n?.tr ? window.i18n.tr('Nikmati alunan instrumentalnya', 'Enjoy the instrumental') : 'Nikmati alunan instrumentalnya';
+          this.lyricsContainer.innerHTML = `
+            <div class="lyrics-placeholder lyrics-instrumental-empty">
+              <div class="lyrics-empty-inst-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+                  <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/>
+                </svg>
+                <span class="lyric-inst-dots"><span></span><span></span><span></span></span>
+              </div>
+              <p class="lyrics-empty-title">${msg}</p>
+              <p class="lyrics-empty-sub">${sub}</p>
+            </div>
+          `;
         }
       }
     } catch (err) {
@@ -196,8 +208,9 @@ class LyricsManager {
 
       const matches = [...line.matchAll(timeRegex)];
       const text = line.replace(timeRegex, '').trim();
+      const isInstMarker = !text || /^([♪🎵🎶•.\-~_\s]+|\(?\[?(instrumental|intro|outro|interlude|music|solo|break)\]?\)?)$/i.test(text);
 
-      if (matches.length > 0 && text) {
+      if (matches.length > 0) {
         for (const m of matches) {
           const minutes = parseInt(m[1], 10);
           const seconds = parseInt(m[2], 10);
@@ -206,13 +219,43 @@ class LyricsManager {
             ms = parseInt(m[3], 10) * Math.pow(10, 3 - m[3].length);
           }
           const time = (minutes * 60) + seconds + (ms / 1000) + globalOffsetSec;
-          result.push({ time: Math.max(0, time), text });
+          result.push({ time: Math.max(0, time), text: isInstMarker ? '' : text, isInstrumental: isInstMarker });
         }
       }
     }
 
     result.sort((a, b) => a.time - b.time);
-    return result;
+
+    // Filter out consecutive/redundant instrumental markers too close to a vocal line
+    const cleaned = [];
+    for (let i = 0; i < result.length; i++) {
+      const cur = result[i];
+      if (cur.isInstrumental) {
+        const prev = cleaned[cleaned.length - 1];
+        const next = result[i + 1];
+        if (prev && prev.isInstrumental) continue;
+        if (next && !next.isInstrumental && (next.time - cur.time) < 3.0) continue;
+      }
+      cleaned.push(cur);
+    }
+
+    // Add intro instrumental indicator if singing starts after >= 4.5s
+    if (cleaned.length > 0 && !cleaned[0].isInstrumental && cleaned[0].time >= 4.5) {
+      cleaned.unshift({ time: 0, text: '', isInstrumental: true });
+    }
+
+    // Add mid-song instrumental break indicator for long gaps (>= 12s)
+    const withBreaks = [];
+    for (let i = 0; i < cleaned.length; i++) {
+      const cur = cleaned[i];
+      withBreaks.push(cur);
+      const next = cleaned[i + 1];
+      if (next && !cur.isInstrumental && !next.isInstrumental && (next.time - cur.time) >= 12) {
+        withBreaks.push({ time: Number((cur.time + 6).toFixed(2)), text: '', isInstrumental: true });
+      }
+    }
+
+    return withBreaks;
   }
 
   renderSyncedLyrics(lrcText) {
@@ -233,8 +276,19 @@ class LyricsManager {
 
     parsed.forEach((item, index) => {
       const div = document.createElement('div');
-      div.className = 'lyric-line';
-      div.textContent = item.text;
+      div.className = item.isInstrumental ? 'lyric-line lyric-instrumental' : 'lyric-line';
+      if (item.isInstrumental) {
+        div.innerHTML = `
+          <span class="lyric-inst-wrap" aria-label="Instrumental">
+            <svg class="lyric-inst-note" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/>
+            </svg>
+            <span class="lyric-inst-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          </span>
+        `;
+      } else {
+        div.textContent = item.text;
+      }
       div.dataset.time = item.time;
       div.dataset.index = index;
 
