@@ -343,6 +343,11 @@ class UIManager {
     const renameBtn = document.getElementById('btn-detail-rename-playlist');
     const changeCoverBtn = document.getElementById('btn-detail-change-cover');
     const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
+    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
+    const importAudioBtn = document.getElementById('btn-detail-import-audio');
+    const detailAudioInput = document.getElementById('detail-import-audio-input');
+    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
+    const importAudioBtn = document.getElementById('btn-detail-import-audio');
     const filterBar = document.getElementById('playlist-filter-bar');
     const filterInput = document.getElementById('playlist-filter-input');
     const sortSelect = document.getElementById('playlist-sort-select');
@@ -359,6 +364,8 @@ class UIManager {
     if (renameBtn) renameBtn.style.display = 'none';
     if (changeCoverBtn) changeCoverBtn.style.display = 'none';
     if (resetCoverBtn) resetCoverBtn.style.display = 'none';
+    if (saveOfflineBtn) saveOfflineBtn.style.display = 'none';
+    if (importAudioBtn) importAudioBtn.style.display = 'none';
 
     const songs = window.library.getLikedSongs();
     if (count) count.textContent = `${songs.length} lagu`;
@@ -393,6 +400,11 @@ class UIManager {
     const renameBtn = document.getElementById('btn-detail-rename-playlist');
     const changeCoverBtn = document.getElementById('btn-detail-change-cover');
     const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
+    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
+    const importAudioBtn = document.getElementById('btn-detail-import-audio');
+    const detailAudioInput = document.getElementById('detail-import-audio-input');
+    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
+    const importAudioBtn = document.getElementById('btn-detail-import-audio');
     const coverInput = document.getElementById('playlist-cover-input');
     const filterBar = document.getElementById('playlist-filter-bar');
     const filterInput = document.getElementById('playlist-filter-input');
@@ -472,6 +484,38 @@ class UIManager {
       };
     }
 
+    if (saveOfflineBtn) {
+      saveOfflineBtn.style.display = pl.songs.length > 0 ? 'flex' : 'none';
+      saveOfflineBtn.onclick = async () => {
+        if (!pl.songs.length) return;
+        const quality = window.player?.fxState?.lossless ? 'lossless' : 'standard';
+        this.showToast(`Menyimpan ${pl.songs.length} lagu ke mode offline...`, 'info');
+        const res = await window.library.cachePlaylistOffline(pl.id, quality, (done, total) => {
+          if (done === total) {
+            this.renderFilteredDetailTracks();
+            this.updateLibraryView();
+          }
+        });
+        this.showToast(`Selesai: ${res.cached} lagu siap diputar offline${res.failed ? `, ${res.failed} gagal` : ''}.`, res.failed ? 'info' : 'success');
+      };
+    }
+
+    if (importAudioBtn && detailAudioInput) {
+      importAudioBtn.style.display = 'flex';
+      importAudioBtn.onclick = () => {
+        detailAudioInput.value = '';
+        detailAudioInput.click();
+      };
+      detailAudioInput.onchange = async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        const imported = await window.library.importLocalAudioFiles(files, pl.id);
+        this.updateLibraryView();
+        this.openPlaylistDetail(pl.id);
+        this.showToast(`${imported.length} file audio lokal ditambahkan ke "${pl.name}".`, 'success');
+      };
+    }
+
     if (delBtn) {
       delBtn.style.display = 'flex';
       delBtn.onclick = () => {
@@ -493,7 +537,75 @@ class UIManager {
 
     if (tracklist) {
       if (pl.songs.length === 0) {
-        tracklist.innerHTML = `<p class="empty-text">Playlist ini masih kosong. Cari lagu dan tambahkan ke playlist ini!</p>`;
+        tracklist.innerHTML = `<p class="empty-text">Playlist ini masih kosong. Cari lagu atau impor audio lokal untuk memutarnya di sini!</p>`;
+      } else {
+        this.renderFilteredDetailTracks();
+      }
+    }
+  }
+
+  openOfflineView() {
+    this.activePlaylistId = 'offline';
+    this.switchView('playlist-detail');
+
+    const cover = document.getElementById('detail-cover');
+    const title = document.getElementById('detail-title');
+    const desc = document.getElementById('detail-desc');
+    const count = document.getElementById('detail-track-count');
+    const delBtn = document.getElementById('btn-detail-delete-playlist');
+    const renameBtn = document.getElementById('btn-detail-rename-playlist');
+    const changeCoverBtn = document.getElementById('btn-detail-change-cover');
+    const resetCoverBtn = document.getElementById('btn-detail-reset-cover');
+    const saveOfflineBtn = document.getElementById('btn-detail-save-offline');
+    const importAudioBtn = document.getElementById('btn-detail-import-audio');
+    const detailAudioInput = document.getElementById('detail-import-audio-input');
+    const filterBar = document.getElementById('playlist-filter-bar');
+    const filterInput = document.getElementById('playlist-filter-input');
+    const sortSelect = document.getElementById('playlist-sort-select');
+    const tracklist = document.getElementById('detail-tracklist');
+
+    if (cover) {
+      cover.classList.remove('editable-cover');
+      cover.onclick = null;
+      cover.innerHTML = `<svg viewBox="0 0 24 24" style="fill:#ffffff;"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>`;
+    }
+    if (title) title.textContent = 'Lagu Offline & Audio Lokal';
+    const totalMb = (window.library.getOfflineTotalBytes() / (1024 * 1024)).toFixed(1);
+    if (desc) desc.textContent = `Tersimpan di perangkat (${totalMb} MB) • Bisa diputar tanpa internet dan ditambahkan ke playlist.`;
+    if (delBtn) delBtn.style.display = 'none';
+    if (renameBtn) renameBtn.style.display = 'none';
+    if (changeCoverBtn) changeCoverBtn.style.display = 'none';
+    if (resetCoverBtn) resetCoverBtn.style.display = 'none';
+    if (saveOfflineBtn) saveOfflineBtn.style.display = 'none';
+    if (importAudioBtn && detailAudioInput) {
+      importAudioBtn.style.display = 'flex';
+      importAudioBtn.onclick = () => {
+        detailAudioInput.value = '';
+        detailAudioInput.click();
+      };
+      detailAudioInput.onchange = async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        const imported = await window.library.importLocalAudioFiles(files);
+        this.updateLibraryView();
+        this.openOfflineView();
+        this.showToast(`${imported.length} file audio lokal disimpan untuk putar offline!`, 'success');
+      };
+    }
+
+    const songs = window.library.getOfflineTracks();
+    if (count) count.textContent = `${songs.length} lagu`;
+
+    this.detailBaseSongs = [...songs];
+    this.detailInCustomPlaylist = false;
+    this.detailPlaylistId = null;
+    if (filterInput) filterInput.value = '';
+    if (sortSelect) sortSelect.value = 'default';
+    if (filterBar) filterBar.style.display = songs.length > 0 ? 'flex' : 'none';
+
+    if (tracklist) {
+      if (songs.length === 0) {
+        tracklist.innerHTML = `<p class="empty-text">Belum ada lagu offline. Klik tombol unduh pada lagu mana saja atau impor file FLAC/MP3/WAV dari perangkat Anda.</p>`;
       } else {
         this.renderFilteredDetailTracks();
       }
@@ -907,9 +1019,16 @@ class UIManager {
       row.dataset.id = song.id;
 
       const isLiked = window.library.isLiked(song.id);
+      const isOffline = window.library.isOfflineSaved(song.id);
+      const offlineMeta = isOffline ? window.library.getOfflineTrackMeta(song.id) : null;
+      const isLossless = Boolean(song.lossless || offlineMeta?.lossless);
 
-      const sourceLabel = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music');
-      const sourceClass = song.engine === 'soundcloud' ? 'badge-sc' : (song.engine === 'youtube' ? 'badge-yt' : 'badge-ytm');
+      const sourceLabel = song.engine === 'local'
+        ? 'Lokal'
+        : (song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music'));
+      const sourceClass = song.engine === 'local' ? 'badge-local' : (song.engine === 'soundcloud' ? 'badge-sc' : (song.engine === 'youtube' ? 'badge-yt' : 'badge-ytm'));
+      const offlineBadge = isOffline ? `<span class="track-badge-offline" title="Siap diputar tanpa internet">OFFLINE</span>` : '';
+      const losslessBadge = isLossless ? `<span class="track-badge-lossless" title="Audio Lossless">LOSSLESS</span>` : '';
 
       const safeThumb = this.escapeHtml(this.safeImgUrl(song.thumbnail));
       row.innerHTML = `
@@ -917,7 +1036,7 @@ class UIManager {
         <svg class="track-row-play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         <img class="track-thumb" src="${safeThumb}" alt="Cover" loading="lazy" referrerpolicy="no-referrer" onerror="window.miraveImgFallback(this)">
         <div class="track-info-col">
-          <div class="track-title-text" title="${this.escapeHtml(song.title)}">${this.escapeHtml(song.title)}</div>
+          <div class="track-title-text" title="${this.escapeHtml(song.title)}">${this.escapeHtml(song.title)} ${offlineBadge}${losslessBadge}</div>
           <div class="track-artist-text artist-link" title="Lihat artis: ${this.escapeHtml(song.artist)}">${this.escapeHtml(song.artist)}</div>
         </div>
         <div class="track-source-col">
@@ -928,7 +1047,7 @@ class UIManager {
           <button class="btn-track-action btn-row-next" title="Putar Berikutnya">
             <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
           </button>
-          <button class="btn-track-action btn-row-download" title="Unduh Audio Offline">
+          <button class="btn-track-action btn-row-download ${isOffline ? 'saved' : ''}" title="${isOffline ? 'Tersimpan Offline (klik untuk ekspor file)' : 'Simpan untuk Putar Offline'}">
             <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
           </button>
           <button class="btn-track-action btn-row-like ${isLiked ? 'liked' : ''}" title="Sukai">
@@ -1320,6 +1439,16 @@ class UIManager {
     const likedSongs = window.library.getLikedSongs();
     if (likedCount) likedCount.textContent = `${likedSongs.length} lagu`;
 
+    // Offline songs count & storage size
+    const offlineCountEl = document.getElementById('library-offline-count');
+    if (offlineCountEl) {
+      const offTracks = window.library.getOfflineTracks();
+      const totalMb = (window.library.getOfflineTotalBytes() / (1024 * 1024)).toFixed(1);
+      offlineCountEl.textContent = offTracks.length > 0
+        ? `${offTracks.length} lagu (${totalMb} MB)`
+        : '0 lagu tersimpan';
+    }
+
     // Dynamic playlists grid
     const grid = document.getElementById('library-playlists-grid');
     if (grid) {
@@ -1580,6 +1709,37 @@ class UIManager {
       });
     }
 
+    // Offline Quick Card & Local Audio Import
+    document.getElementById('card-open-offline')?.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-play-offline-all')) return;
+      this.openOfflineView();
+    });
+    document.getElementById('btn-play-offline-all')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tracks = window.library.getOfflineTracks();
+      if (tracks.length === 0) {
+        this.showToast('Belum ada lagu offline yang tersimpan.');
+        return;
+      }
+      window.player?.playSong(tracks[0], tracks);
+    });
+
+    const btnImportAudio = document.getElementById('btn-library-import-audio');
+    const inputImportAudio = document.getElementById('file-import-audio-input');
+    if (btnImportAudio && inputImportAudio) {
+      btnImportAudio.addEventListener('click', () => {
+        inputImportAudio.value = '';
+        inputImportAudio.click();
+      });
+      inputImportAudio.addEventListener('change', async (e) => {
+        const files = e.target.files;
+        if (!files || !files.length) return;
+        const imported = await window.library.importLocalAudioFiles(files);
+        this.updateLibraryView();
+        this.showToast(`${imported.length} audio lokal (FLAC/MP3/WAV) disimpan ke Lagu Offline!`, 'success');
+      });
+    }
+
     // Import Playlist from Spotify / YouTube Modal
     const btnImportSidebar = document.getElementById('btn-import-playlist-sidebar');
     const btnImportLibUrl = document.getElementById('btn-library-import-url');
@@ -1796,6 +1956,7 @@ class UIManager {
       setCheck('fx-link-pitch', fx.linkSpeedPitch);
       setCheck('fx-8d', fx.spatial8d);
       setCheck('fx-ambient-bg', fx.ambientBg);
+      setCheck('fx-lossless', fx.lossless);
       const activeTheme = this.getActiveTheme();
       document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
         opt.classList.toggle('active', opt.dataset.themeOpt === activeTheme);
@@ -1885,6 +2046,16 @@ class UIManager {
       window.player.setAudioFX({ ambientBg: e.target.checked });
       window.player._lastAmbientThumb = null;
       window.player.updateAmbientAlbumTheme(window.player.currentSong?.thumbnail || '');
+    });
+    document.getElementById('fx-lossless')?.addEventListener('change', (e) => {
+      if (!window.player) return;
+      window.player.toggleLossless(e.target.checked);
+      this.showToast(
+        e.target.checked
+          ? 'Mode Lossless Audio aktif (prioritas bitrate tertinggi).'
+          : 'Mode Lossless Audio dimatikan.',
+        'success'
+      );
     });
     document.querySelectorAll('.fx-theme-opt, .theme-preview-card').forEach(opt => {
       opt.addEventListener('click', (e) => {
@@ -2023,21 +2194,45 @@ class UIManager {
     }
   }
 
-  downloadSong(song) {
+  async downloadSong(song) {
     if (!song || !song.id) return;
-    const params = new URLSearchParams({
-      id: song.id,
-      title: song.title || 'Mirave Track',
-      artist: song.artist || ''
-    });
-    const url = `${window.API_BASE || ''}/api/download?${params.toString()}`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${song.artist ? song.artist + ' - ' : ''}${song.title || song.id}.m4a`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    this.showToast(`Mengunduh: ${song.title}`, 'success');
+    if (window.library?.isOfflineSaved?.(song.id)) {
+      const entry = await window.library.getOfflineTrackBlob(song.id);
+      if (entry && entry.blob) {
+        const ext = (entry.mimeType || '').includes('flac') ? 'flac'
+          : ((entry.mimeType || '').includes('wav') ? 'wav'
+          : ((entry.mimeType || '').includes('mpeg') ? 'mp3'
+          : ((entry.mimeType || '').includes('webm') ? 'webm' : 'm4a')));
+        const url = URL.createObjectURL(entry.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${song.artist ? song.artist + ' - ' : ''}${song.title || song.id}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        this.showToast(`Mengekspor file offline: ${song.title}`, 'success');
+        return;
+      }
+    }
+
+    const quality = window.player?.fxState?.lossless ? 'lossless' : 'standard';
+    this.showToast(`Menyimpan "${song.title}" untuk putar offline...`, 'info');
+    try {
+      await window.library.downloadTrackOffline(song, quality);
+      this.updateLibraryView();
+      document.querySelectorAll(`.track-row[data-id="${CSS.escape(song.id)}"] .btn-row-download`).forEach(btn => {
+        btn.classList.add('saved');
+        btn.title = 'Tersimpan Offline (klik untuk ekspor file)';
+      });
+      if (window.player?.currentSong?.id === song.id) {
+        window.player.updateQualityBadge(song);
+      }
+      this.showToast(`"${song.title}" siap diputar offline & masuk playlist!`, 'success');
+    } catch (err) {
+      console.error(err);
+      this.showToast('Gagal menyimpan lagu offline. Periksa koneksi internet.', 'error');
+    }
   }
 
   async openArtistView(artistName) {

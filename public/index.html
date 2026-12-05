@@ -16,8 +16,8 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=6.0.0">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=6.0.0">
   <link rel="icon" type="image/svg+xml" href="icons/cover-placeholder.svg?v=6.0.0">
-  <link rel="stylesheet" href="css/style.css?v=6.9.0">
-  <link rel="stylesheet" href="css/responsive.css?v=6.9.0">
+  <link rel="stylesheet" href="css/style.css?v=7.1.0">
+  <link rel="stylesheet" href="css/responsive.css?v=7.1.0">
 </head>
 <body>
   <div id="app" class="spotify-layout">
@@ -293,10 +293,12 @@
               <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align: -2px; margin-right: 4px; fill: currentColor;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
               <span>Playlist Baru</span>
             </button>
+            <button class="btn-secondary" id="btn-library-import-audio" title="Impor file audio lokal (FLAC, WAV, MP3, M4A) untuk diputar offline">Impor Audio / FLAC</button>
             <button class="btn-secondary" id="btn-library-import-url" title="Impor Playlist dari link Spotify atau YouTube">Impor Spotify / YT</button>
             <button class="btn-secondary" id="btn-export-library" title="Ekspor Cadangan Playlist ke File">Ekspor</button>
             <button class="btn-secondary" id="btn-import-library" title="Impor Playlist dari File">Impor</button>
             <input type="file" id="file-import-input" accept=".json" style="display:none;">
+            <input type="file" id="file-import-audio-input" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm,.aac" multiple style="display:none;">
           </div>
         </div>
 
@@ -311,6 +313,20 @@
               <p id="library-liked-count">0 lagu</p>
             </div>
             <button class="card-play-btn" id="btn-play-liked-all">
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+          </div>
+
+          <!-- Offline Songs Quick Card -->
+          <div class="playlist-card offline-big-card" id="card-open-offline">
+            <div class="offline-icon-bg">
+              <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
+            </div>
+            <div class="card-info">
+              <h3>Lagu Offline</h3>
+              <p id="library-offline-count">0 lagu tersimpan</p>
+            </div>
+            <button class="card-play-btn" id="btn-play-offline-all" title="Putar Semua Lagu Offline">
               <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
             </button>
           </div>
@@ -380,6 +396,13 @@
           <button class="btn-circle btn-detail-action" id="btn-detail-delete-playlist" title="Hapus Playlist" style="display:none;">
             <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
           </button>
+          <button class="btn-circle btn-detail-action" id="btn-detail-save-offline" title="Simpan Playlist untuk Putar Offline" style="display:none;">
+            <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
+          </button>
+          <button class="btn-circle btn-detail-action" id="btn-detail-import-audio" title="Tambah File Audio Lokal / FLAC ke Playlist" style="display:none;">
+            <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6zm7 14v-3h-2v3h-3v2h3v3h2v-3h3v-2h-3z"/></svg>
+          </button>
+          <input type="file" id="detail-import-audio-input" accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg,.webm,.aac" multiple style="display:none;">
           <input type="file" id="playlist-cover-input" accept="image/*" style="display:none;">
         </div>
 
@@ -479,7 +502,7 @@
                 <span class="soundcard-pulse-dot"></span>
                 <span id="soundcard-status-label">AUDIO AKTIF</span>
               </div>
-              <span class="soundcard-codec-label">48 kHz • OPUS HD</span>
+              <span class="soundcard-codec-label soundcard-quality-pill" id="soundcard-quality-badge">48 kHz STREAM</span>
             </div>
             <div class="soundcard-canvas-container">
               <canvas id="soundcard-vis-canvas" class="soundcard-vis-canvas"></canvas>
@@ -1035,6 +1058,10 @@
           </div>
 
           <div class="fx-toggles-list">
+            <label class="fx-toggle-item">
+              <span>Lossless Audio (Bit-Perfect &amp; Hi-Res)</span>
+              <input type="checkbox" id="fx-lossless">
+            </label>
             <label class="fx-toggle-item">
               <span>Mode Vinyl / Tape (Link Speed &amp; Pitch)</span>
               <input type="checkbox" id="fx-link-pitch">

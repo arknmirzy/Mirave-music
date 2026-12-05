@@ -6940,3 +6940,107 @@ body.theme-glassmorphism .btn-play-primary {
   background: rgba(248, 250, 252, 0.92) !important;
   color: #0f172a !important;
 }
+
+/* ============================================================
+   OFFLINE PLAYLISTS, LOCAL AUDIO & LOSSLESS BADGES
+   ============================================================ */
+.offline-big-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 170px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #0f2922 0%, #0b1622 65%, #090d14 100%);
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.offline-big-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.offline-icon-bg {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(52, 211, 153, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #34d399;
+}
+
+.offline-icon-bg svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.offline-big-card .card-info h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.offline-big-card .card-info p {
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.track-badge-offline,
+.track-badge-lossless {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.track-badge-offline {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.track-badge-lossless {
+  background: rgba(250, 204, 21, 0.14);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.track-source-pill.badge-local {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.btn-row-download.saved {
+  color: #34d399 !important;
+}
+
+.soundcard-quality-pill.is-offline {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.soundcard-quality-pill.is-lossless {
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.42);
+  background: rgba(250, 204, 21, 0.12);
+  padding: 2px 8px;
+  border-radius: 999px;
+}

@@ -236,10 +236,12 @@ class AudioPlayer {
       lowpass: typeof s.lowpass === 'number' ? s.lowpass : 20000,
       spatial8d: !!s.spatial8d,
       fxPreset: s.fxPreset || 'normal',
-      ambientBg: s.ambientBg !== undefined ? !!s.ambientBg : true
+      ambientBg: s.ambientBg !== undefined ? !!s.ambientBg : true,
+      lossless: !!s.lossless
     };
     this.applyPlaybackRateAndPitch();
     this.updateFXIndicator();
+    this.updateQualityBadge();
   }
 
   // --- Web Audio API Initialization (EQ & Spectrum) ---
@@ -609,7 +611,50 @@ class AudioPlayer {
       (fx.lowpass || 20000) < 19500 ||
       !!fx.spatial8d ||
       eqPreset !== 'flat';
-    dot.style.display = isModified ? 'block' : 'none';
+    dot.style.display = (isModified || !!fx.lossless) ? 'block' : 'none';
+  }
+
+  toggleLossless(enabled) {
+    this.fxState.lossless = !!enabled;
+    if (window.library) {
+      window.library.updateSettings({ lossless: this.fxState.lossless });
+    }
+    this.updateFXIndicator();
+    this.updateQualityBadge(this.currentSong);
+
+    if (this.currentSong && !this._playingOffline && this.audio.src && !this.audio.src.startsWith('blob:')) {
+      const wasPlaying = !this.audio.paused;
+      const resumeTime = this.audio.currentTime || 0;
+      const q = this.fxState.lossless ? '&quality=lossless' : '';
+      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(this.currentSong.id)}${q}`;
+      this.audio.load();
+      this.audio.addEventListener('loadedmetadata', () => {
+        if (resumeTime > 0 && isFinite(this.audio.duration)) {
+          this.audio.currentTime = Math.min(resumeTime, this.audio.duration);
+        }
+        if (wasPlaying) this.audio.play().catch(() => {});
+      }, { once: true });
+    }
+  }
+
+  updateQualityBadge(song = this.currentSong) {
+    const badge = document.getElementById('soundcard-quality-badge');
+    if (!badge) return;
+    const isOffline = Boolean(this._playingOffline || (song && window.library?.isOfflineSaved?.(song.id)));
+    const isLossless = Boolean(this.fxState?.lossless || song?.lossless || this._playingOfflineMeta?.lossless);
+    if (isOffline && isLossless) {
+      badge.textContent = 'OFFLINE • LOSSLESS';
+      badge.className = 'soundcard-quality-pill is-lossless';
+    } else if (isOffline) {
+      badge.textContent = 'OFFLINE READY';
+      badge.className = 'soundcard-quality-pill is-offline';
+    } else if (isLossless) {
+      badge.textContent = 'LOSSLESS HI-RES';
+      badge.className = 'soundcard-quality-pill is-lossless';
+    } else {
+      badge.textContent = '48 kHz STREAM';
+      badge.className = 'soundcard-quality-pill';
+    }
   }
 
   applyFXPreset(presetName) {
@@ -1121,7 +1166,27 @@ class AudioPlayer {
       this.audio.volume = this.isMuted ? 0 : this.volume;
     }
 
-    this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}`;
+    if (this._offlineObjectUrl) {
+      URL.revokeObjectURL(this._offlineObjectUrl);
+      this._offlineObjectUrl = null;
+    }
+    this._playingOffline = false;
+    this._playingOfflineMeta = null;
+
+    const offlineEntry = window.library?.getOfflineTrackBlob
+      ? await window.library.getOfflineTrackBlob(song.id)
+      : null;
+
+    if (offlineEntry && offlineEntry.blob) {
+      this._playingOffline = true;
+      this._playingOfflineMeta = offlineEntry;
+      this._offlineObjectUrl = URL.createObjectURL(offlineEntry.blob);
+      this.audio.src = this._offlineObjectUrl;
+    } else {
+      const qParam = this.fxState.lossless ? '&quality=lossless' : '';
+      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}${qParam}`;
+    }
+    this.updateQualityBadge(song);
     this.audio.load();
 
     try {
@@ -1647,14 +1712,20 @@ class AudioPlayer {
     if (this.scTitle) this.scTitle.textContent = song.title || 'Pilih Lagu';
     if (this.scArtist) this.scArtist.textContent = song.artist || 'Mirave Audio';
 
-    const engineText = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music');
+    const engineText = song.engine === 'local'
+      ? 'File Lokal'
+      : (song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube Standard' : 'YouTube Music'));
     if (this.scEngineBadge) this.scEngineBadge.textContent = engineText;
-    if (this.scEngineLabel) this.scEngineLabel.textContent = song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music');
+    if (this.scEngineLabel) this.scEngineLabel.textContent = song.engine === 'local' ? 'Offline' : (song.engine === 'soundcloud' ? 'SoundCloud' : (song.engine === 'youtube' ? 'YouTube' : 'YT Music'));
 
     const aboutDesc = document.getElementById('soundcard-about-desc');
     if (aboutDesc) {
-      aboutDesc.textContent = `Audio 48 kHz • Streaming langsung dari ${engineText} tanpa iklan.`;
+      const qLabel = (this.fxState?.lossless || song.lossless) ? 'Lossless / Hi-Res' : '48 kHz';
+      aboutDesc.textContent = this._playingOffline
+        ? `Diputar offline dari penyimpanan perangkat (${qLabel}).`
+        : `Audio ${qLabel} • Streaming langsung dari ${engineText} tanpa iklan.`;
     }
+    this.updateQualityBadge(song);
 
     if (this.scLikeBtn) this.updateLikeButton(this.scLikeBtn, song.id);
 

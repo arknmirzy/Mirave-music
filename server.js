@@ -151,21 +151,22 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   return cached;
 }
 
-async function resolveAudioStreamInfo(videoId, forceRefresh = false) {
+async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard') {
   if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
     return resolveSoundCloudStreamInfo(videoId, forceRefresh);
   }
+  const cacheKey = `${videoId}:${quality}`;
   const now = Date.now();
-  let cached = !forceRefresh ? streamUrlCache.get(videoId) : null;
+  let cached = !forceRefresh ? streamUrlCache.get(cacheKey) : null;
   if (cached && cached.expiresAt >= now) return cached;
 
   const info = await ytdlClient.getInfo(videoId);
-  let format = info.formats.find(f => f.itag === 140 && f.url);
-  if (!format) {
-    const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
-    audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
-    format = audioOnly[0];
-  }
+  const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
+  audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
+
+  let format = quality === 'lossless'
+    ? audioOnly[0]
+    : (info.formats.find(f => f.itag === 140 && f.url) || audioOnly[0]);
   if (!format) {
     format = info.formats.find(f => f.hasAudio && f.url);
   }
@@ -175,14 +176,16 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false) {
     url: format.url,
     mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
     contentLength: format.contentLength,
+    bitrate: format.audioBitrate || null,
     expiresAt: now + (3 * 60 * 60 * 1000)
   };
-  streamUrlCache.set(videoId, cached);
+  streamUrlCache.set(cacheKey, cached);
   return cached;
 }
 
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
+  const quality = req.query.quality === 'lossless' ? 'lossless' : 'standard';
   if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
@@ -192,7 +195,7 @@ app.get('/api/stream', async (req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
   try {
-    let cached = await resolveAudioStreamInfo(videoId);
+    let cached = await resolveAudioStreamInfo(videoId, false, quality);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream format not available' });
     }
@@ -210,8 +213,8 @@ app.get('/api/stream', async (req, res) => {
 
     // If cached URL expired, re-fetch once
     if (!streamResponse.ok && streamResponse.status !== 206) {
-      streamUrlCache.delete(videoId);
-      cached = await resolveAudioStreamInfo(videoId, true);
+      streamUrlCache.delete(`${videoId}:${quality}`);
+      cached = await resolveAudioStreamInfo(videoId, true, quality);
       if (!cached) {
         return res.status(502).json({ error: 'Audio stream format not available' });
       }
@@ -262,6 +265,7 @@ app.get('/api/stream', async (req, res) => {
 // Download audio file (.m4a / .webm) for offline listening
 app.get('/api/download', async (req, res) => {
   const videoId = req.query.id;
+  const quality = req.query.quality === 'lossless' ? 'lossless' : 'standard';
   if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
@@ -275,7 +279,7 @@ app.get('/api/download', async (req, res) => {
     .slice(0, 100) || `mirave-${videoId}`;
 
   try {
-    let cached = await resolveAudioStreamInfo(videoId);
+    let cached = await resolveAudioStreamInfo(videoId, false, quality);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream not available' });
     }
@@ -284,7 +288,7 @@ app.get('/api/download', async (req, res) => {
     };
     let streamResponse = await fetch(cached.url, { headers: fetchHeaders });
     if (!streamResponse.ok) {
-      cached = await resolveAudioStreamInfo(videoId, true);
+      cached = await resolveAudioStreamInfo(videoId, true, quality);
       if (!cached) return res.status(502).json({ error: 'Audio stream unavailable' });
       streamResponse = await fetch(cached.url, { headers: fetchHeaders });
     }

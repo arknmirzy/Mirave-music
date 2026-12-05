@@ -12,7 +12,8 @@ class MusicLibrary {
       SETTINGS: 'aura_user_settings',
       TASTE: 'mirave_taste_profile',
       PLAY_COUNTS: 'mirave_play_counts',
-      RECENT_SEARCHES: 'mirave_recent_searches'
+      RECENT_SEARCHES: 'mirave_recent_searches',
+      OFFLINE_META: 'mirave_offline_meta'
     };
 
     // Migrate old keys if available
@@ -24,6 +25,7 @@ class MusicLibrary {
     this.tasteProfile = this.load(this.STORAGE_KEYS.TASTE, { artists: {}, genres: {} });
     this.playCounts = this.load(this.STORAGE_KEYS.PLAY_COUNTS, {});
     this.recentSearches = this.load(this.STORAGE_KEYS.RECENT_SEARCHES, []);
+    this.offlineMeta = this.load(this.STORAGE_KEYS.OFFLINE_META, {});
     this.settings = this.load(this.STORAGE_KEYS.SETTINGS, {
       engine: 'ytmusic',
       volume: 0.8,
@@ -587,6 +589,166 @@ class MusicLibrary {
       console.error('Import library failed:', e);
       return null;
     }
+  }
+
+  // --- Offline Audio Storage & Local Lossless (IndexedDB) ---
+  _openOfflineAudioDB() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('IndexedDB tidak didukung'));
+      const req = indexedDB.open('mirave_offline_audio', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('tracks')) {
+          db.createObjectStore('tracks', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  isOfflineSaved(songId) {
+    return Boolean(songId && this.offlineMeta && this.offlineMeta[songId]);
+  }
+
+  getOfflineTrackMeta(songId) {
+    return (songId && this.offlineMeta?.[songId]) || null;
+  }
+
+  getOfflineTracks() {
+    return Object.values(this.offlineMeta || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  }
+
+  getOfflineTotalBytes() {
+    return Object.values(this.offlineMeta || {}).reduce((acc, item) => acc + (item.size || 0), 0);
+  }
+
+  async saveOfflineTrack(song, blob, extra = {}) {
+    if (!song || !song.id || !blob) return false;
+    const db = await this._openOfflineAudioDB();
+    const meta = {
+      id: song.id,
+      title: song.title || 'Tanpa Judul',
+      artist: song.artist || 'Artis Tidak Diketahui',
+      duration: song.duration || '',
+      thumbnail: song.thumbnail || '',
+      engine: song.engine || (extra.isLocal ? 'local' : 'ytmusic'),
+      mimeType: blob.type || extra.mimeType || 'audio/mp4',
+      size: blob.size || 0,
+      lossless: Boolean(extra.lossless || song.lossless),
+      isLocal: Boolean(extra.isLocal || song.isLocal),
+      savedAt: Date.now()
+    };
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('tracks', 'readwrite');
+      tx.objectStore('tracks').put({ id: song.id, blob, ...meta });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+
+    this.offlineMeta[song.id] = meta;
+    this.save(this.STORAGE_KEYS.OFFLINE_META, this.offlineMeta);
+    return meta;
+  }
+
+  async getOfflineTrackBlob(songId) {
+    if (!songId || !this.isOfflineSaved(songId)) return null;
+    try {
+      const db = await this._openOfflineAudioDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction('tracks', 'readonly');
+        const req = tx.objectStore('tracks').get(songId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async removeOfflineTrack(songId) {
+    if (!songId) return false;
+    try {
+      const db = await this._openOfflineAudioDB();
+      await new Promise((resolve) => {
+        const tx = db.transaction('tracks', 'readwrite');
+        tx.objectStore('tracks').delete(songId);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {}
+    delete this.offlineMeta[songId];
+    this.save(this.STORAGE_KEYS.OFFLINE_META, this.offlineMeta);
+    return true;
+  }
+
+  async downloadTrackOffline(song, quality = 'standard') {
+    if (!song || !song.id) throw new Error('Lagu tidak valid');
+    if (this.isOfflineSaved(song.id)) return this.offlineMeta[song.id];
+    const url = `${window.API_BASE || ''}/api/download?id=${encodeURIComponent(song.id)}&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}&quality=${encodeURIComponent(quality)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Gagal mengunduh audio dari server');
+    const blob = await res.blob();
+    const isLossless = quality === 'lossless' || /flac|wav|alac|aiff/i.test(blob.type || '');
+    return this.saveOfflineTrack(song, blob, { lossless: isLossless });
+  }
+
+  async importLocalAudioFiles(fileList, targetPlaylistId = null) {
+    const files = Array.from(fileList || []);
+    const imported = [];
+    for (const file of files) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const isLossless = ['flac', 'wav', 'alac', 'aiff', 'aif'].includes(ext);
+      const baseName = file.name.replace(/\.[^.]+$/, '');
+      let artist = 'File Lokal';
+      let title = baseName;
+      if (baseName.includes(' - ')) {
+        const parts = baseName.split(' - ');
+        artist = parts[0].trim() || 'File Lokal';
+        title = parts.slice(1).join(' - ').trim() || baseName;
+      }
+      const id = `local_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const song = {
+        id,
+        title,
+        artist,
+        duration: '',
+        thumbnail: '',
+        engine: 'local',
+        lossless: isLossless,
+        isLocal: true
+      };
+      await this.saveOfflineTrack(song, file, { lossless: isLossless, isLocal: true, mimeType: file.type });
+      if (targetPlaylistId) {
+        this.addSongToPlaylist(targetPlaylistId, song);
+      }
+      imported.push(song);
+    }
+    return imported;
+  }
+
+  async cachePlaylistOffline(playlistId, quality = 'standard', onProgress = null) {
+    const pl = this.getPlaylistById(playlistId);
+    if (!pl || !Array.isArray(pl.songs)) return { cached: 0, failed: 0 };
+    let cached = 0;
+    let failed = 0;
+    const total = pl.songs.length;
+    for (let i = 0; i < total; i++) {
+      const song = pl.songs[i];
+      try {
+        if (!this.isOfflineSaved(song.id)) {
+          await this.downloadTrackOffline(song, quality);
+        }
+        cached++;
+      } catch {
+        failed++;
+      }
+      if (typeof onProgress === 'function') {
+        onProgress(i + 1, total, song);
+      }
+    }
+    return { cached, failed };
   }
 }
 
