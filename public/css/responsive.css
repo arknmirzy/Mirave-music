@@ -1289,4 +1289,190 @@
   .btn-fs-like.liked svg {
     fill: #ff3b5c !important;
   }
+
+  /* Standard Compact Mobile Icon Sizing & Clean Layout Polish */
+  :root {
+    --mobile-nav-height: 54px;
+    --mobile-mini-height: 54px;
+  }
+
+  .topbar {
+    height: calc(52px + env(safe-area-inset-top, 0px));
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 10px 4px 10px;
+    gap: 6px;
+  }
+
+  .topbar .btn-circle,
+  .btn-install-pwa {
+    width: 30px;
+    height: 30px;
+  }
+
+  .topbar .btn-circle svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .btn-install-pwa svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .btn-lang-pill {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.65rem;
+  }
+
+  .active-engine-badge {
+    padding: 3px 7px;
+    font-size: 0.62rem;
+  }
+
+  .mobile-nav-item {
+    font-size: 0.62rem;
+    gap: 2px;
+  }
+
+  .mobile-nav-item svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .mini-thumb-wrap {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mini-btn-like,
+  .mini-btn-play,
+  .mini-btn-next {
+    width: 30px;
+    height: 30px;
+  }
+
+  .mini-btn-like svg,
+  .mini-btn-next svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .mini-btn-play svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .card-play-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .card-play-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .card-like-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .card-like-btn svg,
+  .chart-like-btn svg,
+  .track-action-col .btn-track-action svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .btn-play-large {
+    width: 42px;
+    height: 42px;
+  }
+
+  .btn-play-large svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .btn-detail-action {
+    width: 34px;
+    height: 34px;
+  }
+
+  .btn-detail-action svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .library-actions {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .library-actions .btn-secondary {
+    padding: 7px 11px;
+    font-size: 0.76rem;
+  }
+
+  .offline-big-card {
+    min-height: 136px;
+    padding: 14px 16px;
+  }
+
+  .offline-card-mosaic {
+    width: 48px;
+    height: 48px;
+  }
+
+  .track-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto auto;
+    padding: 7px 4px;
+    gap: 6px;
+  }
+
+  .track-thumb {
+    width: 40px;
+    height: 40px;
+  }
+
+  .btn-fs-dismiss,
+  .btn-fs-menu,
+  .btn-fs-like,
+  .fs-ctrl-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .btn-fs-dismiss svg,
+  .btn-fs-menu svg,
+  .btn-fs-like svg,
+  .fs-ctrl-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .fs-play-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .fs-play-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .fs-tool-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .modal-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .search-empty svg {
+    width: 40px;
+    height: 40px;
+  }
 }
