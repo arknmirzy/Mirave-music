@@ -142,10 +142,35 @@ class LyricsManager {
     }
 
     try {
+      let knownDuration = song.durationSec ? Math.round(song.durationSec) : 0;
+      const audioEl = window.player?.audio;
+      if (!knownDuration && audioEl) {
+        if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
+          knownDuration = Math.round(audioEl.duration);
+        } else {
+          // Wait briefly for audio metadata so we pass exact track duration to LRCLIB
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              audioEl.removeEventListener('loadedmetadata', finish);
+              resolve();
+            };
+            audioEl.addEventListener('loadedmetadata', finish, { once: true });
+            setTimeout(finish, 1800);
+          });
+          if (this.currentSongId !== song.id) return;
+          if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
+            knownDuration = Math.round(audioEl.duration);
+          }
+        }
+      }
+
       const params = new URLSearchParams({
         track: song.title,
         artist: song.artist,
-        duration: song.durationSec || ''
+        duration: knownDuration || ''
       });
 
       const res = await fetch(`${window.API_BASE || ''}/api/lyrics?${params.toString()}`);
@@ -153,6 +178,24 @@ class LyricsManager {
 
       // Guard against stale async responses if the user skipped to another song
       if (this.currentSongId !== song.id) return;
+
+      // If audio metadata arrived later and duration differs significantly (> 6s) from what we fetched, re-query once
+      if (!knownDuration && audioEl?.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
+        const realDur = Math.round(audioEl.duration);
+        if (!data.lrcDuration || Math.abs(data.lrcDuration - realDur) > 6) {
+          const retryParams = new URLSearchParams({
+            track: song.title,
+            artist: song.artist,
+            duration: realDur
+          });
+          const retryRes = await fetch(`${window.API_BASE || ''}/api/lyrics?${retryParams.toString()}`);
+          const retryData = await retryRes.json();
+          if (this.currentSongId !== song.id) return;
+          if (retryData.syncedLyrics || retryData.plainLyrics) {
+            Object.assign(data, retryData);
+          }
+        }
+      }
 
       if (data.syncedLyrics) {
         this.renderSyncedLyrics(data.syncedLyrics);
@@ -218,7 +261,7 @@ class LyricsManager {
           if (m[3]) {
             ms = parseInt(m[3], 10) * Math.pow(10, 3 - m[3].length);
           }
-          const time = (minutes * 60) + seconds + (ms / 1000) + globalOffsetSec;
+          const time = (minutes * 60) + seconds + (ms / 1000) - globalOffsetSec;
           result.push({ time: Math.max(0, time), text: isInstMarker ? '' : text, isInstrumental: isInstMarker });
         }
       }
