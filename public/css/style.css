@@ -7318,11 +7318,9 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   z-index: 9999 !important;
   background: #07080c !important;
   grid-template-columns: minmax(340px, 44%) 1fr !important;
-  grid-template-rows: auto auto !important;
-  align-content: center !important;
-  grid-template-areas:
-    "zcard zlyrics"
-    "zctrl zlyrics" !important;
+  grid-template-rows: 1fr !important;
+  align-content: stretch !important;
+  grid-template-areas: "zcard zlyrics" !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .btn-apple-zoom-close {
@@ -7367,7 +7365,13 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-volume-pi
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
   align-items: center !important;
   justify-content: center !important;
-  padding: 0 24px 10px 56px !important;
+  padding: 24px 24px 24px 56px !important;
+  height: 100dvh !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-view-scroll {
+  padding-bottom: 0 !important;
+  gap: 0 !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-art-wrap {
@@ -7443,18 +7447,16 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-scrubber 
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-controls {
-  grid-area: zctrl !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  justify-self: center !important;
   width: 100% !important;
   max-width: 380px !important;
   background: transparent !important;
   backdrop-filter: none !important;
   border: none !important;
   box-shadow: none !important;
-  padding: 10px 8px 0 32px !important;
+  padding: 14px 4px 0 4px !important;
   margin: 0 !important;
   gap: 0 !important;
 }
