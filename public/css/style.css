@@ -7274,9 +7274,24 @@ body.theme-glassmorphism .btn-play-primary {
   cursor: pointer;
 }
 
+.apple-zoom-volume-pill,
+.zoom-more-btn,
+.apple-zoom-scrubber {
+  display: none;
+}
+
 /* ============================================================
    APPLE MUSIC FULLSCREEN LYRICS — TRUE 0-GAP & SIGNATURE LOOK
    ============================================================ */
+body.apple-zoom-open .sidebar,
+body.apple-zoom-open .main-container,
+body.apple-zoom-open .player-bar,
+body.apple-zoom-open .mobile-mini-player,
+body.apple-zoom-open .mobile-bottom-nav {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 body.apple-zoom-open .spotify-layout {
   transform: none !important;
   filter: none !important;
@@ -7302,6 +7317,126 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   box-shadow: none !important;
   z-index: 9999 !important;
   background: #07080c !important;
+  grid-template-columns: minmax(340px, 44%) 1fr !important;
+  grid-template-rows: 1fr auto !important;
+  grid-template-areas:
+    "zcard zlyrics"
+    "zctrl zlyrics" !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .btn-apple-zoom-close {
+  top: 22px !important;
+  left: 24px !important;
+  right: auto !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-volume-pill {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  position: absolute;
+  top: 22px;
+  right: 26px;
+  z-index: 6;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.apple-zoom-volume-pill svg {
+  width: 16px;
+  height: 16px;
+  fill: rgba(255, 255, 255, 0.88);
+  flex-shrink: 0;
+}
+
+.apple-zoom-volume-pill input[type="range"] {
+  width: 84px;
+  height: 4px;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
+  align-items: center !important;
+  justify-content: flex-end !important;
+  padding: 64px 36px 8px 56px !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-like-btn,
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .zoom-more-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.soundcard-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-scrubber {
+  display: block !important;
+  margin-top: 14px;
+}
+
+.zoom-progress-bg {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  cursor: pointer;
+  margin-bottom: 7px;
+}
+
+.zoom-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 999px;
+}
+
+.zoom-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-quality-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-controls {
+  grid-area: zctrl !important;
+  display: flex !important;
+  justify-self: center !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 20px 34px 40px !important;
+  margin: 0 !important;
+  gap: 22px !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-bg {
@@ -7309,9 +7444,8 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-bg {
   filter: blur(115px) saturate(1.9) brightness(0.42) !important;
 }
 
-body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
-  align-items: center !important;
-  padding: 40px 36px 20px 56px !important;
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content .soundcard-view-scroll {
+  max-width: 380px !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-view-scroll,

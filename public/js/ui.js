@@ -828,6 +828,19 @@ class UIManager {
     document.getElementById('zoom-next')?.addEventListener('click', () => window.player?.playNext());
     document.getElementById('zoom-shuffle')?.addEventListener('click', () => window.player?.toggleShuffle());
     document.getElementById('zoom-repeat')?.addEventListener('click', () => window.player?.cycleRepeat());
+    document.getElementById('zoom-more-btn')?.addEventListener('click', () => {
+      if (window.player?.currentSong) this.openContextModal(window.player.currentSong);
+    });
+    document.getElementById('zoom-volume-slider')?.addEventListener('input', (e) => {
+      window.player?.setVolume(parseFloat(e.target.value));
+    });
+    document.getElementById('zoom-progress-bg')?.addEventListener('click', (e) => {
+      const audio = window.player?.audio;
+      if (!audio || !audio.duration) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      audio.currentTime = ratio * audio.duration;
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && rightDrawer?.classList.contains('apple-zoom')) {
