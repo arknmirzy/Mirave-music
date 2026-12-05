@@ -2694,41 +2694,57 @@ body.theme-comic .genre-card-sub {
   font-size: 1.32rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: rgba(255, 255, 255, 0.38);
+  color: rgba(255, 255, 255, 0.42);
   cursor: pointer;
-  line-height: 1.38;
+  line-height: 1.32;
   border-radius: var(--radius-md);
   padding: 6px 10px;
   transform-origin: left center;
+  will-change: filter, opacity, transform;
   transition:
     transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
     color 0.38s ease,
-    opacity 0.42s ease,
-    filter 0.42s ease,
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.48s cubic-bezier(0.22, 1, 0.36, 1),
     text-shadow 0.45s ease,
     background-color 0.25s ease;
 }
 
 .lyric-line.near {
-  opacity: 0.62;
-  filter: blur(0.4px);
-  transform: scale(0.99);
+  opacity: 0.46;
+  filter: blur(1.6px);
+  transform: scale(1);
 }
 
 .lyric-line.mid {
-  opacity: 0.36;
-  filter: blur(1.1px);
-  transform: scale(0.97);
+  opacity: 0.30;
+  filter: blur(3px);
+  transform: scale(1);
 }
 
 .lyric-line.far {
-  opacity: 0.18;
-  filter: blur(1.8px);
-  transform: scale(0.95);
+  opacity: 0.20;
+  filter: blur(4.8px);
+  transform: scale(1);
 }
 
 .lyric-line.past {
-  color: rgba(255, 255, 255, 0.28);
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.lyric-line.past.near {
+  opacity: 0.26;
+  filter: blur(2.2px);
+}
+
+.lyric-line.past.mid {
+  opacity: 0.16;
+  filter: blur(3.8px);
+}
+
+.lyric-line.past.far {
+  opacity: 0.10;
+  filter: blur(5.2px);
 }
 
 .lyric-line.plain {
@@ -2741,8 +2757,8 @@ body.theme-comic .genre-card-sub {
 
 .lyric-line:hover {
   color: rgba(255, 255, 255, 0.94);
-  opacity: 1;
-  filter: blur(0);
+  opacity: 0.95 !important;
+  filter: blur(0) !important;
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -2750,10 +2766,10 @@ body.theme-comic .genre-card-sub {
   color: #ffffff;
   opacity: 1;
   filter: blur(0);
-  font-size: 1.52rem;
+  font-size: 1.42rem;
   font-weight: 800;
   letter-spacing: -0.025em;
-  text-shadow: 0 2px 18px rgba(var(--album-rgb-1), 0.55);
+  text-shadow: 0 2px 14px rgba(255, 255, 255, 0.16);
 }
 
 .lyrics-placeholder {
@@ -4755,37 +4771,53 @@ body .right-drawer.apple-zoom {
 }
 
 .right-drawer.apple-zoom .lyric-line {
-  font-size: 1.65rem;
+  font-size: 1.85rem;
   font-weight: 700;
-  line-height: 1.35;
-  color: rgba(255, 255, 255, 0.48);
+  line-height: 1.28;
+  color: rgba(255, 255, 255, 0.46);
   transform-origin: left center;
-  transition: opacity 0.35s ease, filter 0.35s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+  will-change: filter, opacity, transform;
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1), filter 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), color 0.35s ease;
 }
 
 .right-drawer.apple-zoom .lyric-line.near {
-  opacity: 0.62;
-  filter: none;
+  opacity: 0.46;
+  filter: blur(1.8px);
 }
 
 .right-drawer.apple-zoom .lyric-line.mid {
-  opacity: 0.38;
-  filter: blur(0.45px);
+  opacity: 0.31;
+  filter: blur(3.3px);
 }
 
 .right-drawer.apple-zoom .lyric-line.far {
-  opacity: 0.2;
-  filter: blur(1.1px);
+  opacity: 0.21;
+  filter: blur(5px);
+}
+
+.right-drawer.apple-zoom .lyric-line.past.near {
+  opacity: 0.26;
+  filter: blur(2.4px);
+}
+
+.right-drawer.apple-zoom .lyric-line.past.mid {
+  opacity: 0.16;
+  filter: blur(3.8px);
+}
+
+.right-drawer.apple-zoom .lyric-line.past.far {
+  opacity: 0.10;
+  filter: blur(5.4px);
 }
 
 .right-drawer.apple-zoom .lyric-line.active {
-  font-size: 2.1rem;
+  font-size: 1.95rem;
   font-weight: 800;
   color: #ffffff;
   opacity: 1;
   filter: none;
-  text-shadow: 0 4px 28px rgba(var(--album-accent-rgb), 0.5), 0 2px 12px rgba(255, 255, 255, 0.22);
-  transform: scale(1.03) !important;
+  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.14);
+  transform: scale(1) !important;
 }
 
 /* Minimalist Floating Bottom Controls */
@@ -7666,35 +7698,55 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyrics-container::-w
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line {
-  font-size: 2.05rem !important;
+  font-size: 2.15rem !important;
   font-weight: 700 !important;
   line-height: 1.24 !important;
   letter-spacing: -0.025em !important;
-  color: #ffffff !important;
-  opacity: 0.48 !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  opacity: 0.45 !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.near {
-  opacity: 0.66 !important;
-  filter: blur(0.35px) !important;
+  opacity: 0.46 !important;
+  filter: blur(1.8px) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.mid {
-  opacity: 0.46 !important;
-  filter: blur(0.85px) !important;
+  opacity: 0.31 !important;
+  filter: blur(3.3px) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.far {
-  opacity: 0.28 !important;
-  filter: blur(1.6px) !important;
+  opacity: 0.20 !important;
+  filter: blur(5.2px) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.near {
+  opacity: 0.25 !important;
+  filter: blur(2.4px) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.mid {
+  opacity: 0.15 !important;
+  filter: blur(4px) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.far {
+  opacity: 0.10 !important;
+  filter: blur(5.6px) !important;
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line:hover {
+  opacity: 0.96 !important;
+  filter: blur(0) !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.active {
-  font-size: 2.45rem !important;
+  font-size: 2.2rem !important;
   font-weight: 800 !important;
   color: #ffffff !important;
   opacity: 1 !important;
   filter: none !important;
-  text-shadow: 0 2px 24px rgba(255, 255, 255, 0.18) !important;
-  transform: scale(1.02) !important;
+  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.14) !important;
+  transform: scale(1) !important;
 }
