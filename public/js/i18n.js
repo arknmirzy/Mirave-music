@@ -267,6 +267,77 @@
     'Tempel URL gambar atau video (.mp4/.webm)...': 'Paste image or video (.mp4/.webm) URL...'
   };
 
+  const TITLE_EN = {
+    'Impor Playlist dari Spotify / YouTube': 'Import Playlist from Spotify / YouTube',
+    'Buat Playlist': 'Create Playlist',
+    'Kembali': 'Back',
+    'Maju': 'Forward',
+    'Hapus': 'Clear',
+    'Pasang Aplikasi Mirave di HP / PC': 'Install Mirave App on Phone / PC',
+    'Klik untuk ganti engine': 'Click to switch engine',
+    'Ganti Bahasa (ID / EN)': 'Switch Language (ID / EN)',
+    'Pilih Tema Tampilan': 'Choose Display Theme',
+    'Sambungkan ke HP': 'Connect to Phone',
+    'Segarkan trending & rekomendasi': 'Refresh trending & recommendations',
+    'Impor file audio lokal (FLAC, WAV, MP3, M4A) untuk diputar offline': 'Import local audio files (FLAC, WAV, MP3, M4A) for offline playback',
+    'Impor Playlist dari link Spotify atau YouTube': 'Import Playlist from Spotify or YouTube link',
+    'Ekspor Cadangan Playlist ke File': 'Export Playlist Backup to File',
+    'Impor Playlist dari File': 'Import Playlist from File',
+    'Putar Semua Lagu Offline': 'Play All Offline Songs',
+    'Hapus semua riwayat putar': 'Clear all playback history',
+    'Putar Acak': 'Shuffle Play',
+    'Ubah Nama Playlist': 'Rename Playlist',
+    'Ubah Foto Playlist': 'Change Playlist Cover',
+    'Reset Foto Playlist': 'Reset Playlist Cover',
+    'Hapus Playlist': 'Delete Playlist',
+    'Simpan Playlist untuk Putar Offline': 'Save Playlist for Offline Playback',
+    'Tambah File Audio Lokal / FLAC ke Playlist': 'Add Local Audio / FLAC Files to Playlist',
+    'Urutkan lagu': 'Sort songs',
+    'Putar Semua Lagu Artis': 'Play All Artist Songs',
+    'Keluar Fullscreen (Esc)': 'Exit Fullscreen (Esc)',
+    'Zoom Card & Lirik (Mode Apple Music)': 'Zoom Card & Lyrics (Apple Music Mode)',
+    'Tutup': 'Close',
+    'Sukai': 'Like',
+    'Opsi': 'Options',
+    'Salin Info Lagu': 'Copy Track Info',
+    'Buka Lirik': 'Open Lyrics',
+    'Ganti Mode Visualizer': 'Switch Visualizer Mode',
+    'Putar Sekarang': 'Play Now',
+    'Sesuaikan sinkronisasi lirik (- / + 0.5 detik)': 'Adjust lyrics sync (- / + 0.5s)',
+    'Reset offset lirik': 'Reset lyrics offset',
+    'Perbesar Card & Lirik seperti Apple Music': 'Expand Card & Lyrics like Apple Music',
+    'Simpan Antrean sebagai Playlist Baru': 'Save Queue as New Playlist',
+    'Muat Ulang / Racik Ulang Antrean': 'Refresh / Rebuild Queue',
+    'Acak': 'Shuffle',
+    'Sebelumnya': 'Previous',
+    'Putar / Jeda': 'Play / Pause',
+    'Berikutnya': 'Next',
+    'Ulangi': 'Repeat',
+    'Audio Aktif': 'Audio Active',
+    'Sukai Lagu': 'Like Song',
+    'Acak Lagu (Shuffle)': 'Shuffle',
+    'Lagu Sebelumnya': 'Previous Track',
+    'Putar/Jeda': 'Play/Pause',
+    'Lagu Berikutnya': 'Next Track',
+    'Ulangi (Repeat)': 'Repeat',
+    'Sedang Diputar (Sound Card)': 'Now Playing (Sound Card)',
+    'Lirik Lagu': 'Lyrics',
+    'Daftar Antrean': 'Queue',
+    'Equalizer & Efek Suara': 'Equalizer & Sound FX',
+    'Pengatur Waktu Tidur (Sleep Timer)': 'Sleep Timer',
+    'Bisu/Suara': 'Mute/Unmute',
+    'Efek Suara (Speed, Pitch, Reverb)': 'Sound FX (Speed, Pitch, Reverb)',
+    'Hubungkan Speed dan Pitch (Mode Vinyl/Tape)': 'Link Speed & Pitch (Vinyl/Tape Mode)',
+    'Hapus Wallpaper': 'Remove Wallpaper',
+    'Putar Berikutnya': 'Play Next',
+    'Simpan untuk Putar Offline': 'Save for Offline Playback',
+    'Tersimpan Offline (klik untuk ekspor file)': 'Saved Offline (click to export file)',
+    'Putar': 'Play',
+    'Sukai lagu': 'Like song',
+    'Putar Playlist': 'Play Playlist',
+    'Klik untuk tampilan Fullscreen Apple Music': 'Click for Apple Music Fullscreen view'
+  };
+
   function getLang() {
     const saved = window.library?.getSettings?.()?.lang;
     return saved === 'en' ? 'en' : 'id';
@@ -334,6 +405,16 @@
       }
       const origPh = el.dataset.i18nOrigPh;
       el.placeholder = (code === 'en' && PLACEHOLDER_EN[origPh]) ? PLACEHOLDER_EN[origPh] : origPh;
+    });
+
+    document.querySelectorAll('[title]').forEach((el) => {
+      if (el.id === 'btn-lang-toggle') return;
+      if (el.dataset.i18nOrigTitle === undefined) {
+        el.dataset.i18nOrigTitle = el.getAttribute('title') || '';
+      }
+      const origTitle = el.dataset.i18nOrigTitle;
+      if (!origTitle) return;
+      el.setAttribute('title', (code === 'en' && TITLE_EN[origTitle]) ? TITLE_EN[origTitle] : origTitle);
     });
 
     walkAndTranslateTextNodes(document.getElementById('app'), code);
