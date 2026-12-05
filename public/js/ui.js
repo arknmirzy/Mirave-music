@@ -773,11 +773,24 @@ class UIManager {
 
     const setAppleZoom = (enable) => {
       if (!rightDrawer) return;
-      if (enable && !appLayout.classList.contains('drawer-open')) {
-        openDrawer('lyrics');
+      clearTimeout(this._zoomCloseTimer);
+      if (enable) {
+        rightDrawer.classList.remove('apple-zoom-closing');
+        if (!appLayout.classList.contains('drawer-open')) {
+          openDrawer('lyrics');
+        }
+        rightDrawer.classList.add('apple-zoom');
+        document.body.classList.add('apple-zoom-open');
+      } else if (rightDrawer.classList.contains('apple-zoom')) {
+        rightDrawer.classList.add('apple-zoom-closing');
+        this._zoomCloseTimer = setTimeout(() => {
+          rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
+          document.body.classList.remove('apple-zoom-open');
+        }, 280);
+      } else {
+        rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
+        document.body.classList.remove('apple-zoom-open');
       }
-      rightDrawer.classList.toggle('apple-zoom', enable);
-      document.body.classList.toggle('apple-zoom-open', enable);
 
       const expandIcon = btnZoom?.querySelector('.icon-expand');
       const collapseIcon = btnZoom?.querySelector('.icon-collapse');
