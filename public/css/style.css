@@ -6953,17 +6953,13 @@ body.theme-glassmorphism .btn-play-primary {
   min-height: 170px;
   padding: 18px 20px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #102b24 0%, #0d1826 58%, #0a0d14 100%);
-  border: 1px solid rgba(52, 211, 153, 0.24);
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .offline-big-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(52, 211, 153, 0.48);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
 }
 
 .offline-card-top {
