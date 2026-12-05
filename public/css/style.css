@@ -7321,7 +7321,70 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   grid-template-rows: 1fr !important;
   align-content: stretch !important;
   grid-template-areas: "zcard zlyrics" !important;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
+  opacity: 0 !important;
+  transform: scale(0.97) !important;
+  pointer-events: none !important;
+}
+
+/* Staggered Pop-Up Entrance Animation on View Switch (Home, Trending, Library, etc.) */
+@keyframes miravePopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.view-content.active .music-card,
+.view-content.active .chart-row,
+.view-content.active .genre-card,
+.view-content.active .track-row,
+.view-content.active .for-you-album-card {
+  animation: miravePopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.view-content.active .music-card:nth-child(1),
+.view-content.active .chart-row:nth-child(1),
+.view-content.active .genre-card:nth-child(1),
+.view-content.active .track-row:nth-child(1) { animation-delay: 0.02s; }
+.view-content.active .music-card:nth-child(2),
+.view-content.active .chart-row:nth-child(2),
+.view-content.active .genre-card:nth-child(2),
+.view-content.active .track-row:nth-child(2) { animation-delay: 0.045s; }
+.view-content.active .music-card:nth-child(3),
+.view-content.active .chart-row:nth-child(3),
+.view-content.active .genre-card:nth-child(3),
+.view-content.active .track-row:nth-child(3) { animation-delay: 0.07s; }
+.view-content.active .music-card:nth-child(4),
+.view-content.active .chart-row:nth-child(4),
+.view-content.active .genre-card:nth-child(4),
+.view-content.active .track-row:nth-child(4) { animation-delay: 0.095s; }
+.view-content.active .music-card:nth-child(5),
+.view-content.active .chart-row:nth-child(5),
+.view-content.active .genre-card:nth-child(5),
+.view-content.active .track-row:nth-child(5) { animation-delay: 0.12s; }
+.view-content.active .music-card:nth-child(6),
+.view-content.active .chart-row:nth-child(6),
+.view-content.active .genre-card:nth-child(6),
+.view-content.active .track-row:nth-child(6) { animation-delay: 0.145s; }
+.view-content.active .music-card:nth-child(7),
+.view-content.active .chart-row:nth-child(7),
+.view-content.active .genre-card:nth-child(7),
+.view-content.active .track-row:nth-child(7) { animation-delay: 0.17s; }
+.view-content.active .music-card:nth-child(8),
+.view-content.active .chart-row:nth-child(8),
+.view-content.active .genre-card:nth-child(8),
+.view-content.active .track-row:nth-child(8) { animation-delay: 0.195s; }
+.view-content.active .music-card:nth-child(n+9),
+.view-content.active .chart-row:nth-child(n+9),
+.view-content.active .track-row:nth-child(n+9) { animation-delay: 0.22s; }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .btn-apple-zoom-close {
   top: 22px !important;
