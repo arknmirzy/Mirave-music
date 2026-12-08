@@ -1,7 +1,7 @@
 ## Download & Installation
 
 ### Option A: Download from GitHub Releases (Recommended)
-1. Open the **[Latest Releases (v1.6.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)** page.
+1. Open the **[Latest Releases (v1.7.0)](https://github.com/arknmirzy/Mirave-music/releases/latest)** page.
 2. Download **`Mirave-Music.zip`**.
 3. Extract the ZIP archive and open the **`Mirave-Music`** folder.
 
