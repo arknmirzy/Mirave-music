@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import os from 'os';
 import path from 'path';
 import { exec } from 'child_process';
@@ -16,34 +15,114 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ytdlClient = new Ytdl();
 
-// In-memory caches for maximum speed and 0 lag
+// In-memory bounded caches for maximum speed and 0 lag
 const streamUrlCache = new Map(); // id -> { url, mimeType, contentLength, expiresAt }
 const searchCache = new Map();    // queryKey -> { data, expiresAt }
 const lyricsCache = new Map();    // trackKey -> { syncedLyrics, plainLyrics }
 const trendingCache = { data: null, expiresAt: 0 };
+
+function setBoundedCache(map, key, value, maxSize = 500) {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  if (map.size > maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+}
 
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+  );
   next();
 });
 
-app.use(cors());
+// Strict Origin / CORS & CSRF protection
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  try {
+    const u = new URL(origin);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const h = u.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+    if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+    const extra = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    return extra.includes(origin);
+  } catch {
+    return false;
+  }
+}
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !isAllowedOrigin(origin)) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+    const fetchSite = req.headers['sec-fetch-site'];
+    if (fetchSite === 'cross-site' && !origin) {
+      return res.status(403).json({ error: 'Cross-site request rejected' });
+    }
+  }
+  next();
+});
+
+// Rate limiter for API protection
+const rateBuckets = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, b] of rateBuckets.entries()) {
+    if (now > b.resetAt) rateBuckets.delete(k);
+  }
+}, 60_000).unref();
+
+function rateLimit(maxReqs, windowMs) {
+  return (req, res, next) => {
+    const rawIp = (req.socket?.remoteAddress || '127.0.0.1').toString().replace(/^::ffff:/, '');
+    const key = `${rawIp}:${req.baseUrl}${req.path}`;
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > maxReqs) {
+      return res.status(429).json({ error: 'Too many requests, please slow down.' });
+    }
+    next();
+  };
+}
+
 app.use(express.json({ limit: '64kb' }));
 // Disable caching in development so browser always gets the newest CSS/JS immediately
 app.use(express.static(path.join(__dirname, 'public'), {
+  dotfiles: 'deny',
   maxAge: 0,
   etag: false,
   lastModified: false,
-  setHeaders: (res, filePath) => {
+  setHeaders: (res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
   }
 }));
-app.use('/public', express.static(path.join(__dirname, 'public')));
+app.use('/public', express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
+app.use('/api', rateLimit(180, 60_000));
 
 // Helper: Get local network IP (prioritize real Wi-Fi/LAN over Docker/VPN/virtual adapters)
 function getLocalNetworkIp() {
@@ -155,7 +234,7 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
     isHls,
     expiresAt: now + (20 * 60 * 1000)
   };
-  streamUrlCache.set(scId, cached);
+  setBoundedCache(streamUrlCache, scId, cached, 500);
   return cached;
 }
 
@@ -283,7 +362,7 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
     bitrate: format.audioBitrate || null,
     expiresAt: now + (3 * 60 * 60 * 1000)
   };
-  streamUrlCache.set(cacheKey, cached);
+  setBoundedCache(streamUrlCache, cacheKey, cached, 500);
   return cached;
 }
 
@@ -294,8 +373,12 @@ app.get('/api/stream', async (req, res) => {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
 
-  // CORS headers for all responses
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  // CORS headers for media playback (restricted to allowed origins)
+  const reqOrigin = req.headers.origin;
+  if (reqOrigin && isAllowedOrigin(reqOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
   try {
@@ -413,6 +496,13 @@ app.get('/api/download', async (req, res) => {
       res.setHeader('Content-Length', streamResponse.headers.get('content-length'));
     }
     const nodeStream = Readable.fromWeb(streamResponse.body);
+    nodeStream.on('error', (err) => {
+      if (err.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+        console.error(`Download pipe error for [${videoId}]:`, err.message);
+      }
+      if (!res.headersSent) res.status(502).end();
+      else res.end();
+    });
     req.on('close', () => {
       if (!nodeStream.destroyed) nodeStream.destroy();
     });
@@ -507,10 +597,10 @@ app.get('/api/search', async (req, res) => {
     }
 
     if (songs && songs.length > 0) {
-      searchCache.set(cacheKey, {
+      setBoundedCache(searchCache, cacheKey, {
         data: songs,
         expiresAt: now + (30 * 60 * 1000) // 30 min cache
-      });
+      }, 300);
     }
 
     res.json({ songs });
@@ -1126,7 +1216,7 @@ app.post('/api/import-playlist', async (req, res) => {
         return res.status(404).json({ error: 'Playlist Spotify kosong atau tidak publik.' });
       }
 
-      const tracksToResolve = trackList; // resolve ALL tracks, no limit
+      const tracksToResolve = trackList.slice(0, 200); // cap at 200 tracks to prevent DoS
       const songs = [];
 
       // Resolve tracks in batches of 5 via YouTube Music
@@ -1419,7 +1509,7 @@ app.get('/api/lyrics', async (req, res) => {
     }
 
     if (found) {
-      lyricsCache.set(cacheKey, found);
+      setBoundedCache(lyricsCache, cacheKey, found, 500);
       return res.json(found);
     }
 
@@ -1451,42 +1541,64 @@ function isAllowedImageHost(hostname = '') {
   return false;
 }
 
+const SAFE_PROXY_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif'
+]);
+
 app.get('/api/image-proxy', async (req, res) => {
   const rawUrl = req.query.url;
-  if (!rawUrl || typeof rawUrl !== 'string') {
-    return res.status(400).json({ error: 'Missing url parameter' });
+  if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.length > 2048) {
+    return res.status(400).json({ error: 'Missing or invalid url parameter' });
   }
   try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:' || !isAllowedImageHost(parsed.hostname)) {
+    let currentUrl = new URL(rawUrl);
+    if (currentUrl.protocol !== 'https:' || !isAllowedImageHost(currentUrl.hostname)) {
       return res.status(403).json({ error: 'Image host not allowed' });
     }
-    const imgRes = await fetch(parsed.toString(), {
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(8000)
-    });
-    if (!imgRes.ok) {
-      return res.status(imgRes.status).end();
-    }
-    if (imgRes.url) {
-      const finalHost = new URL(imgRes.url).hostname;
-      if (!isAllowedImageHost(finalHost)) {
-        return res.status(403).json({ error: 'Redirect target not allowed' });
+
+    // Manually validate redirects so an allowed host cannot redirect to an internal/disallowed IP
+    let imgRes = null;
+    for (let hops = 0; hops < 3; hops++) {
+      imgRes = await fetch(currentUrl.toString(), {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8000)
+      });
+      if (imgRes.status >= 300 && imgRes.status < 400) {
+        const loc = imgRes.headers.get('location');
+        if (!loc) return res.status(502).json({ error: 'Invalid redirect' });
+        const nextUrl = new URL(loc, currentUrl);
+        if (nextUrl.protocol !== 'https:' || !isAllowedImageHost(nextUrl.hostname)) {
+          return res.status(403).json({ error: 'Redirect target not allowed' });
+        }
+        currentUrl = nextUrl;
+        continue;
       }
+      break;
     }
-    const contentType = imgRes.headers.get('content-type') || '';
-    if (!contentType.toLowerCase().startsWith('image/')) {
-      return res.status(415).json({ error: 'Upstream response is not an image' });
+
+    if (!imgRes || !imgRes.ok) {
+      return res.status(imgRes?.status || 502).end();
+    }
+    const contentType = (imgRes.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+    if (!SAFE_PROXY_IMAGE_TYPES.has(contentType)) {
+      return res.status(415).json({ error: 'Upstream response is not a supported raster image' });
     }
     const buf = Buffer.from(await imgRes.arrayBuffer());
     if (buf.length > 5 * 1024 * 1024) {
       return res.status(413).json({ error: 'Image too large' });
     }
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(buf);
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to proxy image' });
   }
 });
@@ -1546,6 +1658,15 @@ function formatViews(num) {
 
 app.get('/healthz', (req, res) => {
   res.json({ ok: true });
+});
+
+// Global error handler (prevent stack trace leaks)
+app.use((err, _req, res, _next) => {
+  console.error('Server error:', err.message);
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON payload' });
+  }
+  res.status(err.status || 500).json({ error: 'Internal server error' });
 });
 
 // Start Server on all interfaces (0.0.0.0) so phone and PC can connect
