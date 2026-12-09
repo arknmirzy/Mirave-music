@@ -1021,7 +1021,6 @@ class AudioPlayer {
     this.audio.addEventListener('play', () => {
       this.isPlaying = true;
       document.body.classList.add('music-playing');
-      this.streamRetryCount = 0;
       this.updatePlayPauseUI(true);
 
       if ('mediaSession' in navigator && 'playbackState' in navigator.mediaSession) {
@@ -1078,36 +1077,44 @@ class AudioPlayer {
       this.onTrackEnded();
     });
 
+    this.audio.addEventListener('playing', () => {
+      this.streamRetryCount = 0;
+    });
+
     this.audio.addEventListener('error', (e) => {
       console.warn('Audio playback stream error:', e);
       if (!this.streamRetryCount) this.streamRetryCount = 0;
 
       // Retry 0: Try Invidious fallback (YouTube tracks only)
       if (this.streamRetryCount === 0 && this.currentSong && !String(this.currentSong.id).startsWith('sc_')) {
-        this.streamRetryCount++;
+        this.streamRetryCount = 1;
         console.log('Stream failed, trying Invidious fallback...');
         if (window.ui) window.ui.showToast('Memuat ulang audio...', 'info');
         this.tryInvidiousFallback(this.currentSong.id);
         return;
       }
 
-      // Retry 1: Re-try server stream once (without wiping queue)
+      // Retry 1: Re-try server stream once (without wiping queue or resetting retry counter)
       if (this.streamRetryCount === 1 && this.currentSong) {
-        this.streamRetryCount++;
-        console.log('Invidious failed, retrying with server...');
+        this.streamRetryCount = 2;
+        console.log('Retrying with server...');
         const retrySong = this.currentSong;
         setTimeout(() => {
           if (this.currentSong?.id === retrySong.id) {
-            this.playSong(retrySong, null);
+            this.playSong(retrySong, null, true);
           }
         }, 800);
         return;
       }
 
+      this.isPlaying = false;
+      this.updatePlayPauseUI(false);
       if (window.ui) {
-        window.ui.showToast('Gagal memutar audio. Memutar lagu berikutnya...', 'error');
+        window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
       }
-      setTimeout(() => this.playNext(), 1500);
+      if (this.queue.length > 1 && this.queueIndex < this.queue.length - 1) {
+        setTimeout(() => this.playNext(), 1500);
+      }
     });
 
     // Scrubber drag & click
@@ -1254,8 +1261,9 @@ class AudioPlayer {
   }
 
   // --- Track Loading & Playback ---
-  async playSong(song, queueContext = null) {
+  async playSong(song, queueContext = null, isRetry = false) {
     if (!song || !song.id) return;
+    if (!isRetry) this.streamRetryCount = 0;
 
     this.initWebAudio();
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
@@ -2519,11 +2527,11 @@ class AudioPlayer {
 
     console.warn('All Invidious instances failed for', videoId);
     if (this.currentSong?.id === videoId && this.streamRetryCount === 1) {
-      this.streamRetryCount++;
+      this.streamRetryCount = 2;
       const retrySong = this.currentSong;
       setTimeout(() => {
         if (this.currentSong?.id === retrySong.id) {
-          this.playSong(retrySong, null);
+          this.playSong(retrySong, null, true);
         }
       }, 600);
       return;
