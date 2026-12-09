@@ -854,92 +854,105 @@ class AudioPlayer {
 
   updateAmbientAlbumTheme(thumbUrl) {
     const root = document.documentElement;
+    const isLiquidGlass = () => document.body.classList.contains('theme-liquid-glass');
+    const syncActiveClass = () => {
+      document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg || isLiquidGlass());
+    };
     const resetColors = () => {
       root.style.removeProperty('--album-rgb-1');
       root.style.removeProperty('--album-rgb-2');
       root.style.removeProperty('--album-accent-rgb');
       this.albumColors = { c1: [255, 255, 255], c2: [200, 200, 215], accent: [255, 255, 255] };
+      this._hasValidAlbumColors = false;
       document.body.classList.remove('album-ambient-active');
     };
 
     if (!thumbUrl || thumbUrl.includes('cover-placeholder')) {
+      this._lastAmbientThumb = '';
       resetColors();
       return;
     }
 
-    if (this._lastAmbientThumb === thumbUrl) {
-      document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg);
+    if (this._lastAmbientThumb === thumbUrl && this._hasValidAlbumColors) {
+      syncActiveClass();
       return;
     }
     this._lastAmbientThumb = thumbUrl;
+    this._hasValidAlbumColors = false;
 
-    const srcUrl = thumbUrl.startsWith('http')
+    const proxyUrl = thumbUrl.startsWith('http')
       ? `${window.API_BASE || ''}/api/image-proxy?url=${encodeURIComponent(thumbUrl)}`
       : thumbUrl;
 
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        const size = 32;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(img, 0, 0, size, size);
-        const data = ctx.getImageData(0, 0, size, size).data;
+    const extractFromImage = (img) => {
+      const canvas = document.createElement('canvas');
+      const size = 32;
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, size, size);
+      const data = ctx.getImageData(0, 0, size, size).data;
 
-        const buckets = new Map();
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-          const a = data[i + 3];
-          if (a < 128) continue;
+      const buckets = new Map();
+      let totalR = 0, totalG = 0, totalB = 0, totalCount = 0;
 
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          const lum = (max + min) / 2;
-          if (lum < 22 || lum > 235) continue;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+        if (a < 128) continue;
 
-          const sat = max === min ? 0 : (max - min) / (lum > 127 ? (510 - max - min) : (max + min));
-          const qr = Math.round(r / 24) * 24;
-          const qg = Math.round(g / 24) * 24;
-          const qb = Math.round(b / 24) * 24;
-          const key = `${qr},${qg},${qb}`;
+        totalR += r;
+        totalG += g;
+        totalB += b;
+        totalCount += 1;
 
-          const weight = 1 + sat * 4.5;
-          const entry = buckets.get(key) || { r: 0, g: 0, b: 0, weight: 0, count: 0 };
-          entry.r += r;
-          entry.g += g;
-          entry.b += b;
-          entry.weight += weight;
-          entry.count += 1;
-          buckets.set(key, entry);
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const lum = (max + min) / 2;
+        if (lum < 14 || lum > 242) continue;
+
+        const sat = max === min ? 0 : (max - min) / (lum > 127 ? (510 - max - min) : (max + min));
+        const qr = Math.round(r / 24) * 24;
+        const qg = Math.round(g / 24) * 24;
+        const qb = Math.round(b / 24) * 24;
+        const key = `${qr},${qg},${qb}`;
+
+        const weight = 1 + sat * 4.5;
+        const entry = buckets.get(key) || { r: 0, g: 0, b: 0, weight: 0, count: 0 };
+        entry.r += r;
+        entry.g += g;
+        entry.b += b;
+        entry.weight += weight;
+        entry.count += 1;
+        buckets.set(key, entry);
+      }
+
+      if (totalCount === 0) {
+        resetColors();
+        return;
+      }
+
+      const clampColor = (entry) => {
+        let r = Math.round(entry.r / entry.count);
+        let g = Math.round(entry.g / entry.count);
+        let b = Math.round(entry.b / entry.count);
+        const maxC = Math.max(r, g, b);
+        if (maxC > 210) {
+          const scale = 210 / maxC;
+          r = Math.round(r * scale);
+          g = Math.round(g * scale);
+          b = Math.round(b * scale);
         }
+        return [r, g, b];
+      };
 
-        if (buckets.size === 0) {
-          resetColors();
-          return;
-        }
-
+      let c1, c2;
+      if (buckets.size > 0) {
         const sorted = Array.from(buckets.values()).sort((a, b) => b.weight - a.weight);
-        const clampColor = (entry) => {
-          let r = Math.round(entry.r / entry.count);
-          let g = Math.round(entry.g / entry.count);
-          let b = Math.round(entry.b / entry.count);
-          const maxC = Math.max(r, g, b);
-          if (maxC > 210) {
-            const scale = 210 / maxC;
-            r = Math.round(r * scale);
-            g = Math.round(g * scale);
-            b = Math.round(b * scale);
-          }
-          return [r, g, b];
-        };
-
-        const c1 = clampColor(sorted[0]);
-        let c2 = c1;
+        c1 = clampColor(sorted[0]);
+        c2 = c1;
         for (let i = 1; i < sorted.length; i++) {
           const cand = clampColor(sorted[i]);
           const dist = Math.abs(cand[0] - c1[0]) + Math.abs(cand[1] - c1[1]) + Math.abs(cand[2] - c1[2]);
@@ -951,31 +964,56 @@ class AudioPlayer {
         if (c2 === c1) {
           c2 = [Math.round(c1[0] * 0.55), Math.round(c1[1] * 0.55), Math.round(c1[2] * 0.55)];
         }
-
-        // Compute bright vivid accent color for engines (visualizer, sliders, progress, badges)
-        const boostAccent = (rgb) => {
-          const maxC = Math.max(rgb[0], rgb[1], rgb[2], 1);
-          const targetMax = 242;
-          const scale = maxC < 140 ? targetMax / maxC : Math.min(1.35, targetMax / maxC);
-          return [
-            Math.min(255, Math.round(rgb[0] * scale + 18)),
-            Math.min(255, Math.round(rgb[1] * scale + 18)),
-            Math.min(255, Math.round(rgb[2] * scale + 18))
-          ];
-        };
-        const accent = boostAccent(c1);
-
-        this.albumColors = { c1, c2, accent };
-        root.style.setProperty('--album-rgb-1', `${c1[0]}, ${c1[1]}, ${c1[2]}`);
-        root.style.setProperty('--album-rgb-2', `${c2[0]}, ${c2[1]}, ${c2[2]}`);
-        root.style.setProperty('--album-accent-rgb', `${accent[0]}, ${accent[1]}, ${accent[2]}`);
-        document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg);
-      } catch (err) {
-        resetColors();
+      } else {
+        // Fallback for very dark/bright/monochrome covers
+        c1 = clampColor({ r: totalR, g: totalG, b: totalB, count: totalCount });
+        c2 = [Math.round(c1[0] * 0.55), Math.round(c1[1] * 0.55), Math.round(c1[2] * 0.55)];
       }
+
+      const boostAccent = (rgb) => {
+        const maxC = Math.max(rgb[0], rgb[1], rgb[2], 1);
+        const targetMax = 242;
+        const scale = maxC < 140 ? targetMax / maxC : Math.min(1.35, targetMax / maxC);
+        return [
+          Math.min(255, Math.round(rgb[0] * scale + 18)),
+          Math.min(255, Math.round(rgb[1] * scale + 18)),
+          Math.min(255, Math.round(rgb[2] * scale + 18))
+        ];
+      };
+      const accent = boostAccent(c1);
+
+      this.albumColors = { c1, c2, accent };
+      this._hasValidAlbumColors = true;
+      root.style.setProperty('--album-rgb-1', `${c1[0]}, ${c1[1]}, ${c1[2]}`);
+      root.style.setProperty('--album-rgb-2', `${c2[0]}, ${c2[1]}, ${c2[2]}`);
+      root.style.setProperty('--album-accent-rgb', `${accent[0]}, ${accent[1]}, ${accent[2]}`);
+      syncActiveClass();
     };
-    img.onerror = () => resetColors();
-    img.src = srcUrl;
+
+    let triedDirect = false;
+    const loadImg = (url) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (this._lastAmbientThumb !== thumbUrl) return;
+        try {
+          extractFromImage(img);
+        } catch {
+          resetColors();
+        }
+      };
+      img.onerror = () => {
+        if (this._lastAmbientThumb !== thumbUrl) return;
+        if (!triedDirect && url !== thumbUrl && thumbUrl.startsWith('http')) {
+          triedDirect = true;
+          loadImg(thumbUrl);
+        } else {
+          resetColors();
+        }
+      };
+      img.src = url;
+    };
+    loadImg(proxyUrl);
   }
 
   // --- Native HTML5 Audio Event Listeners ---

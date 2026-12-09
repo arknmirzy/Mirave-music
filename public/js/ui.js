@@ -157,6 +157,10 @@ class UIManager {
       opt.classList.toggle('active', opt.dataset.themeOpt === target);
     });
 
+    if (window.player?.currentSong?.thumbnail) {
+      window.player.updateAmbientAlbumTheme(window.player.currentSong.thumbnail);
+    }
+
     if (save && window.library) {
       window.library.updateSettings({ theme: target });
     }
@@ -500,7 +504,7 @@ class UIManager {
       renameBtn.style.display = 'flex';
       renameBtn.onclick = () => {
         const currentPl = window.library.getPlaylist(pl.id);
-        const newName = prompt('Ubah nama playlist:', currentPl?.name || pl.name);
+        const newName = prompt(window.i18n?.tr ? window.i18n.tr('Ubah nama playlist:', 'Rename playlist:') : 'Ubah nama playlist:', currentPl?.name || pl.name);
         if (newName && newName.trim() && newName.trim() !== currentPl?.name) {
           if (window.library.renamePlaylist(pl.id, newName)) {
             if (title) title.textContent = newName.trim();
@@ -581,7 +585,7 @@ class UIManager {
     if (delBtn) {
       delBtn.style.display = 'flex';
       delBtn.onclick = () => {
-        if (confirm(`Hapus playlist "${pl.name}"?`)) {
+        if (confirm(window.i18n?.tr ? window.i18n.tr(`Hapus playlist "${pl.name}"?`, `Delete playlist "${pl.name}"?`) : `Hapus playlist "${pl.name}"?`)) {
           window.library.deletePlaylist(pl.id);
           this.updateSidebarPlaylists();
           this.switchView('library');
@@ -957,7 +961,7 @@ class UIManager {
         const defaultName = window.player?.currentSong
           ? `Mix ${window.player.currentSong.artist || window.player.currentSong.title}`.slice(0, 40)
           : `Antrean ${new Date().toLocaleDateString('id-ID')}`;
-        const name = prompt('Simpan antrean ini sebagai playlist baru:', defaultName);
+        const name = prompt(window.i18n?.tr ? window.i18n.tr('Simpan antrean ini sebagai playlist baru:', 'Save this queue as a new playlist:') : 'Simpan antrean ini sebagai playlist baru:', defaultName);
         if (name && name.trim()) {
           const pl = window.library.createPlaylist(name.trim());
           if (pl) {
@@ -1999,7 +2003,7 @@ class UIManager {
         this.showToast('Riwayat putar sudah kosong.');
         return;
       }
-      if (confirm('Bersihkan semua riwayat lagu yang baru diputar?')) {
+      if (confirm(window.i18n?.tr ? window.i18n.tr('Bersihkan semua riwayat lagu yang baru diputar?', 'Clear all recently played history?') : 'Bersihkan semua riwayat lagu yang baru diputar?')) {
         window.library.clearHistory();
         this.updateLibraryView();
         this.showToast('Riwayat putar dibersihkan.');
@@ -2515,7 +2519,7 @@ class UIManager {
 
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'success' ? 'toast-success' : type === 'error' ? 'toast-error' : ''}`;
-    toast.textContent = message;
+    toast.textContent = window.i18n?.translateText ? window.i18n.translateText(message) : message;
 
     container.appendChild(toast);
     setTimeout(() => {

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
+  <defs>
+    <linearGradient id="strokeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d4d4d8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Ultra-Minimalist Continuous 'M' Wave Monogram (Transparent Background) -->
+  <path d="M 33 78 L 33 45 C 33 39.5 39.8 38 42.6 42.6 L 60 70.5 L 77.4 42.6 C 80.2 38 87 39.5 87 45 L 87 78"
+        fill="none"
+        stroke="url(#strokeGrad)"
+        stroke-width="6.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+</svg>
