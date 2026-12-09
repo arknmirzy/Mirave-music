@@ -53,6 +53,7 @@ function isAllowedOrigin(origin) {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
     const h = u.hostname;
     if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+    if (h.endsWith('.vercel.app')) return true;
     if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
     const extra = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     return extra.includes(origin);
@@ -1670,31 +1671,33 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: 'Internal server error' });
 });
 
-// Start Server on all interfaces (0.0.0.0) so phone and PC can connect
-app.listen(PORT, '0.0.0.0', () => {
-  const localIp = getLocalNetworkIp();
-  console.log(`\n======================================================`);
-  console.log(`  MIRAVE - MODERN AD-FREE MUSIC (MOBILE & PC)         `);
-  console.log(`======================================================`);
-  console.log(`  Desktop (PC):  http://localhost:${PORT}`);
-  console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
-  console.log(`======================================================\n`);
+// Start Server on all interfaces (0.0.0.0) when running standalone (skip on Vercel Serverless)
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    const localIp = getLocalNetworkIp();
+    console.log(`\n======================================================`);
+    console.log(`  MIRAVE - MODERN AD-FREE MUSIC (MOBILE & PC)         `);
+    console.log(`======================================================`);
+    console.log(`  Desktop (PC):  http://localhost:${PORT}`);
+    console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
+    console.log(`======================================================\n`);
 
-  // Buka browser secara otomatis hanya di lingkungan desktop lokal
-  const isHeadless = Boolean(
-    process.env.RENDER ||
-    process.env.RAILWAY_ENVIRONMENT ||
-    process.env.KOYEB_APP_NAME ||
-    process.env.NO_OPEN ||
-    (process.env.PREFIX || '').includes('com.termux')
-  );
-  if (!isHeadless) {
-    const url = `http://localhost:${PORT}`;
-    const opener = process.platform === 'win32'
-      ? `start "" "${url}"`
-      : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
-    exec(opener, () => {});
-  }
-});
+    // Buka browser secara otomatis hanya di lingkungan desktop lokal
+    const isHeadless = Boolean(
+      process.env.RENDER ||
+      process.env.RAILWAY_ENVIRONMENT ||
+      process.env.KOYEB_APP_NAME ||
+      process.env.NO_OPEN ||
+      (process.env.PREFIX || '').includes('com.termux')
+    );
+    if (!isHeadless) {
+      const url = `http://localhost:${PORT}`;
+      const opener = process.platform === 'win32'
+        ? `start "" "${url}"`
+        : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
+      exec(opener, () => {});
+    }
+  });
+}
 
 export default app;

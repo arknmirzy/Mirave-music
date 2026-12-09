@@ -7,7 +7,7 @@
 (function initApiBase() {
   const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
   const saved = (localStorage.getItem('mirave_api_base') || '').trim().replace(/\/+$/, '');
-  const defaultCloudUrl = 'https://mirave-music.onrender.com';
+  const defaultCloudUrl = 'https://mirave-music.vercel.app';
   if (saved) {
     window.API_BASE = saved;
   } else if (isCapacitor || (window.location.hostname === 'localhost' && window.location.port === '')) {
