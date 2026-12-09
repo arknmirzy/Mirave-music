@@ -8,7 +8,10 @@ class PWAInstaller {
   constructor() {
     this.deferredPrompt = null;
     this.isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+    this.isAndroid = /android/i.test(navigator.userAgent);
+    this.isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
     this.isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    this.apkDownloadUrl = 'https://github.com/arknmirzy/Mirave-music/releases/latest/download/Mirave-Music.apk';
     this.wakeLock = null;
 
     this.cacheDOMElements();
@@ -127,6 +130,23 @@ class PWAInstaller {
   }
 
   async triggerInstallFlow() {
+    if (this.isAndroid && !this.isCapacitor) {
+      // Direct Android APK installer download
+      const a = document.createElement('a');
+      a.href = this.apkDownloadUrl;
+      a.download = 'Mirave-Music.apk';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (this.mobileBanner) this.mobileBanner.style.display = 'none';
+      sessionStorage.setItem('aura_pwa_dismissed', 'true');
+      if (window.ui) {
+        window.ui.showToast('Mengunduh Mirave-Music.apk... Buka file setelah selesai untuk langsung menginstal!', 'info');
+      }
+      return;
+    }
+
     if (this.deferredPrompt) {
       // Android / Chromium native install prompt
       this.deferredPrompt.prompt();
@@ -157,7 +177,7 @@ class PWAInstaller {
   }
 
   checkStandaloneState() {
-    if (this.isStandalone) {
+    if (this.isStandalone || this.isCapacitor) {
       document.body.classList.add('pwa-standalone');
       if (this.topbarInstallBtn) {
         this.topbarInstallBtn.style.display = 'none';
@@ -165,8 +185,8 @@ class PWAInstaller {
       if (this.mobileBanner) {
         this.mobileBanner.style.display = 'none';
       }
-    } else if (this.isIOS) {
-      // On iOS Safari, display the install button so user can open instructions anytime
+    } else if (this.isIOS || this.isAndroid) {
+      // On iOS Safari or Android browser, display install button & banner to install app/APK
       if (this.topbarInstallBtn) {
         this.topbarInstallBtn.style.display = 'inline-flex';
       }
