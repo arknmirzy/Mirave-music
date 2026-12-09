@@ -1939,7 +1939,7 @@ class AudioPlayer {
     const defaultCover = 'icons/icon-512.png?v=4.6.0';
     const rawThumb = song.thumbnail || defaultCover;
     const thumbUrl = /^https:\/\//i.test(rawThumb)
-      ? `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(rawThumb)}`
+      ? `${window.API_BASE || window.location.origin}/api/image-proxy?url=${encodeURIComponent(rawThumb)}`
       : rawThumb;
 
     navigator.mediaSession.metadata = new MediaMetadata({

@@ -1,0 +1,11 @@
+{
+  "appId": "com.mirave.music",
+  "appName": "Mirave Music",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

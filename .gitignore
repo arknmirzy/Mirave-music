@@ -4,5 +4,8 @@ node_modules/
 *.pem
 *.key
 *.log
+*.apk
+android/.gradle/
+android/app/build/
 .DS_Store
 Thumbs.db

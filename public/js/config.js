@@ -1,0 +1,18 @@
+/**
+ * Mirave Music — Mobile / Cloud Backend Configuration
+ * In browser/localhost mode, window.API_BASE stays '' (same-origin).
+ * Inside the Android Capacitor APK, it connects to your deployed cloud server (e.g. Render)
+ * or a custom server URL saved in localStorage ('mirave_api_base').
+ */
+(function initApiBase() {
+  const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
+  const saved = (localStorage.getItem('mirave_api_base') || '').trim().replace(/\/+$/, '');
+  const defaultCloudUrl = 'https://mirave-music.onrender.com';
+  if (saved) {
+    window.API_BASE = saved;
+  } else if (isCapacitor || window.location.hostname === 'localhost' && window.location.port === '') {
+    window.API_BASE = defaultCloudUrl;
+  } else {
+    window.API_BASE = '';
+  }
+})();
