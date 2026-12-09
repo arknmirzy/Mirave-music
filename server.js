@@ -186,7 +186,7 @@ async function getSoundCloudClientId(forceRefresh = false) {
   throw new Error('Could not extract SoundCloud client_id');
 }
 
-async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
+async function resolveSoundCloudStreamInfo(scId, forceRefresh = false, allowSnipped = true) {
   const now = Date.now();
   let cached = !forceRefresh ? streamUrlCache.get(scId) : null;
   if (cached && cached.expiresAt >= now) return cached;
@@ -210,10 +210,10 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   const track = await trackRes.json();
   const transcodings = track?.media?.transcodings || [];
   const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
-    || transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
+    || (allowSnipped ? transcodings.find(t => t?.format?.protocol === 'progressive' && t.url) : null);
   const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
   const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
-  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url && !t.snipped) || transcodings.find(t => t?.url);
+  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url && !t.snipped) || (allowSnipped ? transcodings.find(t => t?.url) : null);
   if (!chosen) return null;
 
   const sep = chosen.url.includes('?') ? '&' : '?';
@@ -291,11 +291,23 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
     const fullBuffer = Buffer.concat(chunks);
     if (fullBuffer.length === 0) return null;
 
+    // Sniff actual container bytes so MP3 streams are never mislabeled as audio/mp4
+    let detectedMime = mimeType || 'audio/mp4';
+    if (fullBuffer.length >= 8 && fullBuffer.subarray(4, 8).toString('ascii') === 'ftyp') {
+      detectedMime = 'audio/mp4';
+    } else if (
+      (fullBuffer.length >= 3 && fullBuffer.subarray(0, 3).toString('ascii') === 'ID3') ||
+      (fullBuffer.length >= 2 && fullBuffer[0] === 0xFF && (fullBuffer[1] & 0xE0) === 0xE0) ||
+      fullBuffer.subarray(0, 128).toString('latin1').includes('Info')
+    ) {
+      detectedMime = 'audio/mpeg';
+    }
+
     if (hlsAudioCache.size >= 15) {
       const oldestKey = hlsAudioCache.keys().next().value;
       if (oldestKey) hlsAudioCache.delete(oldestKey);
     }
-    const entry = { buffer: fullBuffer, mimeType: mimeType || 'audio/mp4', expiresAt: Date.now() + (15 * 60 * 1000) };
+    const entry = { buffer: fullBuffer, mimeType: detectedMime, expiresAt: Date.now() + (15 * 60 * 1000) };
     hlsAudioCache.set(scId, entry);
     return entry;
   })().finally(() => {
@@ -403,11 +415,11 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     if (!query) return null;
     const scHits = await searchSoundCloud(query);
     if (!scHits.length) return null;
-    for (const hit of scHits.slice(0, 3)) {
-      const resolved = await resolveSoundCloudStreamInfo(hit.id, false);
+    for (const hit of scHits.slice(0, 4)) {
+      const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (resolved) return resolved;
     }
-    return null;
+    return await resolveSoundCloudStreamInfo(scHits[0].id, false, true);
   } catch {
     return null;
   }
@@ -506,6 +518,7 @@ app.get('/api/stream', async (req, res) => {
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
   try {
     let cached = await resolveAudioStreamInfo(videoId, false, quality, hint);
