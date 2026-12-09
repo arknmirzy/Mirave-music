@@ -169,20 +169,20 @@ async function getSoundCloudClientId(forceRefresh = false) {
   if (!homeRes.ok) throw new Error('Failed to load SoundCloud homepage');
   const html = await homeRes.text();
   const scriptMatches = [...html.matchAll(/src="(https:\/\/a-v2\.sndcdn\.com\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
-  // Check last few bundle scripts where client_id is usually defined
+  // Check last few bundle scripts in parallel where client_id is usually defined
   const candidates = scriptMatches.slice(-4).reverse();
-  for (const scriptUrl of candidates) {
-    try {
-      const jsRes = await fetch(scriptUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(8000) });
-      if (!jsRes.ok) continue;
+  try {
+    const foundId = await Promise.any(candidates.map(async (scriptUrl) => {
+      const jsRes = await fetch(scriptUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(4000) });
+      if (!jsRes.ok) throw new Error(`HTTP ${jsRes.status}`);
       const jsText = await jsRes.text();
       const match = jsText.match(/client_id\s*:\s*"([a-zA-Z0-9]{20,40})"/) || jsText.match(/client_id=([a-zA-Z0-9]{20,40})/);
-      if (match && match[1]) {
-        scClientIdCache = { id: match[1], expiresAt: now + (6 * 60 * 60 * 1000) };
-        return match[1];
-      }
-    } catch {}
-  }
+      if (!match || !match[1]) throw new Error('No client_id');
+      return match[1];
+    }));
+    scClientIdCache = { id: foundId, expiresAt: now + (6 * 60 * 60 * 1000) };
+    return foundId;
+  } catch {}
   throw new Error('Could not extract SoundCloud client_id');
 }
 
@@ -211,9 +211,9 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   const transcodings = track?.media?.transcodings || [];
   const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
     || transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
-  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
   const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
-  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url);
+  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
+  const chosen = progressive || hlsMp3 || hlsMp4 || transcodings.find(t => t?.url && !t.snipped) || transcodings.find(t => t?.url);
   if (!chosen) return null;
 
   const sep = chosen.url.includes('?') ? '&' : '?';
@@ -393,22 +393,34 @@ async function resolveViaPiped(videoId) {
   }
 }
 
+function cleanMusicQuery(raw = '') {
+  return String(raw)
+    .replace(/[\(\[]\s*(official\s*(music\s*)?video|official\s*audio|lyric\s*video|lyrics|visualizer|hd|4k|mv|live|audio)\s*[\)\]]/gi, '')
+    .replace(/\|.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function resolveViaSoundCloudFallback(videoId, hint = {}) {
   try {
-    let query = `${hint.artist || ''} ${hint.title || ''}`.trim();
+    let query = cleanMusicQuery(`${hint.artist || ''} ${hint.title || ''}`);
     if (!query) {
       const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`, {
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(3000),
       });
       if (oe.ok) {
         const meta = await oe.json();
-        query = `${meta.title || ''} ${meta.author_name || ''}`.trim();
+        query = cleanMusicQuery(`${meta.title || ''} ${meta.author_name || ''}`);
       }
     }
     if (!query) return null;
     const scHits = await searchSoundCloud(query);
     if (!scHits.length) return null;
-    return await resolveSoundCloudStreamInfo(scHits[0].id, false);
+    for (const hit of scHits.slice(0, 3)) {
+      const resolved = await resolveSoundCloudStreamInfo(hit.id, false);
+      if (resolved) return resolved;
+    }
+    return null;
   } catch {
     return null;
   }
