@@ -47,6 +47,7 @@ app.use((req, res, next) => {
 // Strict Origin / CORS & CSRF protection
 function isAllowedOrigin(origin) {
   if (!origin) return true;
+  if (origin === 'capacitor://localhost' || origin === 'ionic://localhost') return true;
   try {
     const u = new URL(origin);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
