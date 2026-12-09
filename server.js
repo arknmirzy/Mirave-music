@@ -12,7 +12,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = parseInt(process.env.PORT, 10) || 3000;
 const ytdlClient = new Ytdl();
 
 // In-memory bounded caches for maximum speed and 0 lag
@@ -1729,6 +1729,7 @@ app.get('/api/image-proxy', async (req, res) => {
     }
     res.setHeader('Content-Type', contentType);
     res.setHeader('Content-Security-Policy', "default-src 'none'");
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.send(buf);

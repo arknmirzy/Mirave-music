@@ -277,14 +277,88 @@
     'Terjadi kesalahan saat mencari lagu.': 'An error occurred while searching.',
     'Playlist ini masih kosong. Cari lagu atau impor audio lokal untuk memutarnya di sini!': 'This playlist is empty. Search for songs or import local audio to play here!',
     'Belum ada lagu yang disukai. Klik ikon hati pada lagu untuk menambahkannya ke sini!': 'No liked songs yet. Click the heart icon on any song to add it here!',
-    'Belum ada lagu offline. Klik tombol unduh pada lagu mana saja atau impor file FLAC/MP3/WAV dari perangkat Anda.': 'No offline songs yet. Click the download icon on any track or import FLAC/MP3/WAV files from your device.'
+    'Belum ada lagu offline. Klik tombol unduh pada lagu mana saja atau impor file FLAC/MP3/WAV dari perangkat Anda.': 'No offline songs yet. Click the download icon on any track or import FLAC/MP3/WAV files from your device.',
+    'Memuat lagu...': 'Loading tracks...',
+    'Gagal memuat lagu kategori.': 'Failed to load category tracks.',
+    'Gagal memuat rekomendasi musik. Periksa koneksi internet Anda.': 'Failed to load music recommendations. Check your internet connection.',
+    'Daftar lagu masih kosong.': 'Track list is empty.',
+    'Koleksi seluruh lagu favorit Anda yang tersimpan di perangkat ini.': 'Collection of all your favorite tracks stored on this device.',
+    'Artis Tidak Diketahui': 'Unknown Artist',
+    'Meracik antrean lagu serupa...': 'Building similar tracks queue...',
+    'Gagal memuat QR': 'Failed to load QR',
+    'Terjadi kesalahan saat mencari lagu.': 'An error occurred while searching for songs.',
+    'Belum ada lagu ditemukan untuk kategori ini.': 'No tracks found for this category.',
+    'Berhenti setelah lagu ini selesai': 'Stop after this song finishes',
+    'YouTube Music (Lagu & Album)': 'YouTube Music (Songs & Albums)',
+    'Buka menu browser (Titik 3) lalu pilih': 'Open browser menu (⋮) and select',
+    'Beranda diperbarui dengan lagu trending terbaru!': 'Home refreshed with the latest trending tracks!',
+    'Ditambahkan ke Lagu yang Disukai': 'Added to Liked Songs',
+    'Dihapus dari Lagu yang Disukai': 'Removed from Liked Songs',
+    'Memuat ulang audio...': 'Reloading audio...',
+    'Gagal memutar audio. Memutar lagu berikutnya...': 'Failed to play audio. Playing next track...',
+    'Gagal memutar audio. Coba lagu lain.': 'Failed to play audio. Try another track.',
+    'Waktu tidur aktif: musik berhenti setelah lagu selesai.': 'Sleep timer active: music will stop after this track.',
+    'Lagu ini sedang diputar.': 'This song is already playing.',
+    'Ulangi: Mati': 'Repeat: Off',
+    'Ulangi: Semua Antrean': 'Repeat: All Queue',
+    'Ulangi: 1 Lagu (Loop)': 'Repeat: 1 Song (Loop)',
+    'Loop semua antrean aktif': 'Repeat all queue enabled',
+    'Loop 1 lagu aktif': 'Repeat 1 song enabled',
+    'Acak lagu (Shuffle) aktif': 'Shuffle enabled',
+    'Acak lagu dimatikan': 'Shuffle disabled',
+    'Pengatur waktu tidur dinonaktifkan.': 'Sleep timer turned off.',
+    'Musik akan berhenti setelah lagu ini selesai.': 'Music will stop after this song finishes.',
+    'Info lagu disalin ke clipboard!': 'Track info copied to clipboard!',
+    'Mirave berhasil dipasang di layar utama perangkat Anda!': 'Mirave has been installed on your home screen!',
+    'Koneksi internet terhubung kembali.': 'Internet connection restored.',
+    'Koneksi terputus. Mode offline aktif.': 'Connection lost. Offline mode active.',
+    'Memasang Mirave di perangkat Anda...': 'Installing Mirave on your device...',
+    'Tema Default aktif.': 'Default theme active.',
+    'Tema True OLED aktif!': 'True OLED theme active!',
+    'Tema Liquid Glass aktif!': 'Liquid Glass theme active!',
+    'Tema Material You aktif!': 'Material You theme active!',
+    'Tema Komik Pop-Art aktif!': 'Comic Pop-Art theme active!',
+    'Tema Custom Wallpaper aktif!': 'Custom Wallpaper theme active!',
+    'Tema diperbarui.': 'Theme updated.',
+    'Foto playlist berhasil diperbarui!': 'Playlist cover updated!',
+    'Gagal memproses gambar.': 'Failed to process image.',
+    'Putar lagu terlebih dahulu untuk meracik antrean.': 'Play a song first to build the queue.',
+    'Antrean radio diracik ulang!': 'Radio queue refreshed!',
+    'Urutan antrean diperbarui!': 'Queue order updated!',
+    'Antrean masih kosong.': 'Queue is empty.',
+    'Antrean dibersihkan.': 'Queue cleared.',
+    'Putar lagu terlebih dahulu.': 'Play a song first.',
+    'Belum ada lagu offline yang tersimpan.': 'No offline songs saved yet.',
+    'Masukkan link playlist Spotify atau YouTube terlebih dahulu.': 'Please enter a Spotify or YouTube playlist link first.',
+    'Mengambil daftar lagu & mencocokkan stream...': 'Fetching track list & matching streams...',
+    'Gagal mengimpor playlist.': 'Failed to import playlist.',
+    'Playlist Impor': 'Imported Playlist',
+    'Riwayat putar sudah kosong.': 'Playback history is already empty.',
+    'Riwayat putar dibersihkan.': 'Playback history cleared.',
+    'Semua efek suara direset ke Normal.': 'All sound effects reset to Normal.',
+    'All sound effects reset to Normal.': 'All sound effects reset to Normal.',
+    'Cadangan playlist berhasil diekspor!': 'Playlist backup exported!',
+    'Lihat halaman artis': 'View artist page',
+    'Tempel link playlist publik dari': 'Paste a public playlist link from',
+    'atau': 'or',
+    'Masukkan link playlist Spotify atau YouTube.': 'Please enter a Spotify or YouTube playlist link.',
+    'Ketik judul di kolom atas untuk mulai mendengarkan secara instan (tekan': 'Type a title in the search bar above to listen instantly (press',
+    'Gulir menu ke bawah lalu pilih': 'Scroll down the menu and select',
+    '"Tambahkan ke Layar Utama" (Add to Home Screen)': '"Add to Home Screen"',
+    'Ketuk': 'Tap',
+    '"Tambah"': '"Add"',
+    'di pojok kanan atas. Buka Mirave dari homescreen HP Anda!': 'in the top-right corner. Open Mirave from your phone home screen!'
   };
 
   const PLACEHOLDER_EN = {
     'Cari lagu di daftar ini...': 'Search songs in this list...',
     'Nama playlist...': 'Playlist name...',
     'https://open.spotify.com/playlist/...': 'https://open.spotify.com/playlist/...',
-    'Tempel URL gambar atau video (.mp4/.webm)...': 'Paste image or video (.mp4/.webm) URL...'
+    'https://open.spotify.com/playlist/... atau https://youtube.com/playlist?list=...': 'https://open.spotify.com/playlist/... or https://youtube.com/playlist?list=...',
+    'Nama playlist (opsional, otomatis jika kosong)': 'Playlist name (optional, auto if empty)',
+    'Misal: Lagu Santai Malam, Kerja Fokus...': 'e.g. Late Night Chill, Deep Focus...',
+    'Tempel URL gambar atau video (.mp4/.webm)...': 'Paste image or video (.mp4/.webm) URL...',
+    'Atau tempel URL gambar / video (.mp4 / .gif / .jpg)...': 'Or paste image / video (.mp4 / .gif / .jpg) URL...'
   };
 
   const TITLE_EN = {
@@ -355,7 +429,12 @@
     'Putar': 'Play',
     'Sukai lagu': 'Like song',
     'Putar Playlist': 'Play Playlist',
-    'Klik untuk tampilan Fullscreen Apple Music': 'Click for Apple Music Fullscreen view'
+    'Klik untuk tampilan Fullscreen Apple Music': 'Click for Apple Music Fullscreen view',
+    'Hapus dari riwayat': 'Remove from history',
+    'Hapus dari antrean': 'Remove from queue',
+    'YouTube Music (Official Releases & Album Tracks)': 'YouTube Music (Official Releases & Album Tracks)',
+    'YouTube Standard (Covers, Live & Remixes)': 'YouTube Standard (Covers, Live & Remixes)',
+    'SoundCloud (Indie, DJ & Remix)': 'SoundCloud (Indie, DJ & Remix)'
   };
 
   function getLang() {
@@ -379,6 +458,97 @@
     }
   }
 
+  function translateDynamicEn(trimmed) {
+    if (EXACT_EN[trimmed]) return EXACT_EN[trimmed];
+    if (/^Mix Personal • \d+ lagu$/.test(trimmed)) {
+      return trimmed.replace(/^Mix Personal • (\d+) lagu$/, 'Personal Mix • $1 songs');
+    }
+    if (/^\d+ lagu tersimpan$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) lagu tersimpan$/, '$1 saved songs');
+    }
+    if (/^\d+ lagu • [\d.]+ MB$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) lagu • ([\d.]+ MB)$/, '$1 songs • $2');
+    }
+    if (/^\d+ lagu$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) lagu$/, '$1 songs');
+    }
+    if (/^\d+x diputar$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+)x diputar$/, '$1 plays');
+    }
+    if (/^Sisa waktu: /.test(trimmed)) {
+      return trimmed.replace(/^Sisa waktu: /, 'Time left: ');
+    }
+    if (/^Putar semua di /.test(trimmed)) {
+      return trimmed.replace(/^Putar semua di /, 'Play all in ');
+    }
+    if (/^Lihat artis: /.test(trimmed)) {
+      return trimmed.replace(/^Lihat artis: /, 'View artist: ');
+    }
+    if (/^Tersimpan di perangkat \((.+)\) • Bisa diputar tanpa internet dan ditambahkan ke playlist\.$/.test(trimmed)) {
+      return trimmed.replace(/^Tersimpan di perangkat \((.+)\) • Bisa diputar tanpa internet dan ditambahkan ke playlist\.$/, 'Stored on device ($1) • Available offline and can be added to playlists.');
+    }
+    if (/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/.test(trimmed)) {
+      return trimmed.replace(/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/, 'Playing offline from device storage ($1).');
+    }
+    if (/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/.test(trimmed)) {
+      return trimmed.replace(/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/, 'Audio $1 • Streaming directly from $2 ad-free.');
+    }
+    if (/^Tidak ada hasil ditemukan untuk "(.+)"\. Coba kata kunci lain atau ganti search engine\.$/.test(trimmed)) {
+      return trimmed.replace(/^Tidak ada hasil ditemukan untuk "(.+)"\. Coba kata kunci lain atau ganti search engine\.$/, 'No results found for "$1". Try another keyword or switch search engine.');
+    }
+    if (/^Tidak ada lagu yang cocok dengan filter "(.+)"\.$/.test(trimmed)) {
+      return trimmed.replace(/^Tidak ada lagu yang cocok dengan filter "(.+)"\.$/, 'No tracks match the filter "$1".');
+    }
+    if (/^Dibuat pada /.test(trimmed)) {
+      return trimmed.replace(/^Dibuat pada /, 'Created on ');
+    }
+    if (/^Musik akan berhenti dalam (\d+) menit\. Mode tidur aktif\.$/.test(trimmed)) {
+      return trimmed.replace(/^Musik akan berhenti dalam (\d+) menit\. Mode tidur aktif\.$/, 'Music will stop in $1 minutes. Sleep timer active.');
+    }
+    if (/^Mode Suara: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Mode Suara: (.+)$/, 'Sound Mode: $1');
+    }
+    if (/^Efek Suara: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Efek Suara: (.+)$/, 'Sound FX: $1');
+    }
+    if (/^Menyimpan (\d+) lagu ke mode offline\.\.\.$/.test(trimmed)) {
+      return trimmed.replace(/^Menyimpan (\d+) lagu ke mode offline\.\.\.$/, 'Saving $1 tracks for offline mode...');
+    }
+    if (/^Selesai: (\d+) lagu siap diputar offline(.*)$/.test(trimmed)) {
+      return trimmed.replace(/^Selesai: (\d+) lagu siap diputar offline(.*)$/, 'Done: $1 tracks ready offline$2');
+    }
+    if (/^(\d+) file audio lokal disimpan untuk putar offline!$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) file audio lokal disimpan untuk putar offline!$/, '$1 local audio files saved for offline playback!');
+    }
+    if (/^(\d+) audio lokal \(FLAC\/MP3\/WAV\) disimpan ke Lagu Offline!$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) audio lokal \(FLAC\/MP3\/WAV\) disimpan ke Lagu Offline!$/, '$1 local audio files (FLAC/MP3/WAV) saved to Offline Songs!');
+    }
+    if (/^Antrean \((\d+) lagu\) disimpan ke (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Antrean \((\d+) lagu\) disimpan ke (.+)$/, 'Queue ($1 tracks) saved to $2');
+    }
+    if (/^Berhasil mengimpor (\d+) lagu ke (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Berhasil mengimpor (\d+) lagu ke (.+)$/, 'Successfully imported $1 tracks to $2');
+    }
+    if (/^(.+) berhasil dibuat!$/.test(trimmed)) {
+      return trimmed.replace(/^(.+) berhasil dibuat!$/, '$1 created!');
+    }
+    if (/^(\d+) file audio lokal ditambahkan ke "(.+)"\.$/.test(trimmed)) {
+      return trimmed.replace(/^(\d+) file audio lokal ditambahkan ke "(.+)"\.$/, '$1 local audio files added to "$2".');
+    }
+    if (/^Backup berhasil dipulihkan(.*)$/.test(trimmed)) {
+      return trimmed.replace(/^Backup berhasil dipulihkan(.*)$/, 'Backup restored$1');
+    }
+    return trimmed;
+  }
+
+  function translateText(str) {
+    if (typeof str !== 'string') return str;
+    if (getLang() !== 'en') return str;
+    return translateDynamicEn(str.trim());
+  }
+
+  let isApplying = false;
+
   function walkAndTranslateTextNodes(root, code) {
     if (!root) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
@@ -388,7 +558,7 @@
       if (!parent || parent.tagName === 'SCRIPT' || parent.tagName === 'STYLE') continue;
       if (parent.hasAttribute('data-i18n')) continue;
 
-      if (node._miraveOrig === undefined) {
+      if (node._miraveOrig === undefined || (node._miraveLastSet !== undefined && node.nodeValue !== node._miraveLastSet)) {
         node._miraveOrig = node.nodeValue;
       }
       const orig = node._miraveOrig;
@@ -396,73 +566,93 @@
       if (!trimmed) continue;
 
       if (code === 'en') {
-        if (EXACT_EN[trimmed]) {
-          node.nodeValue = orig.replace(trimmed, EXACT_EN[trimmed]);
+        const translated = translateDynamicEn(trimmed);
+        if (translated !== trimmed) {
+          const nextVal = orig.replace(trimmed, translated);
+          if (node.nodeValue !== nextVal) {
+            node.nodeValue = nextVal;
+          }
+          node._miraveLastSet = nextVal;
         } else {
-          let translated = trimmed;
-          if (/^Mix Personal • \d+ lagu$/.test(trimmed)) {
-            translated = trimmed.replace(/^Mix Personal • (\d+) lagu$/, 'Personal Mix • $1 songs');
-          } else if (/^\d+ lagu • [\d.]+ MB$/.test(trimmed)) {
-            translated = trimmed.replace(/^(\d+) lagu • ([\d.]+ MB)$/, '$1 songs • $2');
-          } else if (/^\d+ lagu$/.test(trimmed)) {
-            translated = trimmed.replace(/^(\d+) lagu$/, '$1 songs');
-          } else if (/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/.test(trimmed)) {
-            translated = trimmed.replace(/^Diputar offline dari penyimpanan perangkat \((.+)\)\.$/, 'Playing offline from device storage ($1).');
-          } else if (/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/.test(trimmed)) {
-            translated = trimmed.replace(/^Audio (.+) • Streaming langsung dari (.+) tanpa iklan\.$/, 'Audio $1 • Streaming directly from $2 ad-free.');
-          } else if (/^Dibuat pada /.test(trimmed)) {
-            translated = trimmed.replace(/^Dibuat pada /, 'Created on ');
-          }
-          if (translated !== trimmed) {
-            node.nodeValue = orig.replace(trimmed, translated);
-          }
+          node._miraveLastSet = node.nodeValue;
         }
       } else {
-        node.nodeValue = orig;
+        if (node.nodeValue !== orig) {
+          node.nodeValue = orig;
+        }
+        node._miraveLastSet = orig;
       }
     }
   }
 
   function applyLanguage(lang = getLang()) {
-    const code = lang === 'en' ? 'en' : 'id';
-    document.documentElement.lang = code;
+    if (isApplying) return;
+    isApplying = true;
+    try {
+      const code = lang === 'en' ? 'en' : 'id';
+      document.documentElement.lang = code;
 
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.dataset.i18n;
-      if (DICT[code][key]) el.textContent = DICT[code][key];
-    });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
-      const key = el.dataset.i18nPlaceholder;
-      if (DICT[code][key]) el.placeholder = DICT[code][key];
-    });
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.dataset.i18n;
+        if (DICT[code][key]) el.textContent = DICT[code][key];
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.dataset.i18nPlaceholder;
+        if (DICT[code][key]) el.placeholder = DICT[code][key];
+      });
 
-    document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
-      if (el.hasAttribute('data-i18n-placeholder')) return;
-      if (el.dataset.i18nOrigPh === undefined) {
-        el.dataset.i18nOrigPh = el.placeholder;
+      document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
+        if (el.hasAttribute('data-i18n-placeholder')) return;
+        if (el.dataset.i18nOrigPh === undefined) {
+          el.dataset.i18nOrigPh = el.placeholder;
+        }
+        const origPh = el.dataset.i18nOrigPh;
+        el.placeholder = (code === 'en' && PLACEHOLDER_EN[origPh]) ? PLACEHOLDER_EN[origPh] : origPh;
+      });
+
+      document.querySelectorAll('[title]').forEach((el) => {
+        if (el.id === 'btn-lang-toggle') return;
+        if (el.dataset.i18nOrigTitle === undefined) {
+          el.dataset.i18nOrigTitle = el.getAttribute('title') || '';
+        }
+        const origTitle = el.dataset.i18nOrigTitle;
+        if (!origTitle) return;
+        el.setAttribute('title', (code === 'en' && TITLE_EN[origTitle]) ? TITLE_EN[origTitle] : origTitle);
+      });
+
+      walkAndTranslateTextNodes(document.getElementById('app') || document.body, code);
+      applyGreeting(code);
+
+      const langBtn = document.getElementById('btn-lang-toggle');
+      if (langBtn) {
+        langBtn.textContent = code.toUpperCase();
+        langBtn.title = code === 'id' ? 'Ganti Bahasa (ID / EN)' : 'Switch Language (EN / ID)';
       }
-      const origPh = el.dataset.i18nOrigPh;
-      el.placeholder = (code === 'en' && PLACEHOLDER_EN[origPh]) ? PLACEHOLDER_EN[origPh] : origPh;
-    });
-
-    document.querySelectorAll('[title]').forEach((el) => {
-      if (el.id === 'btn-lang-toggle') return;
-      if (el.dataset.i18nOrigTitle === undefined) {
-        el.dataset.i18nOrigTitle = el.getAttribute('title') || '';
-      }
-      const origTitle = el.dataset.i18nOrigTitle;
-      if (!origTitle) return;
-      el.setAttribute('title', (code === 'en' && TITLE_EN[origTitle]) ? TITLE_EN[origTitle] : origTitle);
-    });
-
-    walkAndTranslateTextNodes(document.getElementById('app'), code);
-    applyGreeting(code);
-
-    const langBtn = document.getElementById('btn-lang-toggle');
-    if (langBtn) {
-      langBtn.textContent = code.toUpperCase();
-      langBtn.title = code === 'id' ? 'Ganti Bahasa (ID / EN)' : 'Switch Language (EN / ID)';
+    } finally {
+      isApplying = false;
     }
+  }
+
+  // Automatically translate dynamically added/updated DOM nodes when in English
+  let observerTimer = null;
+  function startObserver() {
+    const target = document.getElementById('app') || document.body;
+    if (!target || window.__miraveI18nObserver) return;
+    const obs = new MutationObserver(() => {
+      if (isApplying || getLang() !== 'en') return;
+      clearTimeout(observerTimer);
+      observerTimer = setTimeout(() => {
+        if (getLang() === 'en') applyLanguage('en');
+      }, 24);
+    });
+    obs.observe(target, { childList: true, subtree: true, characterData: true });
+    window.__miraveI18nObserver = obs;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserver);
+  } else {
+    startObserver();
   }
 
   function setLang(lang) {
@@ -478,5 +668,5 @@
     return getLang() === 'en' ? enText : idText;
   }
 
-  window.i18n = { t, tr, getLang, setLang, applyLanguage };
+  window.i18n = { t, tr, translateText, getLang, setLang, applyLanguage };
 })();
