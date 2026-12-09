@@ -211,9 +211,9 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
   const transcodings = track?.media?.transcodings || [];
   const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
     || transcodings.find(t => t?.format?.protocol === 'progressive' && t.url);
-  const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
   const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
-  const chosen = progressive || hlsMp3 || hlsMp4 || transcodings.find(t => t?.url && !t.snipped) || transcodings.find(t => t?.url);
+  const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
+  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url && !t.snipped) || transcodings.find(t => t?.url);
   if (!chosen) return null;
 
   const sep = chosen.url.includes('?') ? '&' : '?';
@@ -325,16 +325,12 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
   }
 
   res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=1800');
-  const maxVercelChunk = 2 * 1024 * 1024; // Stay well under Vercel 4.5MB serverless payload limit
   const range = req.headers.range;
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);
     if (m) {
       const start = m[1] ? parseInt(m[1], 10) : 0;
-      let end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
-      if (process.env.VERCEL === '1' && (end - start + 1) > maxVercelChunk) {
-        end = start + maxVercelChunk - 1;
-      }
+      const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
       if (start >= total || start > end) {
         res.setHeader('Content-Range', `bytes */${total}`);
         return res.status(416).end();
@@ -345,15 +341,6 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
       res.setHeader('Content-Length', chunk.length);
       return res.send(chunk);
     }
-  }
-
-  if (process.env.VERCEL === '1' && total > maxVercelChunk) {
-    const end = maxVercelChunk - 1;
-    const chunk = entry.buffer.subarray(0, maxVercelChunk);
-    res.status(206);
-    res.setHeader('Content-Range', `bytes 0-${end}/${total}`);
-    res.setHeader('Content-Length', chunk.length);
-    return res.send(chunk);
   }
 
   res.status(200);
