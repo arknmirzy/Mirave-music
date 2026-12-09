@@ -336,7 +336,59 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
   return res.send(entry.buffer);
 }
 
-async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard') {
+async function resolveViaPiped(videoId) {
+  const pipedHosts = [
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.adminforge.de',
+    'https://api.piped.private.coffee',
+  ];
+  for (const host of pipedHosts) {
+    try {
+      const r = await fetch(`${host}/streams/${encodeURIComponent(videoId)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const streams = Array.isArray(d.audioStreams) ? d.audioStreams : [];
+      streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const pick = streams.find(s => (s.mimeType || '').includes('mp4') && s.url) || streams.find(s => s.url);
+      if (pick?.url) {
+        return {
+          url: pick.url,
+          mimeType: pick.mimeType?.split(';')[0] || 'audio/mp4',
+          contentLength: pick.contentLength || null,
+          bitrate: pick.bitrate || null,
+          expiresAt: Date.now() + (2 * 60 * 60 * 1000),
+        };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+async function resolveViaSoundCloudFallback(videoId, hint = {}) {
+  try {
+    let query = `${hint.artist || ''} ${hint.title || ''}`.trim();
+    if (!query) {
+      const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (oe.ok) {
+        const meta = await oe.json();
+        query = `${meta.title || ''} ${meta.author_name || ''}`.trim();
+      }
+    }
+    if (!query) return null;
+    const scHits = await searchSoundCloud(query);
+    if (!scHits.length) return null;
+    return await resolveSoundCloudStreamInfo(scHits[0].id, false);
+  } catch {
+    return null;
+  }
+}
+
+async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard', hint = {}) {
   if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
     return resolveSoundCloudStreamInfo(videoId, forceRefresh);
   }
@@ -345,32 +397,47 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
   let cached = !forceRefresh ? streamUrlCache.get(cacheKey) : null;
   if (cached && cached.expiresAt >= now) return cached;
 
-  const info = await ytdlClient.getInfo(videoId);
-  const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
-  audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
+  try {
+    const info = await ytdlClient.getInfo(videoId);
+    const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
+    audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
 
-  let format = quality === 'lossless'
-    ? audioOnly[0]
-    : (info.formats.find(f => f.itag === 140 && f.url) || audioOnly[0]);
-  if (!format) {
-    format = info.formats.find(f => f.hasAudio && f.url);
+    let format = quality === 'lossless'
+      ? audioOnly[0]
+      : (info.formats.find(f => f.itag === 140 && f.url) || audioOnly[0]);
+    if (!format) {
+      format = info.formats.find(f => f.hasAudio && f.url);
+    }
+    if (format && format.url) {
+      cached = {
+        url: format.url,
+        mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
+        contentLength: format.contentLength,
+        bitrate: format.audioBitrate || null,
+        expiresAt: now + (3 * 60 * 60 * 1000)
+      };
+      setBoundedCache(streamUrlCache, cacheKey, cached, 500);
+      return cached;
+    }
+  } catch (err) {
+    console.warn(`ytdl failed for [${videoId}], trying fallbacks:`, err.message);
   }
-  if (!format || !format.url) return null;
 
-  cached = {
-    url: format.url,
-    mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
-    contentLength: format.contentLength,
-    bitrate: format.audioBitrate || null,
-    expiresAt: now + (3 * 60 * 60 * 1000)
-  };
-  setBoundedCache(streamUrlCache, cacheKey, cached, 500);
+  // Fallback 1: Piped API; Fallback 2: SoundCloud match (reliable on Vercel/cloud IPs)
+  cached = (await resolveViaPiped(videoId)) || (await resolveViaSoundCloudFallback(videoId, hint));
+  if (cached) {
+    setBoundedCache(streamUrlCache, cacheKey, cached, 500);
+  }
   return cached;
 }
 
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
   const quality = req.query.quality === 'lossless' ? 'lossless' : 'standard';
+  const hint = {
+    title: typeof req.query.title === 'string' ? req.query.title.slice(0, 120) : '',
+    artist: typeof req.query.artist === 'string' ? req.query.artist.slice(0, 120) : '',
+  };
   if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
@@ -382,9 +449,10 @@ app.get('/api/stream', async (req, res) => {
     res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
 
   try {
-    let cached = await resolveAudioStreamInfo(videoId, false, quality);
+    let cached = await resolveAudioStreamInfo(videoId, false, quality, hint);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream format not available' });
     }
@@ -407,7 +475,7 @@ app.get('/api/stream', async (req, res) => {
     // If cached URL expired, re-fetch once
     if (!streamResponse.ok && streamResponse.status !== 206) {
       streamUrlCache.delete(`${videoId}:${quality}`);
-      cached = await resolveAudioStreamInfo(videoId, true, quality);
+      cached = await resolveAudioStreamInfo(videoId, true, quality, hint);
       if (!cached) {
         return res.status(502).json({ error: 'Audio stream format not available' });
       }

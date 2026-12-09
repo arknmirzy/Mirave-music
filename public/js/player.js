@@ -739,7 +739,8 @@ class AudioPlayer {
       const wasPlaying = !this.audio.paused;
       const resumeTime = this.audio.currentTime || 0;
       const q = this.fxState.lossless ? '&quality=lossless' : '';
-      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(this.currentSong.id)}${q}`;
+      const meta = `&title=${encodeURIComponent(this.currentSong.title || '')}&artist=${encodeURIComponent(this.currentSong.artist || '')}`;
+      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(this.currentSong.id)}${q}${meta}`;
       this.audio.load();
       this.audio.addEventListener('loadedmetadata', () => {
         if (resumeTime > 0 && isFinite(this.audio.duration)) {
@@ -1305,7 +1306,8 @@ class AudioPlayer {
       this.audio.src = this._offlineObjectUrl;
     } else {
       const qParam = this.fxState.lossless ? '&quality=lossless' : '';
-      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}${qParam}`;
+      const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}`;
+      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${meta}`;
     }
     this.updateQualityBadge(song);
     this.audio.load();
