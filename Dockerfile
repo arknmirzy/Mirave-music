@@ -9,6 +9,7 @@ COPY . .
 
 ENV NODE_ENV=production
 ENV NO_OPEN=1
-EXPOSE 3000
+ENV PORT=7860
+EXPOSE 7860
 
 CMD ["node", "server.js"]

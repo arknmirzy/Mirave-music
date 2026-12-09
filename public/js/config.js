@@ -10,9 +10,16 @@
   const defaultCloudUrl = 'https://mirave-music.onrender.com';
   if (saved) {
     window.API_BASE = saved;
-  } else if (isCapacitor || window.location.hostname === 'localhost' && window.location.port === '') {
+  } else if (isCapacitor || (window.location.hostname === 'localhost' && window.location.port === '')) {
     window.API_BASE = defaultCloudUrl;
   } else {
     window.API_BASE = '';
   }
+
+  window.setMiraveServerUrl = function (url) {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem('mirave_api_base', clean);
+    else localStorage.removeItem('mirave_api_base');
+    window.location.reload();
+  };
 })();
