@@ -234,6 +234,7 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
     mimeType: rawMime === 'audio/mpegurl' ? 'audio/mp4' : rawMime,
     contentLength: null,
     isHls,
+    fromCdn: !isHls,
     expiresAt: now + (20 * 60 * 1000)
   };
   setBoundedCache(streamUrlCache, scId, cached, 500);
@@ -241,6 +242,7 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false) {
 }
 
 const hlsAudioCache = new Map(); // scId -> { buffer, mimeType, expiresAt }
+const hlsInFlight = new Map(); // scId -> Promise
 
 async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
   const now = Date.now();
@@ -248,50 +250,60 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
   if (cachedBuf && cachedBuf.expiresAt > now) {
     return cachedBuf;
   }
+  if (hlsInFlight.has(scId)) {
+    return hlsInFlight.get(scId);
+  }
 
-  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-  const plRes = await fetch(m3u8Url, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(8000) });
-  if (!plRes.ok) return null;
+  const job = (async () => {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    const plRes = await fetch(m3u8Url, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(5000) });
+    if (!plRes.ok) return null;
 
-  const m3u8Text = await plRes.text();
-  const segments = [];
-  for (const rawLine of m3u8Text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (line.startsWith('#EXT-X-MAP:')) {
-      const m = line.match(/URI="([^"]+)"/);
-      if (m && m[1]) segments.push(new URL(m[1], m3u8Url).toString());
-    } else if (!line.startsWith('#')) {
-      segments.push(new URL(line, m3u8Url).toString());
+    const m3u8Text = await plRes.text();
+    const segments = [];
+    for (const rawLine of m3u8Text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (line.startsWith('#EXT-X-MAP:')) {
+        const m = line.match(/URI="([^"]+)"/);
+        if (m && m[1]) segments.push(new URL(m[1], m3u8Url).toString());
+      } else if (!line.startsWith('#')) {
+        segments.push(new URL(line, m3u8Url).toString());
+      }
     }
-  }
-  if (segments.length === 0) return null;
+    if (segments.length === 0) return null;
 
-  // Fetch segments in parallel batches of 8 for instant startup
-  const chunks = new Array(segments.length);
-  const BATCH = 8;
-  for (let i = 0; i < segments.length; i += BATCH) {
-    const slice = segments.slice(i, i + BATCH);
-    const results = await Promise.all(slice.map(async (segUrl) => {
-      const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(10000) });
-      if (!r.ok) return Buffer.alloc(0);
-      return Buffer.from(await r.arrayBuffer());
-    }));
-    for (let j = 0; j < results.length; j++) {
-      chunks[i + j] = results[j];
+    // Fetch segments in parallel batches of 24 for minimal round-trips
+    const chunks = new Array(segments.length);
+    const BATCH = 24;
+    for (let i = 0; i < segments.length; i += BATCH) {
+      const slice = segments.slice(i, i + BATCH);
+      const results = await Promise.all(slice.map(async (segUrl) => {
+        const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(5000) });
+        if (!r.ok) return Buffer.alloc(0);
+        return Buffer.from(await r.arrayBuffer());
+      }));
+      for (let j = 0; j < results.length; j++) {
+        chunks[i + j] = results[j];
+      }
     }
-  }
 
-  const fullBuffer = Buffer.concat(chunks);
-  if (fullBuffer.length === 0) return null;
+    const fullBuffer = Buffer.concat(chunks);
+    if (fullBuffer.length === 0) return null;
 
-  if (hlsAudioCache.size >= 15) {
-    const oldestKey = hlsAudioCache.keys().next().value;
-    if (oldestKey) hlsAudioCache.delete(oldestKey);
-  }
-  const entry = { buffer: fullBuffer, mimeType: mimeType || 'audio/mp4', expiresAt: now + (15 * 60 * 1000) };
-  hlsAudioCache.set(scId, entry);
-  return entry;
+    if (hlsAudioCache.size >= 15) {
+      const oldestKey = hlsAudioCache.keys().next().value;
+      if (oldestKey) hlsAudioCache.delete(oldestKey);
+    }
+    const entry = { buffer: fullBuffer, mimeType: mimeType || 'audio/mp4', expiresAt: Date.now() + (15 * 60 * 1000) };
+    hlsAudioCache.set(scId, entry);
+    return entry;
+  })().finally(() => {
+    hlsInFlight.delete(scId);
+  });
+
+  hlsInFlight.set(scId, job);
+  return job;
 }
 
 async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload = false, filename = '') {
@@ -312,13 +324,17 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
     return res.status(200).send(entry.buffer);
   }
 
-  res.setHeader('Cache-Control', 'public, max-age=1800');
+  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=1800');
+  const maxVercelChunk = 2 * 1024 * 1024; // Stay well under Vercel 4.5MB serverless payload limit
   const range = req.headers.range;
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);
     if (m) {
       const start = m[1] ? parseInt(m[1], 10) : 0;
-      const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+      let end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+      if (process.env.VERCEL === '1' && (end - start + 1) > maxVercelChunk) {
+        end = start + maxVercelChunk - 1;
+      }
       if (start >= total || start > end) {
         res.setHeader('Content-Range', `bytes */${total}`);
         return res.status(416).end();
@@ -329,6 +345,15 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
       res.setHeader('Content-Length', chunk.length);
       return res.send(chunk);
     }
+  }
+
+  if (process.env.VERCEL === '1' && total > maxVercelChunk) {
+    const end = maxVercelChunk - 1;
+    const chunk = entry.buffer.subarray(0, maxVercelChunk);
+    res.status(206);
+    res.setHeader('Content-Range', `bytes 0-${end}/${total}`);
+    res.setHeader('Content-Length', chunk.length);
+    return res.send(chunk);
   }
 
   res.status(200);
@@ -342,29 +367,30 @@ async function resolveViaPiped(videoId) {
     'https://pipedapi.adminforge.de',
     'https://api.piped.private.coffee',
   ];
-  for (const host of pipedHosts) {
-    try {
+  try {
+    return await Promise.any(pipedHosts.map(async (host) => {
       const r = await fetch(`${host}/streams/${encodeURIComponent(videoId)}`, {
         headers: { 'User-Agent': 'Mozilla/5.0' },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(2500),
       });
-      if (!r.ok) continue;
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
       const streams = Array.isArray(d.audioStreams) ? d.audioStreams : [];
       streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
       const pick = streams.find(s => (s.mimeType || '').includes('mp4') && s.url) || streams.find(s => s.url);
-      if (pick?.url) {
-        return {
-          url: pick.url,
-          mimeType: pick.mimeType?.split(';')[0] || 'audio/mp4',
-          contentLength: pick.contentLength || null,
-          bitrate: pick.bitrate || null,
-          expiresAt: Date.now() + (2 * 60 * 60 * 1000),
-        };
-      }
-    } catch {}
+      if (!pick?.url) throw new Error('No audio stream');
+      return {
+        url: pick.url,
+        mimeType: pick.mimeType?.split(';')[0] || 'audio/mp4',
+        contentLength: pick.contentLength || null,
+        bitrate: pick.bitrate || null,
+        fromCdn: true,
+        expiresAt: Date.now() + (2 * 60 * 60 * 1000),
+      };
+    }));
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function resolveViaSoundCloudFallback(videoId, hint = {}) {
@@ -388,17 +414,15 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
   }
 }
 
-async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard', hint = {}) {
-  if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
-    return resolveSoundCloudStreamInfo(videoId, forceRefresh);
-  }
-  const cacheKey = `${videoId}:${quality}`;
-  const now = Date.now();
-  let cached = !forceRefresh ? streamUrlCache.get(cacheKey) : null;
-  if (cached && cached.expiresAt >= now) return cached;
-
+async function resolveViaYtdl(videoId, quality = 'standard', timeoutMs = 6000) {
+  let timer;
   try {
-    const info = await ytdlClient.getInfo(videoId);
+    const info = await Promise.race([
+      ytdlClient.getInfo(videoId),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('ytdl timeout')), timeoutMs);
+      }),
+    ]);
     const audioOnly = info.formats.filter(f => f.hasAudio && !f.hasVideo && f.url);
     audioOnly.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
 
@@ -409,22 +433,55 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
       format = info.formats.find(f => f.hasAudio && f.url);
     }
     if (format && format.url) {
-      cached = {
+      return {
         url: format.url,
         mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
         contentLength: format.contentLength,
         bitrate: format.audioBitrate || null,
-        expiresAt: now + (3 * 60 * 60 * 1000)
+        expiresAt: Date.now() + (3 * 60 * 60 * 1000)
       };
-      setBoundedCache(streamUrlCache, cacheKey, cached, 500);
-      return cached;
     }
   } catch (err) {
-    console.warn(`ytdl failed for [${videoId}], trying fallbacks:`, err.message);
+    console.warn(`ytdl failed for [${videoId}]:`, err.message);
+  } finally {
+    clearTimeout(timer);
+  }
+  return null;
+}
+
+function firstTruthy(promises) {
+  return Promise.any(promises.map(p => p.then(v => {
+    if (!v) throw new Error('empty');
+    return v;
+  }))).catch(() => null);
+}
+
+async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard', hint = {}) {
+  if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
+    return resolveSoundCloudStreamInfo(videoId, forceRefresh);
+  }
+  const cacheKey = `${videoId}:${quality}`;
+  const now = Date.now();
+  let cached = !forceRefresh ? streamUrlCache.get(cacheKey) : null;
+  if (cached && cached.expiresAt >= now) return cached;
+
+  if (process.env.VERCEL === '1') {
+    // Race ytdl, Piped, and SoundCloud in parallel so Vercel responds in ~1-2.5s
+    cached = await firstTruthy([
+      resolveViaYtdl(videoId, quality, 2500),
+      resolveViaPiped(videoId),
+      resolveViaSoundCloudFallback(videoId, hint),
+    ]);
+  } else {
+    cached = await resolveViaYtdl(videoId, quality, 6000);
+    if (!cached) {
+      cached = await firstTruthy([
+        resolveViaPiped(videoId),
+        resolveViaSoundCloudFallback(videoId, hint),
+      ]);
+    }
   }
 
-  // Fallback 1: Piped API; Fallback 2: SoundCloud match (reliable on Vercel/cloud IPs)
-  cached = (await resolveViaPiped(videoId)) || (await resolveViaSoundCloudFallback(videoId, hint));
   if (cached) {
     setBoundedCache(streamUrlCache, cacheKey, cached, 500);
   }
@@ -459,6 +516,13 @@ app.get('/api/stream', async (req, res) => {
 
     if (cached.isHls) {
       return await streamHlsToResponse(videoId, cached.url, cached.mimeType, req, res, false);
+    }
+
+    // On Vercel, redirect directly to global CDN URLs (Piped/SoundCloud progressive)
+    // to eliminate serverless proxy hops, buffering jitter, and 4.5MB payload limits.
+    if (process.env.VERCEL === '1' && cached.fromCdn) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.redirect(302, cached.url);
     }
 
     // Stream proxy with Range support for seeking
