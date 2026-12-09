@@ -2478,7 +2478,7 @@ class AudioPlayer {
 
   // --- Invidious Client-Side Fallback (works even when server/Vercel is blocked by YouTube) ---
   async tryInvidiousFallback(videoId) {
-    // Public Invidious instances with CORS enabled - browser calls these directly
+    // Public Invidious instances with CORS enabled - race all in parallel for max 2.5s
     const instances = [
       'https://inv.nadeko.net',
       'https://yt.cdaut.de',
@@ -2489,39 +2489,45 @@ class AudioPlayer {
       'https://invidious.incogniweb.net',
     ];
 
-    for (const instance of instances) {
-      try {
-        console.log(`Trying Invidious: ${instance}`);
+    try {
+      const audioUrl = await Promise.any(instances.map(async (instance) => {
         const res = await fetch(
           `${instance}/api/v1/videos/${videoId}?fields=adaptiveFormats,videoId`,
-          { signal: AbortSignal.timeout(6000) }
+          { signal: AbortSignal.timeout(2500) }
         );
-        if (!res.ok) continue;
-
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const formats = data.adaptiveFormats || [];
-
-        // Prefer m4a/AAC audio (most compatible with all mobile browsers)
-        const audioUrl =
+        const picked =
           formats.find(f => f.type?.startsWith('audio/mp4'))?.url ||
           formats.find(f => f.type?.startsWith('audio/webm'))?.url ||
           formats.find(f => f.audioSampleRate)?.url;
+        if (!picked) throw new Error('No audio format');
+        return picked;
+      }));
 
-        if (audioUrl) {
-          console.log(`Invidious stream found via ${instance}`);
-          this.streamRetryCount = 0;
-          this.audio.src = audioUrl;
-          this.audio.load();
-          try { await this.audio.play(); } catch(err) { console.warn(err); }
-          return;
-        }
-      } catch (err) {
-        console.warn(`Invidious ${instance} failed:`, err.message);
+      if (audioUrl) {
+        this.streamRetryCount = 0;
+        this.audio.src = audioUrl;
+        this.audio.load();
+        try { await this.audio.play(); } catch (err) { console.warn(err); }
+        return;
       }
+    } catch {
+      // All Invidious instances failed quickly
     }
 
-    // All Invidious instances failed - give up
     console.warn('All Invidious instances failed for', videoId);
+    if (this.currentSong?.id === videoId && this.streamRetryCount === 1) {
+      this.streamRetryCount++;
+      const retrySong = this.currentSong;
+      setTimeout(() => {
+        if (this.currentSong?.id === retrySong.id) {
+          this.playSong(retrySong, null);
+        }
+      }, 600);
+      return;
+    }
     if (window.ui) window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
   }
 
