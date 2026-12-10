@@ -696,19 +696,23 @@ class AudioPlayer {
       sumSq += v * v;
     }
     const rms = Math.sqrt(sumSq / this._silenceTimeBuf.length);
-    const now = Date.now();
-    if (rms < 0.004) {
-      if (!this._silenceStartAt) this._silenceStartAt = now;
-      const silentMs = now - this._silenceStartAt;
-      if (cur < 10 && silentMs > 1200 && cur + 1.5 < dur - 2) {
-        this._silenceStartAt = now - 700;
-        this.audio.currentTime = cur + 1.5;
-      } else if (dur - cur < 14 && dur - cur > 1.5 && silentMs > 1600) {
-        this._silenceStartAt = 0;
-        this.playNext();
-      }
-    } else {
+    if (rms >= 0.005) {
+      this._hadSignalThisTrack = true;
       this._silenceStartAt = 0;
+      return;
+    }
+    // Never trigger silence skip if no audio signal was ever detected on this track (e.g. buffering/CORS)
+    if (!this._hadSignalThisTrack) return;
+
+    const now = Date.now();
+    if (!this._silenceStartAt) this._silenceStartAt = now;
+    const silentMs = now - this._silenceStartAt;
+    if (cur < 8 && silentMs > 1500 && cur + 1.5 < dur - 3) {
+      this._silenceStartAt = now - 800;
+      this.audio.currentTime = cur + 1.5;
+    } else if (dur - cur < 2.8 && dur - cur > 0.4 && silentMs > 1800) {
+      this._silenceStartAt = 0;
+      this.playNext();
     }
   }
 
@@ -1112,7 +1116,7 @@ class AudioPlayer {
       if (window.ui) {
         window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
       }
-      if (this.queue.length > 1 && this.queueIndex < this.queue.length - 1) {
+      if ((this.queue.length > 1 && this.queueIndex < this.queue.length - 1) || this.isRadioMode) {
         setTimeout(() => this.playNext(), 1500);
       }
     });
@@ -1264,6 +1268,8 @@ class AudioPlayer {
   async playSong(song, queueContext = null, isRetry = false) {
     if (!song || !song.id) return;
     if (!isRetry) this.streamRetryCount = 0;
+    this._hadSignalThisTrack = false;
+    this._silenceStartAt = 0;
 
     this.initWebAudio();
     if (this.audioCtx && this.audioCtx.state === 'suspended') {

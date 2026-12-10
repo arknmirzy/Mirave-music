@@ -23,6 +23,7 @@ class LyricsManager {
     // Subtle -50ms alignment so highlight lands right on vocal onset without jumping early or lagging
     this.syncLeadOffset = -0.05;
     this.userOffset = 0;
+    this.tempoScale = 1;
     this.savedOffsets = this.loadSavedOffsets();
 
     this.initScrollListeners();
@@ -130,6 +131,7 @@ class LyricsManager {
     this.currentSongId = song.id;
     this.activeIndex = -1;
     this.currentLyrics = [];
+    this.tempoScale = 1;
     this.userOffset = this.savedOffsets[song.id] || 0;
     this.updateSyncBadge();
 
@@ -216,6 +218,7 @@ class LyricsManager {
               const retryData = await retryRes.json();
               if (this.currentSongId !== songIdAtFetch) return;
               if (retryData.syncedLyrics) {
+                this.updateTempoScale(retryData.lrcDuration, realDur);
                 this.renderSyncedLyrics(retryData.syncedLyrics);
               } else if (retryData.plainLyrics && !data.syncedLyrics) {
                 this.renderPlainLyrics(retryData.plainLyrics);
@@ -227,6 +230,7 @@ class LyricsManager {
       }
 
       if (data.syncedLyrics) {
+        this.updateTempoScale(data.lrcDuration, audioEl?.duration || knownDuration);
         this.renderSyncedLyrics(data.syncedLyrics);
       } else if (data.plainLyrics) {
         this.renderPlainLyrics(data.plainLyrics);
@@ -419,6 +423,19 @@ class LyricsManager {
     }
   }
 
+  updateTempoScale(lrcDuration, audioDuration) {
+    const lrcDur = Number(lrcDuration) || 0;
+    const realDur = Number(audioDuration) || 0;
+    if (lrcDur > 15 && realDur > 15 && isFinite(realDur)) {
+      const ratio = realDur / lrcDur;
+      if (ratio >= 0.68 && ratio <= 1.45 && Math.abs(ratio - 1) > 0.04) {
+        this.tempoScale = ratio;
+        return;
+      }
+    }
+    this.tempoScale = 1;
+  }
+
   updateTime(currentTime) {
     if (!this.currentLyrics || this.currentLyrics.length === 0) return;
 
@@ -437,8 +454,10 @@ class LyricsManager {
         );
       }
     } else {
+      // Scale currentTime if audio is a slowed+reverb / sped-up version relative to LRC duration
+      const scaledTime = currentTime / (this.tempoScale || 1);
       // Apply vocal onset lead compensation + per-song user offset
-      const targetTime = currentTime + this.syncLeadOffset + (this.userOffset || 0);
+      const targetTime = scaledTime + this.syncLeadOffset + (this.userOffset || 0);
 
       // Binary search for the latest line at or before targetTime
       let lo = 0;
