@@ -273,15 +273,19 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
     }
     if (segments.length === 0) return null;
 
-    // Fetch segments in parallel batches of 24 for minimal round-trips
     const chunks = new Array(segments.length);
     const BATCH = 24;
     for (let i = 0; i < segments.length; i += BATCH) {
       const slice = segments.slice(i, i + BATCH);
       const results = await Promise.all(slice.map(async (segUrl) => {
-        const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(5000) });
-        if (!r.ok) return Buffer.alloc(0);
-        return Buffer.from(await r.arrayBuffer());
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(6000) });
+            if (!r.ok) continue;
+            return Buffer.from(await r.arrayBuffer());
+          } catch {}
+        }
+        return Buffer.alloc(0);
       }));
       for (let j = 0; j < results.length; j++) {
         chunks[i + j] = results[j];
@@ -542,7 +546,8 @@ app.get('/api/stream', async (req, res) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
   try {
-    let cached = await resolveAudioStreamInfo(videoId, false, quality, hint);
+    const forceRefresh = req.query.refresh === '1';
+    let cached = await resolveAudioStreamInfo(videoId, forceRefresh, quality, hint);
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream format not available' });
     }
