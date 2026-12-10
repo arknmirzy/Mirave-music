@@ -394,27 +394,48 @@ async function resolveViaPiped(videoId) {
 
 function cleanMusicQuery(raw = '') {
   return String(raw)
-    .replace(/[\(\[]\s*(official\s*(music\s*)?video|official\s*audio|lyric\s*video|lyrics|visualizer|hd|4k|mv|live|audio)\s*[\)\]]/gi, '')
+    .replace(/\[[^\]]*\]|\([^\)]*\)|「[^」]*」|『[^』]*』/g, ' ')
+    .replace(/\b(official\s*(music\s*)?video|official\s*audio|lyric\s*video|lyrics|visualizer|original\s*ver\.?|mv|hd|4k|audio)\b/gi, ' ')
+    .replace(/\s*-\s*topic\b/gi, '')
     .replace(/\|.*$/, '')
+    .replace(/\s+from\s+.*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 async function resolveViaSoundCloudFallback(videoId, hint = {}) {
   try {
-    let query = cleanMusicQuery(`${hint.artist || ''} ${hint.title || ''}`);
-    if (!query) {
+    let rawTitle = hint.title || '';
+    let rawArtist = hint.artist || '';
+    if (!rawTitle && !rawArtist) {
       const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`, {
         signal: AbortSignal.timeout(3000),
       });
       if (oe.ok) {
         const meta = await oe.json();
-        query = cleanMusicQuery(`${meta.title || ''} ${meta.author_name || ''}`);
+        rawTitle = meta.title || '';
+        rawArtist = meta.author_name || '';
       }
     }
-    if (!query) return null;
-    const scHits = await searchSoundCloud(query);
+
+    const cleanArtist = cleanMusicQuery(rawArtist).replace(/\b(vevo|official)\b/gi, '').trim();
+    const cleanTitle = cleanMusicQuery(rawTitle);
+    const coreTitle = cleanTitle.replace(/\s*[-–—]\s*.*$/, '').trim();
+
+    const candidates = [
+      `${cleanArtist} ${cleanTitle}`.trim(),
+      `${cleanArtist} ${coreTitle}`.trim(),
+      coreTitle,
+      cleanTitle,
+    ].filter((q, idx, arr) => q.length >= 2 && arr.indexOf(q) === idx);
+
+    let scHits = [];
+    for (const q of candidates) {
+      scHits = await searchSoundCloud(q);
+      if (scHits.length) break;
+    }
     if (!scHits.length) return null;
+
     for (const hit of scHits.slice(0, 4)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (resolved) return resolved;
@@ -530,14 +551,7 @@ app.get('/api/stream', async (req, res) => {
       return await streamHlsToResponse(videoId, cached.url, cached.mimeType, req, res, false);
     }
 
-    // On Vercel, redirect directly to global CDN URLs (Piped/SoundCloud progressive)
-    // to eliminate serverless proxy hops, buffering jitter, and 4.5MB payload limits.
-    if (process.env.VERCEL === '1' && cached.fromCdn) {
-      res.setHeader('Cache-Control', 'no-store');
-      return res.redirect(302, cached.url);
-    }
-
-    // Stream proxy with Range support for seeking
+    // Stream proxy with Range support for seeking (kept proxied so WebAudio EQ/visualizer never mutes cross-origin redirects)
     const rangeHeader = req.headers.range;
     const fetchHeaders = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
