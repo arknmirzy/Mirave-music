@@ -1086,28 +1086,31 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('error', (e) => {
-      console.warn('Audio playback stream error:', e);
+      const errCode = this.audio.error?.code;
+      const errMsg = this.audio.error?.message || '';
+      console.warn('Audio playback stream error:', errCode, errMsg, e);
+      if (!this.currentSong || (this._loadingSongId && this._loadingSongId !== this.currentSong.id)) return;
       if (!this.streamRetryCount) this.streamRetryCount = 0;
 
-      // Retry 0: Try Invidious fallback (YouTube tracks only)
-      if (this.streamRetryCount === 0 && this.currentSong && !String(this.currentSong.id).startsWith('sc_')) {
+      // Retry 0: Re-try server stream once with refresh=1 (before slow third-party fallback)
+      if (this.streamRetryCount === 0) {
         this.streamRetryCount = 1;
-        console.log('Stream failed, trying Invidious fallback...');
+        console.log('Stream failed, retrying server with refresh=1...');
         if (window.ui) window.ui.showToast('Memuat ulang audio...', 'info');
-        this.tryInvidiousFallback(this.currentSong.id);
-        return;
-      }
-
-      // Retry 1: Re-try server stream once (without wiping queue or resetting retry counter)
-      if (this.streamRetryCount === 1 && this.currentSong) {
-        this.streamRetryCount = 2;
-        console.log('Retrying with server...');
         const retrySong = this.currentSong;
         setTimeout(() => {
           if (this.currentSong?.id === retrySong.id) {
             this.playSong(retrySong, null, true);
           }
-        }, 800);
+        }, 450);
+        return;
+      }
+
+      // Retry 1: Try Invidious fallback (YouTube tracks only)
+      if (this.streamRetryCount === 1 && !String(this.currentSong.id).startsWith('sc_')) {
+        this.streamRetryCount = 2;
+        console.log('Server retry failed, trying Invidious fallback...');
+        this.tryInvidiousFallback(this.currentSong.id);
         return;
       }
 
@@ -1355,14 +1358,18 @@ class AudioPlayer {
       this._playingOffline = true;
       this._playingOfflineMeta = offlineEntry;
       this._offlineObjectUrl = URL.createObjectURL(offlineEntry.blob);
+      this.audio.removeAttribute('crossorigin');
       this.audio.src = this._offlineObjectUrl;
     } else {
       const qParam = this.fxState.lossless ? '&quality=lossless' : '';
+      const refreshParam = isRetry ? '&refresh=1' : '';
       const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}`;
-      this.audio.src = `${window.API_BASE || ''}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${meta}`;
+      const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+      this.audio.crossOrigin = 'anonymous';
+      this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${refreshParam}${meta}`;
     }
+    this._loadingSongId = song.id;
     this.updateQualityBadge(song);
-    this.audio.load();
 
     try {
       await this.audio.play();
@@ -2522,8 +2529,8 @@ class AudioPlayer {
 
       if (audioUrl) {
         this.streamRetryCount = 0;
+        this.audio.removeAttribute('crossorigin');
         this.audio.src = audioUrl;
-        this.audio.load();
         try { await this.audio.play(); } catch (err) { console.warn(err); }
         return;
       }
@@ -2532,17 +2539,10 @@ class AudioPlayer {
     }
 
     console.warn('All Invidious instances failed for', videoId);
-    if (this.currentSong?.id === videoId && this.streamRetryCount === 1) {
-      this.streamRetryCount = 2;
-      const retrySong = this.currentSong;
-      setTimeout(() => {
-        if (this.currentSong?.id === retrySong.id) {
-          this.playSong(retrySong, null, true);
-        }
-      }, 600);
-      return;
-    }
     if (window.ui) window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
+    if ((this.queue.length > 1 && this.queueIndex < this.queue.length - 1) || this.isRadioMode) {
+      setTimeout(() => this.playNext(), 1500);
+    }
   }
 
   // --- Helper ---
