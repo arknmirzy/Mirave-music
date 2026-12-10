@@ -968,19 +968,49 @@
    LIQUID GLASS - MOBILE RESPONSIVE OVERRIDES
    ========================================================================== */
 @media (max-width: 768px) {
+  /* Mobile GPU Performance: avoid heavy blur overdraw on scrolling viewports & animated orbs */
+  body.theme-liquid-glass .main-container,
+  body.theme-glassmorphism .main-container,
+  body.theme-custom .main-container {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  body.theme-liquid-glass .glass-3d-orb {
+    filter: none !important;
+    will-change: transform;
+  }
+
+  body.theme-liquid-glass .fullscreen-ambient-bg,
+  .fullscreen-ambient-bg {
+    filter: blur(32px) brightness(0.55) saturate(1.35) !important;
+    transform: translateZ(0);
+  }
+
+  body.theme-transitioning .spotify-layout,
+  body.theme-transitioning .sidebar,
+  body.theme-transitioning .main-container,
+  body.theme-transitioning .right-drawer,
+  body.theme-transitioning .player-bar,
+  body.theme-transitioning .music-card,
+  body.theme-transitioning .mobile-mini-player,
+  body.theme-transitioning .mobile-bottom-nav {
+    transition: background-color 0.28s ease, border-color 0.28s ease, opacity 0.28s ease !important;
+  }
+
   body.theme-liquid-glass .topbar {
-    background: rgba(14, 16, 26, 0.45) !important;
-    backdrop-filter: blur(32px) saturate(210%) !important;
-    -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+    background: rgba(14, 16, 26, 0.56) !important;
+    backdrop-filter: blur(12px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
   }
 
   body.theme-liquid-glass .fullscreen-player-modal {
     background: linear-gradient(165deg,
-      rgba(var(--album-rgb-1), 0.36) 0%,
-      rgba(16, 14, 28, 0.56) 45%,
-      rgba(var(--album-rgb-2), 0.30) 100%) !important;
-    backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
-    -webkit-backdrop-filter: blur(44px) saturate(210%) brightness(1.06);
+      rgba(var(--album-rgb-1), 0.42) 0%,
+      rgba(16, 14, 28, 0.68) 45%,
+      rgba(var(--album-rgb-2), 0.36) 100%) !important;
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
   }
 
   .search-engine-pill-group {
@@ -1008,8 +1038,15 @@
     background: linear-gradient(155deg,
       rgba(255, 255, 255, 0.14) 0%,
       rgba(255, 255, 255, 0.05) 100%) !important;
-    backdrop-filter: blur(36px) saturate(190%);
-    -webkit-backdrop-filter: blur(36px) saturate(190%);
+    backdrop-filter: blur(12px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+  }
+
+  body.theme-liquid-glass .mobile-mini-player,
+  body.theme-liquid-glass .mobile-bottom-nav,
+  body.theme-liquid-glass .right-drawer {
+    backdrop-filter: blur(12px) saturate(145%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
   }
 
   /* Home Chips, "Yang Mungkin Anda Suka" & Lyrics Controls on Mobile */
@@ -1141,15 +1178,15 @@
   body.theme-glassmorphism .mobile-mini-player,
   body.theme-glassmorphism .mobile-bottom-nav,
   body.theme-glassmorphism .right-drawer {
-    background: rgba(15, 23, 42, 0.58) !important;
-    backdrop-filter: blur(24px) saturate(150%) !important;
-    -webkit-backdrop-filter: blur(24px) saturate(150%) !important;
+    background: rgba(15, 23, 42, 0.68) !important;
+    backdrop-filter: blur(12px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(135%) !important;
     border-color: rgba(255, 255, 255, 0.15) !important;
   }
   body.theme-glassmorphism .fullscreen-player-modal {
-    background: linear-gradient(155deg, rgba(15, 23, 42, 0.78) 0%, rgba(11, 17, 32, 0.86) 100%) !important;
-    backdrop-filter: blur(30px) saturate(155%) !important;
-    -webkit-backdrop-filter: blur(30px) saturate(155%) !important;
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.82) 0%, rgba(11, 17, 32, 0.90) 100%) !important;
+    backdrop-filter: blur(14px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
   }
   body.theme-glassmorphism .mobile-nav-item.active {
     color: #f8fafc !important;
@@ -1160,14 +1197,14 @@
   body.theme-custom .mobile-mini-player,
   body.theme-custom .mobile-bottom-nav,
   body.theme-custom .right-drawer {
-    background: rgba(14, 16, 24, var(--cw-opacity, 0.52)) !important;
-    backdrop-filter: blur(var(--cw-blur, 18px)) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(var(--cw-blur, 18px)) saturate(160%) !important;
+    background: rgba(14, 16, 24, var(--cw-opacity, 0.58)) !important;
+    backdrop-filter: blur(12px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
   }
   body.theme-custom .fullscreen-player-modal {
-    background: rgba(10, 12, 18, 0.72) !important;
-    backdrop-filter: blur(28px) saturate(160%) !important;
-    -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+    background: rgba(10, 12, 18, 0.78) !important;
+    backdrop-filter: blur(14px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
   }
   body.theme-custom:not(.cw-sync-album) .mobile-nav-item.active,
   body.theme-custom:not(.album-ambient-active) .mobile-nav-item.active {
