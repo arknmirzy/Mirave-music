@@ -1365,7 +1365,11 @@ class AudioPlayer {
       const refreshParam = isRetry ? '&refresh=1' : '';
       const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}`;
       const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
-      this.audio.crossOrigin = 'anonymous';
+      if (apiBase) {
+        this.audio.crossOrigin = 'anonymous';
+      } else {
+        this.audio.removeAttribute('crossorigin');
+      }
       this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${refreshParam}${meta}`;
     }
     this._loadingSongId = song.id;
