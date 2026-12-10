@@ -31,6 +31,15 @@ class PWAInstaller {
   }
 
   registerServiceWorker() {
+    if (this.isCapacitor) {
+      // Native APK serves bundled assets locally; unregister any stale SW that could cache old config
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then(regs => regs.forEach(r => r.unregister()))
+          .catch(() => {});
+      }
+      return;
+    }
     if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js?v=4.6.0')
