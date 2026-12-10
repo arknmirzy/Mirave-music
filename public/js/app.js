@@ -194,19 +194,34 @@ function bindKeyboardShortcuts() {
 let lastHomeRefreshAt = 0;
 
 async function loadTrendingData(forceRefresh = false) {
-  try {
-    const url = `${window.API_BASE || ''}/api/trending${forceRefresh ? '?refresh=1' : ''}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    lastHomeRefreshAt = Date.now();
-    if (window.ui) {
-      window.ui.renderHomeShelves(data);
-    }
-  } catch (err) {
-    console.warn('Failed to load initial trending:', err);
-    const container = document.getElementById('home-shelves-container');
-    if (container) {
-      container.innerHTML = '<p class="empty-text">Gagal memuat rekomendasi musik. Periksa koneksi internet Anda.</p>';
+  const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+  const url = `${apiBase}/api/trending${forceRefresh ? '?refresh=1' : ''}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      lastHomeRefreshAt = Date.now();
+      if (window.ui) {
+        window.ui.renderHomeShelves(data);
+      }
+      return;
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 1000));
+        continue;
+      }
+      console.warn('Failed to load initial trending:', err);
+      const container = document.getElementById('home-shelves-container');
+      if (container) {
+        container.innerHTML = `
+          <div class="empty-text" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+            <span>Gagal memuat rekomendasi musik. Periksa koneksi internet Anda.</span>
+            <button type="button" id="btn-retry-trending" class="chip active" style="cursor:pointer;">Coba Lagi</button>
+          </div>
+        `;
+        document.getElementById('btn-retry-trending')?.addEventListener('click', () => loadTrendingData(true));
+      }
     }
   }
 }

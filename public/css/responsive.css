@@ -978,7 +978,28 @@
 
   body.theme-liquid-glass .glass-3d-orb {
     filter: none !important;
+    opacity: 0.85 !important;
     will-change: transform;
+  }
+
+  body.theme-liquid-glass:not(.album-ambient-active) .spotify-layout {
+    background:
+      radial-gradient(ellipse 85% 60% at 15% 10%, rgba(79, 70, 229, 0.45) 0%, transparent 62%),
+      radial-gradient(ellipse 75% 55% at 88% 22%, rgba(14, 165, 233, 0.36) 0%, transparent 60%),
+      radial-gradient(ellipse 80% 55% at 50% 92%, rgba(168, 85, 247, 0.32) 0%, transparent 64%),
+      linear-gradient(160deg, #0b1024 0%, #060711 52%, #110c24 100%) !important;
+  }
+
+  body.theme-liquid-glass.album-ambient-active .spotify-layout {
+    background:
+      radial-gradient(ellipse 90% 65% at 15% 10%, rgba(var(--album-rgb-1), 0.68) 0%, transparent 64%),
+      radial-gradient(ellipse 80% 60% at 88% 20%, rgba(var(--album-rgb-2), 0.60) 0%, transparent 62%),
+      radial-gradient(ellipse 85% 58% at 50% 90%, rgba(var(--album-accent-rgb), 0.38) 0%, transparent 66%),
+      linear-gradient(160deg, rgba(var(--album-rgb-1), 0.28) 0%, #05060d 55%, rgba(var(--album-rgb-2), 0.24) 100%) !important;
+  }
+
+  body.theme-liquid-glass .main-container {
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.05) 0%, rgba(10, 12, 24, 0.20) 100%) !important;
   }
 
   body.theme-liquid-glass .fullscreen-ambient-bg,
