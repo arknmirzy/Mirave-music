@@ -280,7 +280,7 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
       const results = await Promise.all(slice.map(async (segUrl) => {
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(6000) });
+            const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(3500) });
             if (!r.ok) continue;
             return Buffer.from(await r.arrayBuffer());
           } catch {}
@@ -440,11 +440,13 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     }
     if (!scHits.length) return null;
 
-    for (const hit of scHits.slice(0, 4)) {
+    const normalHits = scHits.filter(h => !h.durationSec || h.durationSec <= 900);
+    const rankedHits = normalHits.length ? normalHits : scHits;
+    for (const hit of rankedHits.slice(0, 4)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (resolved) return resolved;
     }
-    return await resolveSoundCloudStreamInfo(scHits[0].id, false, true);
+    return await resolveSoundCloudStreamInfo(rankedHits[0].id, false, true);
   } catch {
     return null;
   }
