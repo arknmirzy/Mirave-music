@@ -1,9 +1,10 @@
-const CACHE_NAME = 'mirave-v9.8.6';
+const CACHE_NAME = 'mirave-v9.9.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/css/style.css',
   '/css/responsive.css',
+  '/js/config.js',
   '/js/pwa.js',
   '/js/app.js',
   '/js/player.js',
