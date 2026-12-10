@@ -340,7 +340,9 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
     return res.status(200).send(entry.buffer);
   }
 
-  res.setHeader('Cache-Control', 'public, max-age=1800, s-maxage=1800');
+  res.setHeader('Cache-Control', 'public, max-age=1800');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   const range = req.headers.range;
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);
@@ -537,12 +539,8 @@ app.get('/api/stream', async (req, res) => {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
   }
 
-  // CORS headers for media playback (restricted to allowed origins)
-  const reqOrigin = req.headers.origin;
-  if (reqOrigin && isAllowedOrigin(reqOrigin)) {
-    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
-    res.setHeader('Vary', 'Origin');
-  }
+  // CORS headers for media playback (always * so cached/APK cross-origin streams never fail CORS)
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -761,6 +759,19 @@ app.get('/api/search', async (req, res) => {
     } else {
       const raw = await searchYouTubeStandard(query.trim(), 30);
       songs = raw.filter(s => isMusicContent(s, { query: query.trim() }));
+      if (songs.length === 0) {
+        songs = await searchYouTubeMusic(query.trim(), query.trim());
+      }
+      if (songs.length < 5) {
+        const scFallback = await searchSoundCloud(query.trim(), 15);
+        const existingIds = new Set(songs.map(s => s.id));
+        for (const f of scFallback) {
+          if (!existingIds.has(f.id)) {
+            songs.push(f);
+            existingIds.add(f.id);
+          }
+        }
+      }
     }
 
     if (songs && songs.length > 0) {

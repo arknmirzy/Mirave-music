@@ -988,8 +988,8 @@
   }
 
   body.theme-liquid-glass .glass-3d-orb {
-    filter: none !important;
-    opacity: 0.9 !important;
+    filter: blur(24px) !important;
+    opacity: 0.94 !important;
     transform: translate3d(0, 0, 0);
     will-change: transform;
   }
