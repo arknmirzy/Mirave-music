@@ -30,6 +30,10 @@ class AudioPlayer {
     this.crossfadeSeconds = 0;
     this._crossfadeTriggered = false;
     this._fadeRaf = null;
+    this._useYtFallback = false;
+    this._ytPlayer = null;
+    this._ytPollTimer = null;
+    this._ytApiPromise = null;
 
     // Web Audio API context & nodes (lazily created)
     this.audioCtx = null;
@@ -518,6 +522,13 @@ class AudioPlayer {
     if (Math.abs((this.audio.playbackRate || 1) - speed) > 0.001) {
       this.audio.playbackRate = speed;
     }
+    if (this._useYtFallback && this._ytPlayer?.setPlaybackRate) {
+      try { this._ytPlayer.setPlaybackRate(speed); } catch {}
+    }
+    if (window.lyricsManager) {
+      const cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? (this._ytPlayer.getCurrentTime() || 0) : (this.audio.currentTime || 0);
+      window.lyricsManager.updateTime(cur);
+    }
   }
 
   applyAudioFX() {
@@ -710,7 +721,7 @@ class AudioPlayer {
     if (cur < 8 && silentMs > 1500 && cur + 1.5 < dur - 3) {
       this._silenceStartAt = now - 800;
       this.audio.currentTime = cur + 1.5;
-    } else if (dur - cur < 2.8 && dur - cur > 0.4 && silentMs > 1800) {
+    } else if (dur - cur < 1.2 && dur - cur > 0.2 && silentMs > 1200) {
       this._silenceStartAt = 0;
       this.playNext();
     }
@@ -1086,31 +1097,17 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('error', (e) => {
+      if (this._useYtFallback) return;
       const errCode = this.audio.error?.code;
       const errMsg = this.audio.error?.message || '';
       console.warn('Audio playback stream error:', errCode, errMsg, e);
       if (!this.currentSong || (this._loadingSongId && this._loadingSongId !== this.currentSong.id)) return;
       if (!this.streamRetryCount) this.streamRetryCount = 0;
 
-      // Retry 0: Re-try server stream once with refresh=1 (before slow third-party fallback)
+      // Immediately switch to YouTube IFrame Player fallback when stream is unavailable/DRM
       if (this.streamRetryCount === 0) {
         this.streamRetryCount = 1;
-        console.log('Stream failed, retrying server with refresh=1...');
-        if (window.ui) window.ui.showToast('Memuat ulang audio...', 'info');
-        const retrySong = this.currentSong;
-        setTimeout(() => {
-          if (this.currentSong?.id === retrySong.id) {
-            this.playSong(retrySong, null, true);
-          }
-        }, 450);
-        return;
-      }
-
-      // Retry 1: Try Invidious fallback (YouTube tracks only)
-      if (this.streamRetryCount === 1 && !String(this.currentSong.id).startsWith('sc_')) {
-        this.streamRetryCount = 2;
-        console.log('Server retry failed, trying Invidious fallback...');
-        this.tryInvidiousFallback(this.currentSong.id);
+        this.startYtFallback(this.currentSong);
         return;
       }
 
@@ -1270,6 +1267,7 @@ class AudioPlayer {
   // --- Track Loading & Playback ---
   async playSong(song, queueContext = null, isRetry = false) {
     if (!song || !song.id) return;
+    this.stopYtFallback();
     if (!isRetry) this.streamRetryCount = 0;
     this._hadSignalThisTrack = false;
     this._silenceStartAt = 0;
@@ -1407,6 +1405,16 @@ class AudioPlayer {
       return;
     }
 
+    if (this._useYtFallback && this._ytPlayer?.getPlayerState) {
+      const state = this._ytPlayer.getPlayerState();
+      if (state === 1) {
+        this._ytPlayer.pauseVideo();
+      } else {
+        this._ytPlayer.playVideo();
+      }
+      return;
+    }
+
     this.initWebAudio();
     if (this.audio.paused) {
       this.audio.play().catch(e => console.warn(e));
@@ -1450,8 +1458,9 @@ class AudioPlayer {
   }
 
   playPrev() {
-    if (this.audio.currentTime > 3) {
-      this.audio.currentTime = 0;
+    const cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? this._ytPlayer.getCurrentTime() : (this.audio?.currentTime || 0);
+    if (cur > 3) {
+      this.seek(0);
       return;
     }
 
@@ -1459,11 +1468,19 @@ class AudioPlayer {
       this.queueIndex--;
       this.playSong(this.queue[this.queueIndex]);
     } else {
-      this.audio.currentTime = 0;
+      this.seek(0);
     }
   }
 
   seek(seconds) {
+    if (this._useYtFallback && this._ytPlayer?.seekTo) {
+      const dur = (this._ytPlayer.getDuration && this._ytPlayer.getDuration()) || this.currentSong?.durationSec || 999999;
+      const target = Math.max(0, Math.min(seconds, dur));
+      this._ytPlayer.seekTo(target, true);
+      this.onTimeUpdate(true);
+      if (window.lyricsManager) window.lyricsManager.updateTime(target);
+      return;
+    }
     if (this.audio) {
       const dur = this.audio.duration || this.currentSong?.durationSec || 999999;
       this.audio.currentTime = Math.max(0, Math.min(seconds, dur));
@@ -1493,8 +1510,8 @@ class AudioPlayer {
 
   onTimeUpdate(force = false) {
     if (this._isScrubbing && !force) return;
-    const cur = this.audio.currentTime || 0;
-    const dur = this.audio.duration || this.currentSong?.durationSec || 0;
+    const cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? (this._ytPlayer.getCurrentTime() || 0) : (this.audio.currentTime || 0);
+    const dur = (this._useYtFallback && this._ytPlayer?.getDuration) ? (this._ytPlayer.getDuration() || this.currentSong?.durationSec || 0) : (this.audio.duration || this.currentSong?.durationSec || 0);
     const pct = dur > 0 ? (cur / dur) * 100 : 0;
 
     const curFormatted = this.formatTime(cur);
@@ -1651,6 +1668,10 @@ class AudioPlayer {
   setVolume(val) {
     this.volume = Math.max(0, Math.min(1, val));
     this.audio.volume = this.volume;
+    if (this._ytPlayer?.setVolume) {
+      this._ytPlayer.unMute?.();
+      this._ytPlayer.setVolume(Math.round(this.volume * 100));
+    }
     if (this.dtVolFill) this.dtVolFill.style.width = (this.volume * 100) + '%';
     if (this.volume === 0) {
       this.isMuted = true;
@@ -1671,6 +1692,7 @@ class AudioPlayer {
       this.setVolume(this.volume || 0.8);
     } else {
       this.audio.volume = 0;
+      if (this._ytPlayer?.mute) this._ytPlayer.mute();
       this.isMuted = true;
       if (this.dtVolFill) this.dtVolFill.style.width = '0%';
       if (this.dtVolIconHigh) this.dtVolIconHigh.style.display = 'none';
@@ -2394,8 +2416,12 @@ class AudioPlayer {
   startLyricsSync() {
     this.stopLyricsSync();
     const tick = () => {
-      if (this.isPlaying && window.lyricsManager && this.audio && !this.audio.paused) {
-        window.lyricsManager.updateTime(this.audio.currentTime || 0);
+      if (this.isPlaying && window.lyricsManager) {
+        if (this._useYtFallback && this._ytPlayer?.getCurrentTime) {
+          window.lyricsManager.updateTime(this._ytPlayer.getCurrentTime() || 0);
+        } else if (this.audio && !this.audio.paused) {
+          window.lyricsManager.updateTime(this.audio.currentTime || 0);
+        }
       }
       if (this.isPlaying) {
         this.lyricsRaf = requestAnimationFrame(tick);
@@ -2498,6 +2524,145 @@ class AudioPlayer {
     if (window.ui) {
       const names = { wave: 'Mode Gelombang', bars: 'Mode Spektrum Bar', quantum: 'Mode Kuantum' };
       window.ui.showToast(`Visualizer: ${names[this.scVisMode]}`);
+    }
+  }
+
+  // --- YouTube IFrame Player Fallback (plays 100% of tracks when server stream is DRM/blocked) ---
+  ensureYtApi() {
+    if (window.YT?.Player) return Promise.resolve();
+    if (this._ytApiPromise) return this._ytApiPromise;
+    this._ytApiPromise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('YT IFrame API timeout')), 10000);
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        clearTimeout(timer);
+        if (typeof prevReady === 'function') prevReady();
+        resolve();
+      };
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      tag.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Failed to load YT IFrame API'));
+      };
+      document.head.appendChild(tag);
+    }).catch((err) => {
+      this._ytApiPromise = null;
+      throw err;
+    });
+    return this._ytApiPromise;
+  }
+
+  stopYtFallback() {
+    this._useYtFallback = false;
+    if (this._ytPollTimer) {
+      clearInterval(this._ytPollTimer);
+      this._ytPollTimer = null;
+    }
+    try {
+      this._ytPlayer?.stopVideo?.();
+    } catch {}
+  }
+
+  async startYtFallback(song) {
+    if (!song || this.currentSong?.id !== song.id) return;
+    try {
+      let videoId = String(song.id);
+      if (videoId.startsWith('sc_')) {
+        const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+        const q = `${song.artist || ''} ${song.title || ''}`.trim();
+        const sr = await fetch(`${apiBase}/api/search?q=${encodeURIComponent(q)}&engine=ytmusic`, { signal: AbortSignal.timeout(8000) });
+        const sd = await sr.json();
+        const match = (sd.songs || []).find(s => s.id && !String(s.id).startsWith('sc_'));
+        if (!match) throw new Error('No YouTube match for SoundCloud track');
+        videoId = match.id;
+      }
+
+      if (this.currentSong?.id !== song.id) return;
+      await this.ensureYtApi();
+      if (this.currentSong?.id !== song.id) return;
+
+      let host = document.getElementById('yt-fallback-host');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'yt-fallback-host';
+        host.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.001;pointer-events:none;bottom:0;right:0;z-index:-1;';
+        document.body.appendChild(host);
+      }
+
+      this._useYtFallback = true;
+      try {
+        this.audio.pause();
+        this.audio.removeAttribute('src');
+      } catch {}
+
+      if (this._ytPollTimer) clearInterval(this._ytPollTimer);
+      this._ytPollTimer = setInterval(() => {
+        if (this._useYtFallback && this.isPlaying) {
+          this.onTimeUpdate();
+        }
+      }, 250);
+
+      const handleState = (state) => {
+        if (!this._useYtFallback || this.currentSong?.id !== song.id) return;
+        if (state === 1) {
+          this.isPlaying = true;
+          this.streamRetryCount = 0;
+          document.body.classList.add('music-playing');
+          this.updatePlayPauseUI(true);
+          if ('mediaSession' in navigator && 'playbackState' in navigator.mediaSession) {
+            navigator.mediaSession.playbackState = 'playing';
+          }
+          if (this._ytPlayer?.setVolume) {
+            if (this.isMuted) this._ytPlayer.mute?.();
+            else this._ytPlayer.setVolume(Math.round(this.volume * 100));
+          }
+          this.startLyricsSync();
+          this.onTimeUpdate(true);
+        } else if (state === 2) {
+          this.isPlaying = false;
+          document.body.classList.remove('music-playing');
+          this.updatePlayPauseUI(false);
+        } else if (state === 0) {
+          this.stopLyricsSync();
+          this.onTrackEnded();
+        }
+      };
+
+      if (this._ytPlayer?.loadVideoById) {
+        this._ytPlayer.loadVideoById(videoId);
+      } else {
+        this._ytPlayer = new window.YT.Player('yt-fallback-host', {
+          height: '2',
+          width: '2',
+          videoId,
+          playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0 },
+          events: {
+            onReady: (ev) => {
+              if (this._useYtFallback && this.currentSong?.id === song.id) {
+                if (this.isMuted) ev.target.mute();
+                else ev.target.setVolume(Math.round(this.volume * 100));
+                ev.target.playVideo();
+              }
+            },
+            onStateChange: (ev) => handleState(ev.data),
+            onError: () => {
+              if (!this._useYtFallback || this.currentSong?.id !== song.id) return;
+              this.stopYtFallback();
+              this.isPlaying = false;
+              this.updatePlayPauseUI(false);
+              if (window.ui) window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
+              if ((this.queue.length > 1 && this.queueIndex < this.queue.length - 1) || this.isRadioMode) {
+                setTimeout(() => this.playNext(), 1500);
+              }
+            }
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('YT fallback failed:', err.message);
+      this.stopYtFallback();
+      this.tryInvidiousFallback(song.id);
     }
   }
 

@@ -32,9 +32,9 @@ class SearchManager {
 
     this.renderRecentSearches();
 
-    // Input debounce listener
-    this.searchInput.addEventListener('input', (e) => {
-      const q = e.target.value.trim();
+    // Input debounce listener (also handle Android IME compositionend)
+    const onType = (e) => {
+      const q = (e.target.value || '').trim();
       if (this.clearBtn) {
         this.clearBtn.style.display = q ? 'flex' : 'none';
       }
@@ -53,7 +53,9 @@ class SearchManager {
       this.debounceTimer = setTimeout(() => {
         this.executeSearch(q);
       }, 350);
-    });
+    };
+    this.searchInput.addEventListener('input', onType);
+    this.searchInput.addEventListener('compositionend', onType);
 
     // Instant search on Enter key
     this.searchInput.addEventListener('keydown', (e) => {
@@ -171,12 +173,27 @@ class SearchManager {
     if (this.loadingEl) this.loadingEl.style.display = 'block';
     if (this.resultsList) this.resultsList.style.display = 'none';
 
-    try {
-      const url = `${window.API_BASE || ''}/api/search?q=${encodeURIComponent(query)}&engine=${this.activeEngine}`;
-      const res = await fetch(url);
-      const data = await res.json();
+    const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+    const url = `${apiBase}/api/search?q=${encodeURIComponent(query)}&engine=${this.activeEngine}`;
 
-      this.currentResults = data.songs || [];
+    try {
+      let data = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+          break;
+        } catch (err) {
+          if (attempt === 0) {
+            await new Promise(r => setTimeout(r, 700));
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      this.currentResults = data?.songs || [];
 
       if (window.library && query.trim().length >= 2) {
         window.library.addRecentSearch(query.trim());
@@ -197,10 +214,17 @@ class SearchManager {
       this.renderResults(this.currentResults);
     } catch (err) {
       console.error('Search request failed:', err);
+      this.lastQuery = '';
       if (this.loadingEl) this.loadingEl.style.display = 'none';
       if (this.resultsList) {
-        this.resultsList.innerHTML = `<div class="empty-text">Terjadi kesalahan saat mencari lagu.</div>`;
+        this.resultsList.innerHTML = `
+          <div class="empty-text" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <span>Terjadi kesalahan saat mencari lagu. Periksa koneksi internet Anda.</span>
+            <button type="button" id="btn-retry-search" class="chip active" style="cursor:pointer;">Coba Lagi</button>
+          </div>
+        `;
         this.resultsList.style.display = 'flex';
+        document.getElementById('btn-retry-search')?.addEventListener('click', () => this.executeSearch(query, true));
       }
     }
   }
