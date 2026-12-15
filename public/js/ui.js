@@ -2411,7 +2411,8 @@ class UIManager {
     if (listEl) listEl.innerHTML = '<div class="loading-spinner"><div class="spinner"></div><span>Mencari lagu artis...</span></div>';
 
     try {
-      const res = await fetch(`${window.API_BASE || ''}/api/artist?name=${encodeURIComponent(artistName)}`);
+      const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+      const res = await fetch(`${apiBase}/api/artist?name=${encodeURIComponent(artistName)}`, { signal: AbortSignal.timeout(12000) });
       const data = await res.json();
       const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
 

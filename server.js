@@ -698,9 +698,20 @@ app.get('/api/artist', async (req, res) => {
     return res.status(400).json({ error: 'Nama artis tidak valid' });
   }
   try {
-    const rawHits = await searchYouTubeMusic(artistName, artistName);
-    const normQuery = artistName.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const tracks = rawHits.filter(isCleanSingleTrack);
+    const primaryArtist = artistName.split(/\s*(?:,|&|feat\.?|ft\.?|x)\s*/i)[0].trim() || artistName;
+    let rawHits = await searchYouTubeMusic(artistName, artistName);
+    if (rawHits.length === 0 && primaryArtist !== artistName) {
+      rawHits = await searchYouTubeMusic(primaryArtist, primaryArtist);
+    }
+    const normQuery = primaryArtist.toLowerCase().replace(/[^a-z0-9]/g, '');
+    let tracks = rawHits.filter(isCleanSingleTrack);
+    if (tracks.length < 4 && rawHits.length > 0) {
+      tracks = rawHits;
+    }
+    if (tracks.length < 5) {
+      const scTracks = await searchSoundCloud(primaryArtist, 15);
+      tracks = [...tracks, ...scTracks];
+    }
     // Prioritize tracks whose artist matches the requested artist
     tracks.sort((a, b) => {
       const aNorm = (a.artist || '').toLowerCase().replace(/[^a-z0-9]/g, '');

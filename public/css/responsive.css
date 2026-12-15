@@ -407,6 +407,10 @@
     flex-shrink: 0;
   }
 
+  .track-action-col .btn-row-next {
+    display: none;
+  }
+
   .track-action-col .btn-track-action svg {
     width: 15px;
     height: 15px;
@@ -981,8 +985,7 @@
 @media (max-width: 768px) {
   /* Mobile GPU Performance: avoid heavy blur overdraw on scrolling viewports & animated orbs */
   body.theme-liquid-glass .main-container,
-  body.theme-glassmorphism .main-container,
-  body.theme-custom .main-container {
+  body.theme-glassmorphism .main-container {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
@@ -1293,19 +1296,29 @@
     color: #f8fafc !important;
   }
 
-  /* Custom Wallpaper Theme Mobile Overrides */
+  /* Custom Wallpaper Theme Mobile Overrides (respect user's --cw-* sliders!) */
+  body.theme-custom,
+  body.theme-custom .spotify-layout {
+    background: transparent !important;
+  }
+  body.theme-custom .main-container {
+    background: rgba(10, 12, 20, var(--cw-opacity, 0.45)) !important;
+    backdrop-filter: blur(var(--cw-blur, 18px)) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(var(--cw-blur, 18px)) saturate(160%) !important;
+    border-radius: var(--cw-radius, 18px) !important;
+  }
   body.theme-custom .topbar,
   body.theme-custom .mobile-mini-player,
   body.theme-custom .mobile-bottom-nav,
   body.theme-custom .right-drawer {
-    background: rgba(14, 16, 24, var(--cw-opacity, 0.58)) !important;
-    backdrop-filter: blur(12px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+    background: rgba(14, 16, 24, calc(var(--cw-opacity, 0.45) + 0.08)) !important;
+    backdrop-filter: blur(var(--cw-blur, 18px)) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(var(--cw-blur, 18px)) saturate(165%) !important;
   }
   body.theme-custom .fullscreen-player-modal {
-    background: rgba(10, 12, 18, 0.78) !important;
-    backdrop-filter: blur(14px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    background: rgba(10, 12, 18, 0.72) !important;
+    backdrop-filter: blur(var(--cw-blur, 18px)) saturate(165%) !important;
+    -webkit-backdrop-filter: blur(var(--cw-blur, 18px)) saturate(165%) !important;
   }
   body.theme-custom:not(.cw-sync-album) .mobile-nav-item.active,
   body.theme-custom:not(.album-ambient-active) .mobile-nav-item.active {
