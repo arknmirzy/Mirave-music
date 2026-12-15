@@ -417,6 +417,8 @@
   }
 
   .track-num,
+  .track-row-play-icon,
+  .track-row:hover .track-row-play-icon,
   .track-source-col,
   .track-artist-col {
     display: none !important;
