@@ -111,9 +111,22 @@ class UIManager {
     return 'default';
   }
 
+  isMobileDevice() {
+    const uaMobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '');
+    const isCap = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
+    const narrowTouch = window.innerWidth <= 768 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    return uaMobile || isCap || narrowTouch;
+  }
+
   applyTheme(theme, save = true) {
     const validThemes = ['default', 'oled-black', 'liquid-glass', 'glassmorphism', 'material', 'comic', 'custom'];
-    const target = validThemes.includes(theme) ? theme : 'default';
+    let target = validThemes.includes(theme) ? theme : 'default';
+    if (target === 'custom' && this.isMobileDevice()) {
+      target = 'liquid-glass';
+      if (save) {
+        this.showToast('Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.', 'info');
+      }
+    }
 
     if (save) {
       document.body.classList.add('theme-transitioning');
@@ -1952,6 +1965,10 @@ class UIManager {
     }
 
     document.getElementById('btn-open-custom-studio')?.addEventListener('click', () => {
+      if (this.isMobileDevice()) {
+        this.showToast('Fitur Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.', 'info');
+        return;
+      }
       this.closeModal('modal-theme-picker');
       this.applyTheme('custom', true);
       this.syncCustomThemeStudioUI();
@@ -2723,6 +2740,20 @@ class UIManager {
   async initCustomThemeStudio() {
     if (this._cwStudioInitialized) return;
     this._cwStudioInitialized = true;
+
+    if (this.isMobileDevice()) {
+      const customCard = document.querySelector('.theme-preview-card[data-theme-opt="custom"]');
+      if (customCard) {
+        const sub = customCard.querySelector('.theme-card-meta small');
+        if (sub) sub.textContent = 'Hanya tersedia di perangkat PC / Desktop';
+      }
+      const studioBtn = document.getElementById('btn-open-custom-studio');
+      if (studioBtn) {
+        const span = studioBtn.querySelector('span');
+        if (span) span.textContent = 'Custom Wallpaper (Khusus PC)';
+      }
+      return;
+    }
 
     const cfg = window.library?.getCustomThemeSettings() || {
       blur: 18, opacity: 45, brightness: 85, saturate: 115, radius: 18,
