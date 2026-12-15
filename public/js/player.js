@@ -1325,10 +1325,8 @@ class AudioPlayer {
     // Update UI details immediately
     this.updateTrackInfoUI(song);
 
-    // Auto-open right drawer showing Now Playing Sound Card on desktop
-    if (window.innerWidth > 768 && window.openAppDrawer) {
-      window.openAppDrawer('nowplaying');
-    }
+    // Update Right Drawer & Mobile Sound Card
+    this.updateSoundCardUI(song);
 
     // Reset crossfade & set audio source to streaming endpoint
     this._crossfadeTriggered = false;

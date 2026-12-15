@@ -457,8 +457,7 @@
       <div class="drawer-drag-handle"></div>
       <div class="drawer-header">
         <div class="drawer-tabs">
-          <button class="drawer-tab active" data-drawer="nowplaying" data-i18n="drawer_tab_now">Sedang Diputar</button>
-          <button class="drawer-tab" data-drawer="lyrics" data-i18n="drawer_tab_lyrics">Lirik</button>
+          <button class="drawer-tab active" data-drawer="lyrics" data-i18n="drawer_tab_lyrics">Lirik</button>
           <button class="drawer-tab" data-drawer="queue" data-i18n="drawer_tab_queue">Antrean</button>
         </div>
         <div class="drawer-header-actions">
@@ -470,8 +469,8 @@
         </div>
       </div>
 
-      <!-- Drawer Content: Now Playing Sound Card -->
-      <div class="drawer-body active" id="drawer-nowplaying-content">
+      <!-- Drawer Content: Now Playing Sound Card (hidden) -->
+      <div class="drawer-body" id="drawer-nowplaying-content" style="display:none !important;">
         <div class="soundcard-view-scroll">
           <div class="soundcard-art-card">
             <div class="soundcard-art-wrap">
@@ -601,7 +600,7 @@
       </div>
 
       <!-- Drawer Content: Lyrics -->
-      <div class="drawer-body" id="drawer-lyrics-content">
+      <div class="drawer-body active" id="drawer-lyrics-content">
         <div class="lyrics-header-track">
           <div class="lyrics-header-meta">
             <span class="lyrics-title" id="lyrics-track-title">-</span>
