@@ -2741,16 +2741,16 @@ class UIManager {
     if (this._cwStudioInitialized) return;
     this._cwStudioInitialized = true;
 
-    if (this.isMobileDevice()) {
+    const mobile = this.isMobileDevice();
+    document.body.classList.toggle('is-mobile-device', mobile);
+    if (mobile) {
       const customCard = document.querySelector('.theme-preview-card[data-theme-opt="custom"]');
       if (customCard) {
-        const sub = customCard.querySelector('.theme-card-meta small');
-        if (sub) sub.textContent = 'Hanya tersedia di perangkat PC / Desktop';
+        customCard.style.display = 'none';
       }
-      const studioBtn = document.getElementById('btn-open-custom-studio');
-      if (studioBtn) {
-        const span = studioBtn.querySelector('span');
-        if (span) span.textContent = 'Custom Wallpaper (Khusus PC)';
+      const studioRow = document.querySelector('.custom-studio-launch-row');
+      if (studioRow) {
+        studioRow.style.display = 'none';
       }
       return;
     }

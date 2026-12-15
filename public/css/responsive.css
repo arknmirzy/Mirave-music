@@ -419,6 +419,8 @@
   .track-num,
   .track-row-play-icon,
   .track-row:hover .track-row-play-icon,
+  .track-row:focus .track-row-play-icon,
+  .track-row.active .track-row-play-icon,
   .track-source-col,
   .track-artist-col {
     display: none !important;
@@ -1298,13 +1300,13 @@
     color: #f8fafc !important;
   }
 
-  /* Custom Wallpaper Theme: PC-Only on mobile */
-  .custom-wallpaper-stage {
-    display: none !important;
-  }
+  /* Custom Wallpaper Theme & Keyboard Shortcuts: PC-Only on mobile */
+  .custom-wallpaper-stage,
   .theme-preview-card[data-theme-opt="custom"],
-  #btn-open-custom-studio {
-    opacity: 0.45 !important;
+  .custom-studio-launch-row,
+  #btn-open-custom-studio,
+  .shortcuts-mini-strip {
+    display: none !important;
   }
   body.theme-custom:not(.cw-sync-album) .mobile-nav-item.active,
   body.theme-custom:not(.album-ambient-active) .mobile-nav-item.active {
