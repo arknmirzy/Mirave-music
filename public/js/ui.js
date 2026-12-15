@@ -57,6 +57,7 @@ class UIManager {
     this.initMobileModals();
     this.initModals();
     this.initScrollTopbar();
+    this.initBackHandler();
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.initTheme());
     } else if (window.library) {
@@ -367,10 +368,11 @@ class UIManager {
   }
 
   switchView(viewId, pushHistory = true) {
-    if (pushHistory) {
+    if (pushHistory && viewId !== this.currentView) {
       this.viewHistory = this.viewHistory.slice(0, this.historyPos + 1);
       this.viewHistory.push(viewId);
       this.historyPos = this.viewHistory.length - 1;
+      this.pushBackState?.();
     }
 
     this.currentView = viewId;
@@ -735,22 +737,22 @@ class UIManager {
     const tabs = document.querySelectorAll('.drawer-tab');
 
     const openDrawer = (tabName) => {
+      if (tabName === 'nowplaying') tabName = 'lyrics';
+      const wasOpen = appLayout.classList.contains('drawer-open');
       appLayout.classList.add('drawer-open');
+      if (!wasOpen) this.pushBackState?.();
       tabs.forEach(t => t.classList.toggle('active', t.dataset.drawer === tabName));
       document.querySelectorAll('.drawer-body').forEach(b => {
         b.classList.toggle('active', b.id === `drawer-${tabName}-content`);
       });
 
-      if (btnNowPlaying) btnNowPlaying.classList.toggle('active', tabName === 'nowplaying');
+      if (btnNowPlaying) btnNowPlaying.classList.toggle('active', false);
       if (btnLyrics) btnLyrics.classList.toggle('active', tabName === 'lyrics');
       if (btnQueue) btnQueue.classList.toggle('active', tabName === 'queue');
 
       if (tabName === 'queue') this.updateQueueUI();
       if (tabName === 'lyrics' && window.lyricsManager) {
         setTimeout(() => window.lyricsManager.recenter(), 80);
-      }
-      if (tabName === 'nowplaying' && window.player) {
-        window.player.updateSoundCardUI(window.player.currentSong);
       }
     };
 
@@ -1012,6 +1014,7 @@ class UIManager {
     const openFs = () => {
       if (fsModal) {
         fsModal.classList.add('open');
+        this.pushBackState();
         document.body.classList.add('fullscreen-open');
         if (window.player) {
           window.player.updateSoundCardUI(window.player.currentSong);
@@ -2520,9 +2523,67 @@ class UIManager {
     this.openModal('modal-add-to-playlist');
   }
 
+  initBackHandler() {
+    this._handlingPop = false;
+    try {
+      if (!window.history.state?.miraveRoot) {
+        window.history.replaceState({ miraveRoot: true }, '');
+      }
+    } catch {}
+
+    window.addEventListener('popstate', () => {
+      this._handlingPop = true;
+      try {
+        const openModal = document.querySelector('.modal-backdrop.open');
+        if (openModal) {
+          openModal.classList.remove('open');
+          return;
+        }
+        if (document.body.classList.contains('apple-zoom-open')) {
+          document.getElementById('btn-apple-zoom-close')?.click() || document.getElementById('btn-zoom-apple-music')?.click();
+          return;
+        }
+        const appLayout = document.getElementById('app');
+        if (appLayout?.classList.contains('drawer-open')) {
+          this._closeDrawer?.();
+          return;
+        }
+        const fsModal = document.getElementById('fullscreen-player-modal');
+        if (fsModal?.classList.contains('open')) {
+          document.getElementById('btn-fs-dismiss')?.click();
+          return;
+        }
+        if (this.historyPos > 0) {
+          this.historyPos--;
+          this.switchView(this.viewHistory[this.historyPos], false);
+          return;
+        }
+        if (this.currentView !== 'home') {
+          this.switchView('home', false);
+        }
+      } finally {
+        setTimeout(() => { this._handlingPop = false; }, 50);
+      }
+    });
+  }
+
+  pushBackState() {
+    if (this._handlingPop) return;
+    try {
+      window.history.pushState({ miraveNav: true }, '');
+    } catch {}
+  }
+
   openModal(id) {
+    if (id === 'modal-custom-theme' && this.isMobileDevice()) {
+      this.showToast('Fitur Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.', 'info');
+      return;
+    }
     const modal = document.getElementById(id);
-    if (modal) modal.classList.add('open');
+    if (modal) {
+      if (!modal.classList.contains('open')) this.pushBackState();
+      modal.classList.add('open');
+    }
   }
 
   closeModal(id) {
