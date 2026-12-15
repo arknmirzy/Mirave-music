@@ -39,7 +39,7 @@ app.use((req, res, next) => {
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+    "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
   );
   next();
 });
@@ -273,20 +273,31 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
     }
     if (segments.length === 0) return null;
 
+    const fetchSeg = async (segUrl) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(3500) });
+          if (!r.ok) continue;
+          return Buffer.from(await r.arrayBuffer());
+        } catch {}
+      }
+      return Buffer.alloc(0);
+    };
+
+    // Fast DRM check on init segment (segments[0]) before downloading remaining segments
     const chunks = new Array(segments.length);
+    const firstBuf = await fetchSeg(segments[0]);
+    if (firstBuf.length === 0) return null;
+    const headLatin = firstBuf.subarray(0, 1400).toString('latin1');
+    if (headLatin.includes('enca') || headLatin.includes('cbcs') || headLatin.includes('pssh')) {
+      return null;
+    }
+    chunks[0] = firstBuf;
+
     const BATCH = 24;
-    for (let i = 0; i < segments.length; i += BATCH) {
+    for (let i = 1; i < segments.length; i += BATCH) {
       const slice = segments.slice(i, i + BATCH);
-      const results = await Promise.all(slice.map(async (segUrl) => {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            const r = await fetch(segUrl, { headers: { 'User-Agent': ua }, signal: AbortSignal.timeout(3500) });
-            if (!r.ok) continue;
-            return Buffer.from(await r.arrayBuffer());
-          } catch {}
-        }
-        return Buffer.alloc(0);
-      }));
+      const results = await Promise.all(slice.map(fetchSeg));
       for (let j = 0; j < results.length; j++) {
         chunks[i + j] = results[j];
       }

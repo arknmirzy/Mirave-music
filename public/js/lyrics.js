@@ -230,8 +230,21 @@ class LyricsManager {
       }
 
       if (data.syncedLyrics) {
-        this.updateTempoScale(data.lrcDuration, audioEl?.duration || knownDuration);
+        this._lastLrcDuration = data.lrcDuration || 0;
         this.renderSyncedLyrics(data.syncedLyrics);
+        this.updateTempoScale(this._lastLrcDuration, audioEl?.duration || knownDuration, song.title);
+        if (audioEl) {
+          const songIdAtSync = song.id;
+          const onDurReady = () => {
+            if (this.currentSongId !== songIdAtSync) return;
+            if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
+              this.updateTempoScale(this._lastLrcDuration, audioEl.duration, song.title);
+              this.updateTime(audioEl.currentTime || 0);
+            }
+          };
+          audioEl.addEventListener('loadedmetadata', onDurReady, { once: true });
+          audioEl.addEventListener('durationchange', onDurReady, { once: true });
+        }
       } else if (data.plainLyrics) {
         this.renderPlainLyrics(data.plainLyrics);
       } else {
@@ -423,15 +436,34 @@ class LyricsManager {
     }
   }
 
-  updateTempoScale(lrcDuration, audioDuration) {
+  updateTempoScale(lrcDuration, audioDuration, title = '') {
     const lrcDur = Number(lrcDuration) || 0;
     const realDur = Number(audioDuration) || 0;
     if (lrcDur > 15 && realDur > 15 && isFinite(realDur)) {
       const ratio = realDur / lrcDur;
-      if (ratio >= 0.68 && ratio <= 1.45 && Math.abs(ratio - 1) > 0.04) {
+      if (ratio >= 0.60 && ratio <= 1.55 && Math.abs(ratio - 1) > 0.035) {
         this.tempoScale = ratio;
         return;
       }
+    }
+    // Fallback when LRCLIB duration is absent: estimate from last lyric timestamp or title keywords
+    const lastLineTime = this.currentLyrics?.[this.currentLyrics.length - 1]?.time || 0;
+    const isSpedUp = /\b(sped\s*up|speed\s*up|nightcore)\b/i.test(title);
+    const isSlowed = /\b(slowed|slow\s*(&|and|\+|n)?\s*reverb)\b/i.test(title);
+    if ((isSpedUp || isSlowed) && lastLineTime > 20 && realDur > 15 && isFinite(realDur)) {
+      const estRatio = realDur / (lastLineTime + 8);
+      if (estRatio >= 0.60 && estRatio <= 1.55 && Math.abs(estRatio - 1) > 0.06) {
+        this.tempoScale = estRatio;
+        return;
+      }
+    }
+    if (isSpedUp) {
+      this.tempoScale = 0.82;
+      return;
+    }
+    if (isSlowed) {
+      this.tempoScale = 1.18;
+      return;
     }
     this.tempoScale = 1;
   }
