@@ -503,6 +503,20 @@ class AudioPlayer {
     return impulse;
   }
 
+  getEffectiveCurrentTime() {
+    if (this._useYtFallback && this._ytPlayer?.getCurrentTime) {
+      return this._ytPlayer.getCurrentTime() || 0;
+    }
+    return this.audio?.currentTime || 0;
+  }
+
+  getEffectiveDuration() {
+    if (this._useYtFallback && this._ytPlayer?.getDuration) {
+      return this._ytPlayer.getDuration() || this.currentSong?.durationSec || 0;
+    }
+    return (this.audio?.duration && isFinite(this.audio.duration) ? this.audio.duration : 0) || this.currentSong?.durationSec || 0;
+  }
+
   applyPlaybackRateAndPitch() {
     if (!this.audio) return;
     const speed = Math.max(0.5, Math.min(2.0, Number(this.fxState.speed) || 1.0));
@@ -523,11 +537,13 @@ class AudioPlayer {
       this.audio.playbackRate = speed;
     }
     if (this._useYtFallback && this._ytPlayer?.setPlaybackRate) {
-      try { this._ytPlayer.setPlaybackRate(speed); } catch {}
+      // YouTube IFrame API only supports discrete rates; snap to nearest supported step
+      const supported = [0.5, 0.75, 1, 1.25, 1.5, 2];
+      const closest = supported.reduce((a, b) => Math.abs(b - speed) < Math.abs(a - speed) ? b : a, 1);
+      try { this._ytPlayer.setPlaybackRate(closest); } catch {}
     }
     if (window.lyricsManager) {
-      const cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? (this._ytPlayer.getCurrentTime() || 0) : (this.audio.currentTime || 0);
-      window.lyricsManager.updateTime(cur);
+      window.lyricsManager.updateTime(this.getEffectiveCurrentTime());
     }
   }
 
@@ -2615,6 +2631,10 @@ class AudioPlayer {
           if (this._ytPlayer?.setVolume) {
             if (this.isMuted) this._ytPlayer.mute?.();
             else this._ytPlayer.setVolume(Math.round(this.volume * 100));
+          }
+          this.applyPlaybackRateAndPitch();
+          if (window.lyricsManager?.onPlaybackDurationReady) {
+            window.lyricsManager.onPlaybackDurationReady(song.id, this.getEffectiveDuration());
           }
           this.startLyricsSync();
           this.onTimeUpdate(true);
