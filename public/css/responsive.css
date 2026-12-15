@@ -1488,6 +1488,19 @@
     border-radius: 0 !important;
     border: none !important;
     transform: none !important;
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 1fr auto !important;
+    grid-template-areas: "zlyrics" "zctrl" !important;
+  }
+
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-lyrics-content {
+    display: flex !important;
+    grid-area: zlyrics !important;
+    grid-column: 1 / -1 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 58px 20px 16px 20px !important;
   }
 
   .mini-btn-like.liked,
