@@ -1058,6 +1058,7 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('pause', () => {
+      if (this._useYtFallback) return;
       this.isPlaying = false;
       document.body.classList.remove('music-playing');
       this.updatePlayPauseUI(false);
