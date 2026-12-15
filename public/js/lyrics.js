@@ -146,6 +146,10 @@ class LyricsManager {
     try {
       let knownDuration = song.durationSec ? Math.round(song.durationSec) : 0;
       const audioEl = window.player?.audio;
+      const playerDur = window.player?.getEffectiveDuration ? window.player.getEffectiveDuration() : 0;
+      if (!knownDuration && playerDur > 0) {
+        knownDuration = Math.round(playerDur);
+      }
       if (!knownDuration && audioEl) {
         if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
           knownDuration = Math.round(audioEl.duration);
@@ -231,15 +235,18 @@ class LyricsManager {
 
       if (data.syncedLyrics) {
         this._lastLrcDuration = data.lrcDuration || 0;
+        this._lastSongTitle = song.title || '';
         this.renderSyncedLyrics(data.syncedLyrics);
-        this.updateTempoScale(this._lastLrcDuration, audioEl?.duration || knownDuration, song.title);
+        const effDur = (window.player?.getEffectiveDuration ? window.player.getEffectiveDuration() : 0) || audioEl?.duration || knownDuration;
+        this.updateTempoScale(this._lastLrcDuration, effDur, song.title);
         if (audioEl) {
           const songIdAtSync = song.id;
           const onDurReady = () => {
             if (this.currentSongId !== songIdAtSync) return;
-            if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
-              this.updateTempoScale(this._lastLrcDuration, audioEl.duration, song.title);
-              this.updateTime(audioEl.currentTime || 0);
+            const curDur = (window.player?.getEffectiveDuration ? window.player.getEffectiveDuration() : 0) || audioEl.duration;
+            if (curDur && isFinite(curDur) && curDur > 0) {
+              this.updateTempoScale(this._lastLrcDuration, curDur, song.title);
+              this.updateTime(window.player?.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (audioEl.currentTime || 0));
             }
           };
           audioEl.addEventListener('loadedmetadata', onDurReady, { once: true });
@@ -436,20 +443,36 @@ class LyricsManager {
     }
   }
 
+  onPlaybackDurationReady(songId, durationSec) {
+    if (!songId || this.currentSongId !== songId || !durationSec || !isFinite(durationSec)) return;
+    if (this.currentLyrics?.length > 0 && !this.isPlainMode) {
+      this.updateTempoScale(this._lastLrcDuration || 0, durationSec, this._lastSongTitle || '');
+      const cur = window.player?.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : 0;
+      this.updateTime(cur);
+    }
+  }
+
   updateTempoScale(lrcDuration, audioDuration, title = '') {
     const lrcDur = Number(lrcDuration) || 0;
     const realDur = Number(audioDuration) || 0;
+    const isSpedUp = /\b(sped\s*up|speed\s*up|nightcore)\b/i.test(title);
+    const isSlowed = /\b(slowed|slow\s*(&|and|\+|n)?\s*reverb|reverb\s*slowed)\b/i.test(title);
+
     if (lrcDur > 15 && realDur > 15 && isFinite(realDur)) {
       const ratio = realDur / lrcDur;
-      if (ratio >= 0.60 && ratio <= 1.55 && Math.abs(ratio - 1) > 0.035) {
+      // Only apply tempo scaling on explicit speed-edited tracks OR extreme (>=15%) speed differences
+      // so normal tracks with slightly longer YouTube intros/outros stay at exact 1.0x!
+      if ((isSpedUp || isSlowed) && ratio >= 0.60 && ratio <= 1.55 && Math.abs(ratio - 1) > 0.03) {
+        this.tempoScale = ratio;
+        return;
+      }
+      if (!isSpedUp && !isSlowed && ratio >= 0.60 && ratio <= 1.55 && (ratio < 0.86 || ratio > 1.16)) {
         this.tempoScale = ratio;
         return;
       }
     }
     // Fallback when LRCLIB duration is absent: estimate from last lyric timestamp or title keywords
     const lastLineTime = this.currentLyrics?.[this.currentLyrics.length - 1]?.time || 0;
-    const isSpedUp = /\b(sped\s*up|speed\s*up|nightcore)\b/i.test(title);
-    const isSlowed = /\b(slowed|slow\s*(&|and|\+|n)?\s*reverb)\b/i.test(title);
     if ((isSpedUp || isSlowed) && lastLineTime > 20 && realDur > 15 && isFinite(realDur)) {
       const estRatio = realDur / (lastLineTime + 8);
       if (estRatio >= 0.60 && estRatio <= 1.55 && Math.abs(estRatio - 1) > 0.06) {
