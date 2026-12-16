@@ -2531,36 +2531,42 @@ class UIManager {
       }
     } catch {}
 
+    window.miraveHandleBack = () => {
+      const openModal = document.querySelector('.modal-backdrop.open');
+      if (openModal) {
+        openModal.classList.remove('open');
+        return true;
+      }
+      if (document.body.classList.contains('apple-zoom-open')) {
+        document.getElementById('btn-apple-zoom-close')?.click() || document.getElementById('btn-zoom-apple-music')?.click();
+        return true;
+      }
+      const appLayout = document.getElementById('app');
+      if (appLayout?.classList.contains('drawer-open')) {
+        this._closeDrawer?.();
+        return true;
+      }
+      const fsModal = document.getElementById('fullscreen-player-modal');
+      if (fsModal?.classList.contains('open')) {
+        document.getElementById('btn-fs-dismiss')?.click();
+        return true;
+      }
+      if (this.historyPos > 0) {
+        this.historyPos--;
+        this.switchView(this.viewHistory[this.historyPos], false);
+        return true;
+      }
+      if (this.currentView !== 'home') {
+        this.switchView('home', false);
+        return true;
+      }
+      return false;
+    };
+
     window.addEventListener('popstate', () => {
       this._handlingPop = true;
       try {
-        const openModal = document.querySelector('.modal-backdrop.open');
-        if (openModal) {
-          openModal.classList.remove('open');
-          return;
-        }
-        if (document.body.classList.contains('apple-zoom-open')) {
-          document.getElementById('btn-apple-zoom-close')?.click() || document.getElementById('btn-zoom-apple-music')?.click();
-          return;
-        }
-        const appLayout = document.getElementById('app');
-        if (appLayout?.classList.contains('drawer-open')) {
-          this._closeDrawer?.();
-          return;
-        }
-        const fsModal = document.getElementById('fullscreen-player-modal');
-        if (fsModal?.classList.contains('open')) {
-          document.getElementById('btn-fs-dismiss')?.click();
-          return;
-        }
-        if (this.historyPos > 0) {
-          this.historyPos--;
-          this.switchView(this.viewHistory[this.historyPos], false);
-          return;
-        }
-        if (this.currentView !== 'home') {
-          this.switchView('home', false);
-        }
+        window.miraveHandleBack();
       } finally {
         setTimeout(() => { this._handlingPop = false; }, 50);
       }

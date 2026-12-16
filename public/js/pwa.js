@@ -203,6 +203,11 @@ class PWAInstaller {
       if (this.mobileBanner && !dismissed) {
         this.mobileBanner.style.display = 'flex';
       }
+    } else {
+      // On PC / Desktop browser, keep topbar install button visible so user can install as PC App
+      if (this.topbarInstallBtn) {
+        this.topbarInstallBtn.style.display = 'inline-flex';
+      }
     }
   }
 

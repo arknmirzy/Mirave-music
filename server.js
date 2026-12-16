@@ -1468,7 +1468,7 @@ app.post('/api/import-playlist', async (req, res) => {
 function cleanLyricsText(str = '') {
   return str
     .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/\((official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|terjemahan|remaster(ed)?|live|explicit|visualizer|album version|mv|hd|4k|slowed|reverb|speed\s*up|nightcore|cover)[^)]*\)/gi, ' ')
+    .replace(/\((official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|terjemahan|remaster(ed)?|live|explicit|visualizer|album version|mv|hd|4k|slowed|reverb|sped\s*up|speed\s*up|nightcore|cover)[^)]*\)/gi, ' ')
     .replace(/\b(feat\.?|ft\.?|prod\.?\s*by)\s+[^-\(\]\[]+/gi, ' ')
     .replace(/[-–—]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|mv|hd|4k)\b.*/gi, '')
     .replace(/\|.*$/g, '')
@@ -1672,10 +1672,14 @@ app.get('/api/lyrics', async (req, res) => {
           t: cleanTrack, a: primaryArtist, strictDur: false
         });
       }
-      // Track-only search with strict duration check (crucial when YouTube uploader is a lyrics/fan channel)
+      // Track-only search with strict duration check, then relaxed duration fallback
       searchPlans.push({
         url: `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`,
         t: cleanTrack, a: '', strictDur: true
+      });
+      searchPlans.push({
+        url: `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`,
+        t: cleanTrack, a: '', strictDur: false
       });
 
       for (const plan of searchPlans) {

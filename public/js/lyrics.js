@@ -179,7 +179,8 @@ class LyricsManager {
         duration: knownDuration || ''
       });
 
-      const res = await fetch(`${window.API_BASE || ''}/api/lyrics?${params.toString()}`);
+      const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+      const res = await fetch(`${apiBase}/api/lyrics?${params.toString()}`, { signal: AbortSignal.timeout(10000) });
       const data = await res.json();
 
       // Guard against stale async responses if the user skipped to another song
@@ -194,13 +195,37 @@ class LyricsManager {
             artist: song.artist,
             duration: realDur
           });
-          const retryRes = await fetch(`${window.API_BASE || ''}/api/lyrics?${retryParams.toString()}`);
+          const retryRes = await fetch(`${apiBase}/api/lyrics?${retryParams.toString()}`, { signal: AbortSignal.timeout(10000) });
           const retryData = await retryRes.json();
           if (this.currentSongId !== song.id) return;
           if (retryData.syncedLyrics || retryData.plainLyrics) {
             Object.assign(data, retryData);
           }
         }
+      }
+
+      // Client-side direct LRCLIB fallback if server returned empty
+      if (!data.syncedLyrics && !data.plainLyrics) {
+        try {
+          const cleanQ = `${song.title || ''} ${song.artist || ''}`
+            .replace(/\[[^\]]*\]|\([^\)]*\)/g, ' ')
+            .replace(/\b(official|video|audio|lyrics?|mv|hd|4k)\b/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (cleanQ) {
+            const lrcRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanQ)}`, { signal: AbortSignal.timeout(6000) });
+            if (lrcRes.ok) {
+              const items = await lrcRes.json();
+              if (this.currentSongId !== song.id) return;
+              const hit = Array.isArray(items) ? (items.find(i => i.syncedLyrics) || items.find(i => i.plainLyrics)) : null;
+              if (hit) {
+                data.syncedLyrics = hit.syncedLyrics || null;
+                data.plainLyrics = hit.plainLyrics || null;
+                data.lrcDuration = hit.duration || null;
+              }
+            }
+          }
+        } catch {}
       }
 
       // If audio metadata still hasn't arrived when lyrics returned, re-query once loadedmetadata fires
