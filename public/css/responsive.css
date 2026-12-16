@@ -1503,6 +1503,61 @@
     padding: 58px 20px 16px 20px !important;
   }
 
+  /* 60fps GPU-composited Lyrics on Mobile/APK: no filter:blur or font-size reflow */
+  .lyric-line,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line {
+    filter: none !important;
+    will-change: transform, opacity;
+    contain: layout style;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease, color 0.24s ease !important;
+  }
+  .lyric-line {
+    font-size: 1.24rem !important;
+  }
+  .lyric-line.active {
+    font-size: 1.24rem !important;
+    transform: scale(1.06) !important;
+    filter: none !important;
+  }
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line {
+    font-size: 1.75rem !important;
+  }
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.active {
+    font-size: 1.75rem !important;
+    transform: scale(1.06) !important;
+    filter: none !important;
+  }
+  .lyric-line.near,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.near {
+    opacity: 0.52 !important;
+    filter: none !important;
+  }
+  .lyric-line.mid,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.mid {
+    opacity: 0.34 !important;
+    filter: none !important;
+  }
+  .lyric-line.far,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.far {
+    opacity: 0.20 !important;
+    filter: none !important;
+  }
+  .lyric-line.past.near,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.near {
+    opacity: 0.28 !important;
+    filter: none !important;
+  }
+  .lyric-line.past.mid,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.mid {
+    opacity: 0.18 !important;
+    filter: none !important;
+  }
+  .lyric-line.past.far,
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.past.far {
+    opacity: 0.11 !important;
+    filter: none !important;
+  }
+
   .mini-btn-like.liked,
   .btn-fs-like.liked {
     color: #ff3b5c !important;
