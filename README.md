@@ -1,0 +1,29 @@
+# Mirave Music
+
+Ad-free, high-performance music streaming web application and Android APK with multi-engine search, synchronized lyrics, Web Audio equalizer, and adaptive themes.
+
+## Features
+
+- Multi-Engine Search: Search tracks across YouTube Music, YouTube Standard, and SoundCloud with instant fallback.
+- Reliable Audio Streaming: Parallel stream resolution, fast DRM detection on HLS segments, and automatic YouTube IFrame Player fallback for uninterrupted playback.
+- Synchronized Lyrics: Real-time 60fps lyrics synchronization with tempo scaling for sped-up and slowed+reverb tracks, manual offset adjustment, and full-screen Apple Zoom mode.
+- Web Audio Equalizer and Effects: 3-band EQ, bass boost, treble boost, lowpass filter, reverb, 8D spatial audio, playback speed and pitch controls, and live canvas visualizer.
+- Offline Library and Playlists: Save tracks offline, import local FLAC/MP3/WAV files, create custom playlists, import playlists, and track listening history.
+- Adaptive Themes: Default, OLED Black, Liquid Glass (with dynamic album cover ambient colors), Glassmorphism, Material You, Comic, and PC-only Custom Wallpaper Studio.
+- Cross-Platform Support: Works on desktop browsers, mobile browsers, Vercel Serverless, and Android APK (Capacitor) with native back-gesture navigation and one-tap APK install from the web.
+
+## Quick Start (Local)
+
+```bash
+npm install
+npm start
+```
+
+Open `http://localhost:3000` on PC or your local network IP on mobile.
+
+## Android APK Build
+
+```bash
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
