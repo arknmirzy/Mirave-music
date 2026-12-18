@@ -1829,5 +1829,18 @@
   .tab-pill:active {
     transform: scale(0.92) !important;
   }
+
+  /* Fast 60fps view switching on mobile: disable heavy per-card stagger animations */
+  .view-content.active {
+    animation: viewFadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .view-content.active .music-card,
+  .view-content.active .chart-row,
+  .view-content.active .genre-card,
+  .view-content.active .track-row,
+  .view-content.active .for-you-album-card {
+    animation: none !important;
+  }
 }
 

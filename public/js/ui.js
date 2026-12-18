@@ -376,6 +376,11 @@ class UIManager {
     }
 
     this.currentView = viewId;
+    try {
+      if (['home', 'explore', 'library', 'search'].includes(viewId)) {
+        localStorage.setItem('mirave_last_view', viewId);
+      }
+    } catch {}
 
     // Hide all views, activate target
     document.querySelectorAll('.view-content').forEach(view => {
