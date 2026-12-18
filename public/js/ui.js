@@ -2124,6 +2124,7 @@ class UIManager {
       });
       syncCrossfadeUI();
     };
+    this.syncFXControls = syncFXUI;
 
     const openFXModal = () => {
       syncFXUI();

@@ -495,7 +495,7 @@ class AudioPlayer {
 
       // Restore EQ preset & Audio FX
       if (window.library) {
-        this.setEqualizerPreset(window.library.getSettings().eqPreset || 'flat');
+        this.setEqualizerPreset(window.library.getSettings().eqPreset || 'flat', true);
       }
       this.applyAudioFX();
       this.updateWebAudioRouting();
@@ -504,12 +504,22 @@ class AudioPlayer {
     }
   }
 
-  setEqualizerPreset(preset) {
+  setEqualizerPreset(preset, fromInit = false) {
     this.initWebAudio();
     if (this.audioCtx?.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});
     }
     if (!this.lowFilter || !this.midFilter || !this.highFilter) return;
+
+    if (!fromInit) {
+      // Clear manual custom 5-band EQ & manual FX/Speed/Pitch overrides so Sound Tuning presets take full effect
+      this.customEqBands = [0, 0, 0, 0, 0];
+      if (this.eqBandFilters && this.audioCtx) {
+        this.eqBandFilters.forEach(f => f.gain.setTargetAtTime(0, this.audioCtx.currentTime, 0.02));
+      }
+      if (window.library) window.library.updateSettings({ eqBands: [0, 0, 0, 0, 0] });
+    }
+
     switch (preset) {
       case 'bass':
         this.lowFilter.gain.value = 10;
@@ -548,11 +558,25 @@ class AudioPlayer {
         this.highFilter.gain.value = 0;
         break;
     }
-    this.updateWebAudioRouting();
     if (window.library) {
       window.library.updateSettings({ eqPreset: preset });
     }
-    this.updateFXIndicator();
+    if (!fromInit) {
+      this.setAudioFX({
+        speed: 1.0,
+        pitch: 0,
+        linkSpeedPitch: false,
+        reverb: 0,
+        bassBoost: 0,
+        trebleBoost: 0,
+        lowpass: 20000,
+        spatial8d: false
+      }, true);
+      window.ui?.syncFXControls?.();
+    } else {
+      this.updateWebAudioRouting();
+      this.updateFXIndicator();
+    }
   }
 
   // --- Audio FX Engine (Speed, Pitch, Reverb, Bass, Treble, Lowpass, 8D) ---
