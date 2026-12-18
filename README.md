@@ -21,6 +21,19 @@ npm start
 
 Open `http://localhost:3000` on PC or your local network IP on mobile.
 
+## Run on Linux
+
+1. Make sure Node.js and npm are installed:
+   - Ubuntu / Debian: `sudo apt update && sudo apt install -y nodejs npm`
+   - Fedora: `sudo dnf install -y nodejs npm`
+   - Arch Linux: `sudo pacman -S nodejs npm`
+2. Run the startup script (automatically installs dependencies if missing and starts the server):
+   ```bash
+   chmod +x start.sh
+   ./start.sh
+   ```
+3. Open `http://localhost:3000` in your browser if it does not open automatically.
+
 ## Android APK Build
 
 ```bash
