@@ -256,7 +256,11 @@ class AudioPlayer {
     if (this.audioCtx) return;
     try {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
-      this.audioCtx = new AudioContext();
+      try {
+        this.audioCtx = new AudioContext({ latencyHint: 'playback' });
+      } catch {
+        this.audioCtx = new AudioContext();
+      }
 
       this.audioSource = this.audioCtx.createMediaElementSource(this.audio);
       this.analyser = this.audioCtx.createAnalyser();
@@ -426,8 +430,20 @@ class AudioPlayer {
       winGain2.connect(this.fxPitchWet);
       this.fxPitchWet.connect(pitchMerge);
 
+      // Anti-clipping headroom + transparent limiter (prevents EQ/Bass digital crackle)
+      this.eqHeadroomGain = this.audioCtx.createGain();
+      this.eqHeadroomGain.gain.value = 0.85;
+      this.masterLimiter = this.audioCtx.createDynamicsCompressor();
+      this.masterLimiter.threshold.value = -2.0;
+      this.masterLimiter.knee.value = 6.0;
+      this.masterLimiter.ratio.value = 12.0;
+      this.masterLimiter.attack.value = 0.002;
+      this.masterLimiter.release.value = 0.08;
+
       pitchMerge.connect(this.fxPanner);
-      this.fxPanner.connect(this.analyser);
+      this.fxPanner.connect(this.eqHeadroomGain);
+      this.eqHeadroomGain.connect(this.masterLimiter);
+      this.masterLimiter.connect(this.analyser);
       this.analyser.connect(this.audioCtx.destination);
 
       // Restore EQ preset & Audio FX
@@ -777,10 +793,38 @@ class AudioPlayer {
     );
   }
 
+  needsHeavyFx() {
+    const fx = this.fxState || {};
+    const semitones = fx.linkSpeedPitch ? 0 : (Number(fx.pitch) || 0);
+    return (fx.reverb || 0) > 0 || Math.abs(semitones) >= 0.05 || Boolean(fx.spatial8d);
+  }
+
   updateWebAudioRouting() {
     if (!this.audioSource || !this.lowFilter || !this.analyser) return;
     try {
       this.audioSource.disconnect();
+      if (this.fxLowpassFilter && this.eqHeadroomGain && this.fxDryGain && this.fxConvolver) {
+        this.fxLowpassFilter.disconnect();
+        if (this.needsHeavyFx()) {
+          this.fxLowpassFilter.connect(this.fxDryGain);
+          this.fxLowpassFilter.connect(this.fxConvolver);
+        } else {
+          // Bypass Convolver, Pitch Shifter & StereoPanner when only EQ/Tone is active
+          this.fxLowpassFilter.connect(this.eqHeadroomGain);
+        }
+      }
+      if (this.eqHeadroomGain && this.audioCtx) {
+        const maxBoost = Math.max(
+          this.lowFilter?.gain?.value || 0,
+          this.midFilter?.gain?.value || 0,
+          this.highFilter?.gain?.value || 0,
+          this.fxState?.bassBoost || 0,
+          this.fxState?.trebleBoost || 0,
+          ...(this.customEqBands || [0])
+        );
+        const targetGain = maxBoost > 4 ? Math.max(0.55, 1 / Math.pow(10, (maxBoost - 3) / 40)) : 0.92;
+        this.eqHeadroomGain.gain.setTargetAtTime(targetGain, this.audioCtx.currentTime, 0.02);
+      }
       if (this.fxState?.lossless || this.isFxNeutral()) {
         // Clean direct path when lossless or all FX/EQ are neutral (prevents mobile WebAudio crackle)
         this.audioSource.connect(this.analyser);
