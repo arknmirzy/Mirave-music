@@ -1128,6 +1128,8 @@ class AudioPlayer {
 
     this.audio.addEventListener('playing', () => {
       if (!this.lyricsRaf) this.startLyricsSync();
+      if (this.isPlaying && !this.ambientAnimFrame) this.startAmbientVisualizer();
+      if (this.isPlaying && this.visualizerActive && !this.visAnimFrame) this.startVisualizerLoop();
     });
 
     this.audio.addEventListener('timeupdate', () => {
@@ -2490,6 +2492,10 @@ class AudioPlayer {
 
         // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics (Album Color Synced)
         if (this.ambientCanvas && this.ambientCtx) {
+          if (!this.ambientCanvas.width) {
+            this.ambientCanvas.width = this.ambientCanvas.parentElement?.clientWidth || window.innerWidth || 360;
+            this.ambientCanvas.height = 5;
+          }
           const ctx = this.ambientCtx;
           const w = this.ambientCanvas.width;
           const h = this.ambientCanvas.height;
@@ -2808,14 +2814,23 @@ class AudioPlayer {
           if (window.lyricsManager?.onPlaybackDurationReady) {
             window.lyricsManager.onPlaybackDurationReady(song.id, this.getEffectiveDuration());
           }
+          this.startAmbientVisualizer();
+          if (this.visualizerActive) {
+            this.startVisualizerLoop();
+          }
           this.startLyricsSync();
           this.onTimeUpdate(true);
         } else if (state === 2) {
           this.isPlaying = false;
           document.body.classList.remove('music-playing');
           this.updatePlayPauseUI(false);
-        } else if (state === 0) {
+          this.stopAmbientVisualizer();
           this.stopLyricsSync();
+          this.stopVisualizerLoop();
+        } else if (state === 0) {
+          this.stopAmbientVisualizer();
+          this.stopLyricsSync();
+          this.stopVisualizerLoop();
           this.onTrackEnded();
         }
       };
