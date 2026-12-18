@@ -1757,3 +1757,77 @@
     height: 40px;
   }
 }
+
+/* Smooth GPU-composited Popup / Sheet / Button Animations on Mobile */
+@media (max-width: 900px) {
+  .modal-backdrop {
+    display: flex !important;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s ease;
+  }
+
+  .modal-backdrop.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .modal-backdrop .modal-box,
+  .modal-backdrop .modal-fx-box {
+    transform: translate3d(0, 14px, 0) scale(0.95);
+    opacity: 0;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    will-change: transform, opacity;
+  }
+
+  .modal-backdrop.open .modal-box,
+  .modal-backdrop.open .modal-fx-box {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+
+  .fullscreen-player-modal {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
+    will-change: transform, opacity;
+  }
+
+  .right-drawer {
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
+    will-change: transform, opacity;
+  }
+
+  .btn-icon,
+  .btn-player-ctrl,
+  .fs-ctrl-btn,
+  .fs-play-btn,
+  .fs-tool-btn,
+  .mini-btn-next,
+  .mini-btn-play,
+  .btn-fs-dismiss,
+  .btn-fs-menu,
+  .btn-fs-like,
+  .mobile-nav-item,
+  .genre-pill,
+  .tab-pill {
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.16s ease !important;
+  }
+
+  .btn-icon:active,
+  .btn-player-ctrl:active,
+  .fs-ctrl-btn:active,
+  .fs-play-btn:active,
+  .fs-tool-btn:active,
+  .mini-btn-next:active,
+  .mini-btn-play:active,
+  .btn-fs-dismiss:active,
+  .btn-fs-menu:active,
+  .btn-fs-like:active,
+  .mobile-nav-item:active,
+  .genre-pill:active,
+  .tab-pill:active {
+    transform: scale(0.92) !important;
+  }
+}
+

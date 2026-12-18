@@ -65,8 +65,9 @@ class LyricsManager {
     this.userOffset = Number(Math.max(-15, Math.min(15, this.userOffset + delta)).toFixed(2));
     this.saveSongOffset(this.currentSongId, this.userOffset);
     this.updateSyncBadge();
-    if (window.player?.audio) {
-      this.updateTime(window.player.audio.currentTime || 0);
+    if (window.player) {
+      const cur = window.player.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (window.player.audio?.currentTime || 0);
+      this.updateTime(cur);
     }
   }
 
@@ -74,8 +75,9 @@ class LyricsManager {
     this.userOffset = 0;
     this.saveSongOffset(this.currentSongId, 0);
     this.updateSyncBadge();
-    if (window.player?.audio) {
-      this.updateTime(window.player.audio.currentTime || 0);
+    if (window.player) {
+      const cur = window.player.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (window.player.audio?.currentTime || 0);
+      this.updateTime(cur);
     }
   }
 
@@ -430,8 +432,9 @@ class LyricsManager {
     this.lyricsContainer.appendChild(fragment);
 
     // Initial positioning if already playing
-    if (window.player && window.player.audio) {
-      this.updateTime(window.player.audio.currentTime || 0);
+    if (window.player) {
+      const cur = window.player.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (window.player.audio?.currentTime || 0);
+      this.updateTime(cur);
     }
   }
 
@@ -463,8 +466,9 @@ class LyricsManager {
 
     this.lyricsContainer.appendChild(fragment);
 
-    if (window.player && window.player.audio) {
-      this.updateTime(window.player.audio.currentTime || 0);
+    if (window.player) {
+      const cur = window.player.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (window.player.audio?.currentTime || 0);
+      this.updateTime(cur);
     }
   }
 
@@ -522,9 +526,11 @@ class LyricsManager {
     let newIndex = -1;
 
     if (this.isPlainMode) {
-      const dur = (window.player?.audio?.duration && isFinite(window.player.audio.duration))
-        ? window.player.audio.duration
-        : (window.player?.currentSong?.durationSec || 0);
+      const dur = window.player?.getEffectiveDuration
+        ? window.player.getEffectiveDuration()
+        : ((window.player?.audio?.duration && isFinite(window.player.audio.duration))
+          ? window.player.audio.duration
+          : (window.player?.currentSong?.durationSec || 0));
       if (dur > 5) {
         const usable = Math.max(5, dur * 0.90);
         const t = Math.max(0, currentTime + (this.userOffset || 0) - dur * 0.05);
@@ -575,8 +581,8 @@ class LyricsManager {
         }
       });
 
-      // Smooth centered auto-scroll (also recenter immediately on seek jumps > 2 lines)
-      const isJump = prevIndex >= 0 && Math.abs(newIndex - prevIndex) > 2;
+      // Smooth centered auto-scroll (also recenter immediately on initial mid-song load or seek jumps > 2 lines)
+      const isJump = (prevIndex < 0 && newIndex > 0) || (prevIndex >= 0 && Math.abs(newIndex - prevIndex) > 2);
       if (this.activeIndex >= 0 && this.currentLyrics[this.activeIndex]?.el) {
         const activeEl = this.currentLyrics[this.activeIndex].el;
         if ((!this.userInteracting || isJump) && this.lyricsContainer) {
@@ -592,6 +598,7 @@ class LyricsManager {
     const parent = container.parentElement;
     // Normal drawer scrolls on #drawer-lyrics-content (parent), Apple Zoom scrolls on #lyrics-container
     const scrollEl = (container.scrollHeight > container.clientHeight + 4) ? container : (parent || container);
+    if (!scrollEl || scrollEl.clientHeight <= 0) return;
 
     const cRect = scrollEl.getBoundingClientRect();
     const eRect = activeEl.getBoundingClientRect();

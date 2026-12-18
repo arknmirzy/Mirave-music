@@ -462,16 +462,28 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const scoredHits = basePool
       .map(hit => {
         const ht = `${hit.title || ''} ${hit.artist || ''}`.toLowerCase();
+        const titleOnly = (hit.title || '').toLowerCase();
         const isVariant = /\b(remix|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d)\b/i.test(ht);
         let score = 0;
+        let titleMatches = 0;
         for (const tok of titleTokens) {
-          if (ht.includes(tok)) score += 2;
+          if (titleOnly.includes(tok)) {
+            titleMatches++;
+            score += 3;
+          } else if (ht.includes(tok)) {
+            titleMatches++;
+            score += 1;
+          }
         }
         if (cleanArtist && ht.includes(cleanArtist.toLowerCase().split(/\s+/)[0])) score += 2;
-        if (!wantVariant && isVariant) score -= 5;
-        return { hit, score };
+        if (!wantVariant && isVariant) score -= 6;
+        return { hit, score, titleMatches };
       })
-      .filter(x => titleTokens.length === 0 || x.score > 0)
+      .filter(x => {
+        if (titleTokens.length === 0) return x.score > 0;
+        const minRequired = titleTokens.length === 1 ? 1 : Math.max(2, Math.ceil(titleTokens.length * 0.65));
+        return x.titleMatches >= Math.min(titleTokens.length, minRequired) && x.score >= 3;
+      })
       .sort((a, b) => b.score - a.score)
       .map(x => x.hit);
 

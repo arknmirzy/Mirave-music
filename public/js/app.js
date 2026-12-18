@@ -53,12 +53,19 @@ function bindPlaybackButtons() {
   document.getElementById('fs-play-pause')?.addEventListener('click', () => p.togglePlayPause());
 
   // Next buttons
-  document.getElementById('btn-next')?.addEventListener('click', () => p.playNext());
-  document.getElementById('mini-next')?.addEventListener('click', (e) => {
+  document.getElementById('btn-next')?.addEventListener('click', (e) => {
     e.stopPropagation();
     p.playNext();
   });
-  document.getElementById('fs-next-btn')?.addEventListener('click', () => p.playNext());
+  document.getElementById('mini-next')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    p.playNext();
+  });
+  document.getElementById('fs-next-btn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    p.playNext();
+  });
 
   // Prev buttons
   document.getElementById('btn-prev')?.addEventListener('click', () => p.playPrev());
