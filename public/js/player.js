@@ -548,6 +548,7 @@ class AudioPlayer {
   }
 
   applyAudioFX() {
+    this.updateWebAudioRouting();
     this.applyPlaybackRateAndPitch();
     if (!this.audioCtx) return;
 
@@ -743,12 +744,27 @@ class AudioPlayer {
     }
   }
 
+  isFxNeutral() {
+    const fx = this.fxState || {};
+    return (
+      (fx.low || 0) === 0 &&
+      (fx.mid || 0) === 0 &&
+      (fx.high || 0) === 0 &&
+      (fx.bassBoost || 0) === 0 &&
+      (fx.trebleBoost || 0) === 0 &&
+      (!fx.lowpass || fx.lowpass >= 19500) &&
+      (fx.reverb || 0) === 0 &&
+      (fx.pitch || 0) === 0 &&
+      !fx.spatial8d
+    );
+  }
+
   updateWebAudioRouting() {
     if (!this.audioSource || !this.lowFilter || !this.analyser) return;
     try {
       this.audioSource.disconnect();
-      if (this.fxState?.lossless) {
-        // Bit-Perfect Bypass: route directly to Analyser -> Destination (zero EQ/FX/Convolver/Delay coloration)
+      if (this.fxState?.lossless || this.isFxNeutral()) {
+        // Clean direct path when lossless or all FX/EQ are neutral (prevents mobile WebAudio crackle)
         this.audioSource.connect(this.analyser);
       } else {
         this.audioSource.connect(this.lowFilter);
@@ -2079,52 +2095,70 @@ class AudioPlayer {
 
   resizeCanvas() {
     if (!this.canvas) return;
-    this.canvas.width = this.canvas.offsetWidth * window.devicePixelRatio || 600;
-    this.canvas.height = this.canvas.offsetHeight * window.devicePixelRatio || 300;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.canvas.offsetWidth || this.canvas.parentElement?.clientWidth || 320;
+    const h = this.canvas.offsetHeight || this.canvas.parentElement?.clientHeight || 180;
+    this.canvas.width = Math.max(1, Math.round(w * dpr));
+    this.canvas.height = Math.max(1, Math.round(h * dpr));
   }
 
   startVisualizerLoop() {
-    if (this.visAnimFrame || !this.analyser || !this.canvasCtx) return;
+    if (this.visAnimFrame || !this.canvasCtx) return;
+    this.resizeCanvas();
 
-    const bufferLength = this.analyser.frequencyBinCount;
+    const bufferLength = this.analyser ? this.analyser.frequencyBinCount : 128;
     const dataArray = new Uint8Array(bufferLength);
 
     const draw = () => {
-      // Pause drawing if tab hidden to save CPU/battery completely
       if (document.hidden || !this.isPlaying || !this.visualizerActive) {
         this.stopVisualizerLoop();
         return;
       }
 
       this.visAnimFrame = requestAnimationFrame(draw);
-      this.analyser.getByteFrequencyData(dataArray);
+      if (this.analyser && !this._useYtFallback) {
+        this.analyser.getByteFrequencyData(dataArray);
+      } else {
+        // Smooth rhythmic fallback spectrum when playing via YouTube IFrame
+        const t = performance.now() * 0.004;
+        for (let i = 0; i < bufferLength; i++) {
+          const wave = Math.sin(t * 1.7 + i * 0.42) * 0.5 + Math.cos(t * 2.9 - i * 0.27) * 0.5;
+          const bassEnv = Math.max(0.25, 1 - (i / bufferLength) * 0.7);
+          dataArray[i] = Math.max(18, Math.min(245, Math.round((0.48 + 0.42 * wave) * 220 * bassEnv)));
+        }
+      }
 
       const width = this.canvas.width;
       const height = this.canvas.height;
+      if (!width || !height) return;
       const ctx = this.canvasCtx;
 
       ctx.clearRect(0, 0, width, height);
 
       const pal = this.getEnginePalette();
       const barCount = 48;
-      const barWidth = (width / barCount) * 0.75;
+      const barWidth = Math.max(2, (width / barCount) * 0.75);
       const gap = (width / barCount) * 0.25;
+
+      const grad = ctx.createLinearGradient(0, height, 0, 0);
+      grad.addColorStop(0, `rgba(${pal.c2Str}, 0.38)`);
+      grad.addColorStop(0.6, `rgba(${pal.c1Str}, 0.85)`);
+      grad.addColorStop(1, `rgb(${pal.accentStr})`);
+      ctx.fillStyle = grad;
 
       for (let i = 0; i < barCount; i++) {
         const val = dataArray[i * 2] || 0;
-        const barHeight = (val / 255) * (height * 0.85);
+        const barHeight = Math.max(2, (val / 255) * (height * 0.85));
         const x = i * (barWidth + gap) + gap;
         const y = height - barHeight;
 
-        const grad = ctx.createLinearGradient(0, height, 0, 0);
-        grad.addColorStop(0, `rgba(${pal.c2Str}, 0.38)`);
-        grad.addColorStop(0.6, `rgba(${pal.c1Str}, 0.85)`);
-        grad.addColorStop(1, `rgb(${pal.accentStr})`);
-
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
-        ctx.fill();
+        if (ctx.roundRect && barHeight >= 6) {
+          ctx.beginPath();
+          ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
+          ctx.fill();
+        } else {
+          ctx.fillRect(x, y, barWidth, barHeight);
+        }
       }
     };
 

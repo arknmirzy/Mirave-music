@@ -454,12 +454,33 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     if (!scHits.length) return null;
 
     const normalHits = scHits.filter(h => !h.durationSec || h.durationSec <= 900);
-    const rankedHits = normalHits.length ? normalHits : scHits;
-    for (const hit of rankedHits.slice(0, 4)) {
+    const basePool = normalHits.length ? normalHits : scHits;
+    const reqLower = `${rawTitle} ${rawArtist}`.toLowerCase();
+    const wantVariant = /\b(remix|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|live|instrumental|karaoke|8d)\b/i.test(reqLower);
+    const titleTokens = cleanTitle.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+
+    const scoredHits = basePool
+      .map(hit => {
+        const ht = `${hit.title || ''} ${hit.artist || ''}`.toLowerCase();
+        const isVariant = /\b(remix|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d)\b/i.test(ht);
+        let score = 0;
+        for (const tok of titleTokens) {
+          if (ht.includes(tok)) score += 2;
+        }
+        if (cleanArtist && ht.includes(cleanArtist.toLowerCase().split(/\s+/)[0])) score += 2;
+        if (!wantVariant && isVariant) score -= 5;
+        return { hit, score };
+      })
+      .filter(x => titleTokens.length === 0 || x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map(x => x.hit);
+
+    if (!scoredHits.length) return null;
+    for (const hit of scoredHits.slice(0, 4)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (resolved) return resolved;
     }
-    return await resolveSoundCloudStreamInfo(rankedHits[0].id, false, true);
+    return await resolveSoundCloudStreamInfo(scoredHits[0].id, false, true);
   } catch {
     return null;
   }
