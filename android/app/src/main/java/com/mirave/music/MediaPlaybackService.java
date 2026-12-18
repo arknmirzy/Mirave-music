@@ -93,6 +93,7 @@ public class MediaPlaybackService extends Service {
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null && !art.equals(currentArtUrl)) {
                     currentArtUrl = art;
+                    currentArtBitmap = null;
                     loadArtworkAsync(art);
                 }
             } else if (ACTION_SET_STATE.equals(action)) {
@@ -105,7 +106,7 @@ public class MediaPlaybackService extends Service {
         updateLocks();
         updateSessionState();
         startForegroundCompat(buildNotification());
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     private void startForegroundCompat(Notification notification) {
@@ -208,8 +209,10 @@ public class MediaPlaybackService extends Service {
         executor.execute(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                conn.setConnectTimeout(4000);
-                conn.setReadTimeout(4000);
+                conn.setInstanceFollowRedirects(true);
+                conn.setRequestProperty("User-Agent", "MiraveMusic/2.0 (Android)");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
                 conn.setDoInput(true);
                 conn.connect();
                 try (InputStream is = conn.getInputStream()) {
@@ -233,6 +236,27 @@ public class MediaPlaybackService extends Service {
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.createNotificationChannel(ch);
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopPlaybackService();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void stopPlaybackService() {
+        isPlaying = false;
+        try {
+            if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (Exception ignored) {}
+        if (mediaSession != null) {
+            try { mediaSession.setActive(false); } catch (Exception ignored) {}
+        }
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } catch (Exception ignored) {}
+        stopSelf();
     }
 
     @Override
