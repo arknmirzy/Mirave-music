@@ -1846,5 +1846,11 @@
   .view-content.active .for-you-album-card {
     animation: none !important;
   }
+
+  /* Keep Sound Card hidden inside mobile drawer (lyrics & queue only) */
+  .drawer-tab[data-drawer="nowplaying"],
+  #drawer-nowplaying-content {
+    display: none !important;
+  }
 }
 

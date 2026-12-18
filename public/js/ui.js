@@ -742,7 +742,7 @@ class UIManager {
     const tabs = document.querySelectorAll('.drawer-tab');
 
     const openDrawer = (tabName) => {
-      if (tabName === 'nowplaying') tabName = 'lyrics';
+      if (tabName === 'nowplaying' && this.isMobileDevice?.()) tabName = 'lyrics';
       const wasOpen = appLayout.classList.contains('drawer-open');
       appLayout.classList.add('drawer-open');
       if (!wasOpen) this.pushBackState?.();
@@ -751,7 +751,7 @@ class UIManager {
         b.classList.toggle('active', b.id === `drawer-${tabName}-content`);
       });
 
-      if (btnNowPlaying) btnNowPlaying.classList.toggle('active', false);
+      if (btnNowPlaying) btnNowPlaying.classList.toggle('active', tabName === 'nowplaying');
       if (btnLyrics) btnLyrics.classList.toggle('active', tabName === 'lyrics');
       if (btnQueue) btnQueue.classList.toggle('active', tabName === 'queue');
 

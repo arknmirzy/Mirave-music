@@ -97,6 +97,8 @@ class PWAInstaller {
       if (e.target === this.iosModal) closeIOSModal();
     });
 
+    const tr = (id, en) => (window.i18n?.tr ? window.i18n.tr(id, en) : id);
+
     // 5. Successful install event
     window.addEventListener('appinstalled', () => {
       console.log('[PWA] Mirave App successfully installed!');
@@ -106,21 +108,21 @@ class PWAInstaller {
       if (this.topbarInstallBtn) {
         this.topbarInstallBtn.innerHTML = `
           <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-          <span class="btn-install-text">Mirave Terpasang</span>
+          <span class="btn-install-text">${tr('Mirave Terpasang', 'Mirave Installed')}</span>
         `;
         this.topbarInstallBtn.classList.add('installed');
       }
       if (window.ui) {
-        window.ui.showToast('Mirave berhasil dipasang di layar utama perangkat Anda!', 'info');
+        window.ui.showToast(tr('Mirave berhasil dipasang di layar utama perangkat Anda!', 'Mirave has been installed on your home screen!'), 'info');
       }
     });
 
     // 6. Network Online / Offline notifications
     window.addEventListener('online', () => {
-      if (window.ui) window.ui.showToast('Koneksi internet terhubung kembali.', 'info');
+      if (window.ui) window.ui.showToast(tr('Koneksi internet terhubung kembali.', 'Internet connection restored.'), 'info');
     });
     window.addEventListener('offline', () => {
-      if (window.ui) window.ui.showToast('Koneksi terputus. Mode offline aktif.', 'error');
+      if (window.ui) window.ui.showToast(tr('Koneksi terputus. Mode offline aktif.', 'Connection lost. Offline mode active.'), 'error');
     });
 
     // 7. Visibility Change: Keep audio and WakeLock active
@@ -139,6 +141,8 @@ class PWAInstaller {
   }
 
   async triggerInstallFlow() {
+    const tr = (id, en) => (window.i18n?.tr ? window.i18n.tr(id, en) : id);
+
     if (this.isAndroid && !this.isCapacitor) {
       // Direct Android APK installer download
       const a = document.createElement('a');
@@ -151,7 +155,7 @@ class PWAInstaller {
       if (this.mobileBanner) this.mobileBanner.style.display = 'none';
       sessionStorage.setItem('aura_pwa_dismissed', 'true');
       if (window.ui) {
-        window.ui.showToast('Mengunduh Mirave-Music.apk... Buka file setelah selesai untuk langsung menginstal!', 'info');
+        window.ui.showToast(tr('Mengunduh Mirave-Music.apk... Buka file setelah selesai untuk langsung menginstal!', 'Downloading Mirave-Music.apk... Open the file once finished to install!'), 'info');
       }
       return;
     }
@@ -162,7 +166,7 @@ class PWAInstaller {
       const choice = await this.deferredPrompt.userChoice;
       console.log('[PWA] User choice:', choice.outcome);
       if (choice.outcome === 'accepted') {
-        if (window.ui) window.ui.showToast('Memasang Mirave di perangkat Anda...', 'info');
+        if (window.ui) window.ui.showToast(tr('Memasang Mirave di perangkat Anda...', 'Installing Mirave on your device...'), 'info');
         if (this.mobileBanner) this.mobileBanner.style.display = 'none';
       }
       this.deferredPrompt = null;
@@ -175,11 +179,11 @@ class PWAInstaller {
     } else {
       // Already installed or Desktop non-prompting browser
       if (this.isStandalone) {
-        if (window.ui) window.ui.showToast('Mirave sudah berjalan dalam mode aplikasi penuh.', 'info');
+        if (window.ui) window.ui.showToast(tr('Mirave sudah berjalan dalam mode aplikasi penuh.', 'Mirave is already running in standalone app mode.'), 'info');
       } else {
         // Fallback: Guide user to browser menu
         if (window.ui) {
-          window.ui.showToast('Buka menu browser (Titik 3) lalu pilih "Pasang Aplikasi" / "Tambahkan ke Layar Utama".', 'info');
+          window.ui.showToast(tr('Buka menu browser (Titik 3) lalu pilih "Pasang Aplikasi" / "Tambahkan ke Layar Utama".', 'Open your browser menu and select "Install App" / "Add to Home Screen".'), 'info');
         }
       }
     }
