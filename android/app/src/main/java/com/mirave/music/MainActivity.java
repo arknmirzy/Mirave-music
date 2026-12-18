@@ -139,6 +139,9 @@ public class MainActivity extends BridgeActivity {
         if (mediaActionReceiver != null) {
             try { unregisterReceiver(mediaActionReceiver); } catch (Exception ignored) {}
         }
+        if (isFinishing()) {
+            try { stopService(new Intent(this, MediaPlaybackService.class)); } catch (Exception ignored) {}
+        }
         super.onDestroy();
     }
 }

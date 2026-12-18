@@ -2166,9 +2166,10 @@ class AudioPlayer {
 
     const defaultCover = 'icons/icon-512.png?v=4.6.0';
     const rawThumb = song.thumbnail || defaultCover;
-    const thumbUrl = /^https:\/\//i.test(rawThumb)
-      ? `${window.API_BASE || window.location.origin}/api/image-proxy?url=${encodeURIComponent(rawThumb)}`
-      : rawThumb;
+    const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : window.location.origin);
+    const thumbUrl = /^https?:\/\//i.test(rawThumb)
+      ? `${apiBase}/api/image-proxy?url=${encodeURIComponent(rawThumb)}`
+      : `${apiBase}/${rawThumb.replace(/^\/+/, '')}`;
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: song.title || 'Mirave',
@@ -2186,11 +2187,12 @@ class AudioPlayer {
     }
 
     if (window.MiraveMediaBridge?.updateMetadata) {
+      const nativeArtUrl = /^https?:\/\//i.test(rawThumb) ? rawThumb : thumbUrl;
       try {
         window.MiraveMediaBridge.updateMetadata(
           song.title || 'Mirave',
           song.artist || 'Mirave Audio',
-          thumbUrl,
+          nativeArtUrl,
           Boolean(this.isPlaying)
         );
       } catch {}
