@@ -14,10 +14,24 @@ document.addEventListener('DOMContentLoaded', () => {
   // 3. Bind Keyboard Shortcuts (Desktop)
   bindKeyboardShortcuts();
 
-  // 4. Initial Render of Sidebar Playlists
+  // 4. Initial Render of Sidebar Playlists & Restore Last Session/View
   if (window.ui) {
     window.ui.updateSidebarPlaylists();
+    try {
+      const savedView = localStorage.getItem('mirave_last_view');
+      if (savedView && savedView !== 'home' && document.getElementById(`view-${savedView}`)) {
+        window.ui.switchView(savedView, false);
+      }
+    } catch {}
   }
+  if (window.player?.restoreLastSession) {
+    window.player.restoreLastSession();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      window.player?.saveSessionState?.();
+    }
+  });
 
   // 5. Set time-aware Home greeting & load Personalized Mix + Global Trending
   const greetingEl = document.getElementById('home-greeting-title');

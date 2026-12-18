@@ -108,9 +108,25 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    @Override
     public void onPause() {
         super.onPause();
         // Keep WebView media playback & timers active when app is backgrounded or screen is locked
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView wv = getBridge().getWebView();
+            wv.onResume();
+            wv.resumeTimers();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView wv = getBridge().getWebView();
             wv.onResume();

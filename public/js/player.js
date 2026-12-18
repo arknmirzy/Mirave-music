@@ -1434,8 +1434,13 @@ class AudioPlayer {
     }
     this._loadingSongId = song.id;
     this.updateQualityBadge(song);
+    this.saveSessionState(0);
 
     try {
+      this.initWebAudio();
+      if (this.audioCtx?.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
       await this.audio.play();
       if (this.crossfadeSeconds > 0 && !this.isMuted) {
         this.runVolumeFade(0.04, this.volume, Math.min(this.crossfadeSeconds, 3) * 1000);
@@ -2056,6 +2061,69 @@ class AudioPlayer {
     if (window.MiraveMediaBridge?.setPlaybackState) {
       try { window.MiraveMediaBridge.setPlaybackState(Boolean(playing)); } catch {}
     }
+    this.saveSessionState();
+  }
+
+  saveSessionState(overrideTime = null) {
+    if (!this.currentSong) return;
+    try {
+      const cur = overrideTime !== null ? overrideTime : this.getEffectiveCurrentTime();
+      const payload = {
+        song: this.currentSong,
+        queue: (this.queue || []).slice(0, 30),
+        queueIndex: this.queueIndex || 0,
+        isRadioMode: Boolean(this.isRadioMode),
+        currentTime: isFinite(cur) ? cur : 0,
+        savedAt: Date.now()
+      };
+      localStorage.setItem('mirave_last_session', JSON.stringify(payload));
+    } catch {}
+  }
+
+  restoreLastSession() {
+    if (this.currentSong) return;
+    try {
+      const raw = localStorage.getItem('mirave_last_session');
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data?.song?.id) return;
+      // Only restore recent sessions (< 24h)
+      if (data.savedAt && Date.now() - data.savedAt > 86400000) return;
+
+      this.currentSong = data.song;
+      this.queue = Array.isArray(data.queue) && data.queue.length ? data.queue : [data.song];
+      this.originalQueue = [...this.queue];
+      this.queueIndex = Math.max(0, Math.min(this.queue.length - 1, data.queueIndex || 0));
+      this.isRadioMode = data.isRadioMode !== undefined ? Boolean(data.isRadioMode) : true;
+
+      this.updateTrackInfoUI(data.song);
+      this.updateSoundCardUI(data.song);
+      this.updateQualityBadge(data.song);
+      this.updateMediaSessionMetadata(data.song);
+      if (window.ui) {
+        window.ui.highlightActiveSong(data.song.id);
+        window.ui.updateQueueUI();
+      }
+      if (window.lyricsManager) {
+        window.lyricsManager.loadLyrics(data.song);
+      }
+
+      const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+      const meta = `&title=${encodeURIComponent(data.song.title || '')}&artist=${encodeURIComponent(data.song.artist || '')}`;
+      if (apiBase) this.audio.crossOrigin = 'anonymous';
+      this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(data.song.id)}${meta}`;
+
+      if (data.currentTime > 1) {
+        const restoreSeek = () => {
+          try {
+            if (isFinite(this.audio.duration) && data.currentTime < this.audio.duration) {
+              this.audio.currentTime = data.currentTime;
+            }
+          } catch {}
+        };
+        this.audio.addEventListener('loadedmetadata', restoreSeek, { once: true });
+      }
+    } catch {}
   }
 
   updateLikeButton(btn, songId) {
@@ -2248,8 +2316,8 @@ class AudioPlayer {
       this.playerMiniVis.classList.add('animating');
     }
 
-    if (!this.ambientDataArray && this.analyser) {
-      this.ambientDataArray = new Uint8Array(this.analyser.frequencyBinCount);
+    if (!this.ambientDataArray) {
+      this.ambientDataArray = new Uint8Array(this.analyser ? this.analyser.frequencyBinCount : 128);
     }
 
     // Initialize smoothed lerp buffers
@@ -2408,14 +2476,14 @@ class AudioPlayer {
 
       this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
 
-      if (this.analyser && this.ambientDataArray) {
-        if (this._useYtFallback) {
-          this.fillFallbackSpectrum(this.ambientDataArray);
-        } else {
+      if (this.ambientDataArray) {
+        if (this.analyser && !this._useYtFallback) {
           this.analyser.getByteFrequencyData(this.ambientDataArray);
           let energy = 0;
           for (let k = 0; k < 16; k++) energy += this.ambientDataArray[k] || 0;
           if (energy === 0) this.fillFallbackSpectrum(this.ambientDataArray);
+        } else {
+          this.fillFallbackSpectrum(this.ambientDataArray);
         }
 
         // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics (Album Color Synced)
