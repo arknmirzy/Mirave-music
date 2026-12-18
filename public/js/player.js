@@ -442,6 +442,10 @@ class AudioPlayer {
   }
 
   setEqualizerPreset(preset) {
+    this.initWebAudio();
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
     if (!this.lowFilter || !this.midFilter || !this.highFilter) return;
     switch (preset) {
       case 'bass':
@@ -481,6 +485,7 @@ class AudioPlayer {
         this.highFilter.gain.value = 0;
         break;
     }
+    this.updateWebAudioRouting();
     if (window.library) {
       window.library.updateSettings({ eqPreset: preset });
     }
@@ -695,12 +700,17 @@ class AudioPlayer {
   }
 
   setEQBandGain(idx, gainDb) {
+    this.initWebAudio();
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
     if (!this.customEqBands) this.customEqBands = [0, 0, 0, 0, 0];
     const val = Math.max(-12, Math.min(12, Number(gainDb) || 0));
     this.customEqBands[idx] = val;
     if (this.eqBandFilters && this.eqBandFilters[idx] && this.audioCtx) {
       this.eqBandFilters[idx].gain.setTargetAtTime(val, this.audioCtx.currentTime, 0.02);
     }
+    this.updateWebAudioRouting();
     if (window.library) window.library.updateSettings({ eqBands: [...this.customEqBands] });
     this.updateFXIndicator();
   }
@@ -710,6 +720,7 @@ class AudioPlayer {
     if (this.eqBandFilters && this.audioCtx) {
       this.eqBandFilters.forEach(f => f.gain.setTargetAtTime(0, this.audioCtx.currentTime, 0.02));
     }
+    this.updateWebAudioRouting();
     if (window.library) window.library.updateSettings({ eqBands: [0, 0, 0, 0, 0] });
     this.updateFXIndicator();
   }
@@ -746,7 +757,14 @@ class AudioPlayer {
 
   isFxNeutral() {
     const fx = this.fxState || {};
+    const eq3Neutral =
+      Math.abs(this.lowFilter?.gain?.value || 0) < 0.05 &&
+      Math.abs(this.midFilter?.gain?.value || 0) < 0.05 &&
+      Math.abs(this.highFilter?.gain?.value || 0) < 0.05;
+    const eq5Neutral = !(this.customEqBands || []).some(v => Math.abs(v || 0) >= 0.05);
     return (
+      eq3Neutral &&
+      eq5Neutral &&
       (fx.low || 0) === 0 &&
       (fx.mid || 0) === 0 &&
       (fx.high || 0) === 0 &&
@@ -1247,7 +1265,20 @@ class AudioPlayer {
       });
       if (!res.ok) return;
       const data = await res.json();
-      const recs = data?.album?.items || [];
+      let recs = data?.album?.items || [];
+
+      // Fallback to search/trending when recommendations return empty
+      if (recs.length === 0) {
+        const qArtist = (seedSong.artist || '').split(/[,&•]/)[0].trim();
+        const fallbackUrl = qArtist && !/^(unknown|youtube|various)/i.test(qArtist)
+          ? `${window.API_BASE || ''}/api/search?q=${encodeURIComponent(qArtist)}`
+          : `${window.API_BASE || ''}/api/trending`;
+        const fbRes = await fetch(fallbackUrl).catch(() => null);
+        if (fbRes?.ok) {
+          const fbData = await fbRes.json();
+          recs = fbData?.results || fbData?.tracks || fbData?.album?.items || [];
+        }
+      }
       if (recs.length === 0) return;
 
       // Ensure user didn't switch to another playlist while fetching
@@ -1455,6 +1486,11 @@ class AudioPlayer {
   }
 
   async playNext() {
+    if (this.queue.length === 0 && this.currentSong) {
+      this.queue = [this.currentSong];
+      this.queueIndex = 0;
+      this.isRadioMode = true;
+    }
     if (this.queue.length === 0) return;
 
     if (this.queueIndex + 1 < this.queue.length) {
@@ -1471,8 +1507,9 @@ class AudioPlayer {
       }
       this.queueIndex = 0;
       this.playSong(this.queue[0]);
-    } else if (this.isRadioMode && this.currentSong) {
-      // Radio auto-continue: fetch more tracks if end reached
+    } else if (this.currentSong) {
+      // Auto-continue radio: fetch more tracks if end of queue reached
+      this.isRadioMode = true;
       await this.populateAlgorithmQueue(this.currentSong, true);
       if (this.queueIndex + 1 < this.queue.length) {
         this.queueIndex++;
@@ -2014,6 +2051,11 @@ class AudioPlayer {
     // Interactive Sound Card Artwork glow
     const artWrap = document.querySelector('.soundcard-art-wrap');
     if (artWrap) artWrap.classList.toggle('playing', playing);
+
+    // Sync Android native foreground media service & Dynamic Island / lockscreen state
+    if (window.MiraveMediaBridge?.setPlaybackState) {
+      try { window.MiraveMediaBridge.setPlaybackState(Boolean(playing)); } catch {}
+    }
   }
 
   updateLikeButton(btn, songId) {
@@ -2074,6 +2116,17 @@ class AudioPlayer {
     if ('playbackState' in navigator.mediaSession) {
       navigator.mediaSession.playbackState = this.isPlaying ? 'playing' : 'paused';
     }
+
+    if (window.MiraveMediaBridge?.updateMetadata) {
+      try {
+        window.MiraveMediaBridge.updateMetadata(
+          song.title || 'Mirave',
+          song.artist || 'Mirave Audio',
+          thumbUrl,
+          Boolean(this.isPlaying)
+        );
+      } catch {}
+    }
   }
 
   // --- Real-time 60fps Canvas Spectrum Visualizer ---
@@ -2102,6 +2155,17 @@ class AudioPlayer {
     this.canvas.height = Math.max(1, Math.round(h * dpr));
   }
 
+  fillFallbackSpectrum(arr) {
+    if (!arr) return;
+    const t = performance.now() * 0.004;
+    const len = arr.length;
+    for (let i = 0; i < len; i++) {
+      const wave = Math.sin(t * 1.7 + i * 0.42) * 0.5 + Math.cos(t * 2.9 - i * 0.27) * 0.5;
+      const bassEnv = Math.max(0.25, 1 - (i / len) * 0.7);
+      arr[i] = Math.max(18, Math.min(245, Math.round((0.48 + 0.42 * wave) * 220 * bassEnv)));
+    }
+  }
+
   startVisualizerLoop() {
     if (this.visAnimFrame || !this.canvasCtx) return;
     this.resizeCanvas();
@@ -2118,14 +2182,11 @@ class AudioPlayer {
       this.visAnimFrame = requestAnimationFrame(draw);
       if (this.analyser && !this._useYtFallback) {
         this.analyser.getByteFrequencyData(dataArray);
+        let energy = 0;
+        for (let k = 0; k < 16; k++) energy += dataArray[k] || 0;
+        if (energy === 0) this.fillFallbackSpectrum(dataArray);
       } else {
-        // Smooth rhythmic fallback spectrum when playing via YouTube IFrame
-        const t = performance.now() * 0.004;
-        for (let i = 0; i < bufferLength; i++) {
-          const wave = Math.sin(t * 1.7 + i * 0.42) * 0.5 + Math.cos(t * 2.9 - i * 0.27) * 0.5;
-          const bassEnv = Math.max(0.25, 1 - (i / bufferLength) * 0.7);
-          dataArray[i] = Math.max(18, Math.min(245, Math.round((0.48 + 0.42 * wave) * 220 * bassEnv)));
-        }
+        this.fillFallbackSpectrum(dataArray);
       }
 
       const width = this.canvas.width;
@@ -2348,7 +2409,14 @@ class AudioPlayer {
       this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
 
       if (this.analyser && this.ambientDataArray) {
-        this.analyser.getByteFrequencyData(this.ambientDataArray);
+        if (this._useYtFallback) {
+          this.fillFallbackSpectrum(this.ambientDataArray);
+        } else {
+          this.analyser.getByteFrequencyData(this.ambientDataArray);
+          let energy = 0;
+          for (let k = 0; k < 16; k++) energy += this.ambientDataArray[k] || 0;
+          if (energy === 0) this.fillFallbackSpectrum(this.ambientDataArray);
+        }
 
         // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics (Album Color Synced)
         if (this.ambientCanvas && this.ambientCtx) {

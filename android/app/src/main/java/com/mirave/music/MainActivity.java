@@ -1,22 +1,91 @@
 package com.mirave.music;
 
+import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+
+    private BroadcastReceiver mediaActionReceiver;
+
+    private class MiraveMediaBridge {
+        @JavascriptInterface
+        public void updateMetadata(String title, String artist, String artUrl, boolean playing) {
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_UPDATE);
+            i.putExtra("title", title);
+            i.putExtra("artist", artist);
+            i.putExtra("artUrl", artUrl);
+            i.putExtra("playing", playing);
+            ContextCompat.startForegroundService(MainActivity.this, i);
+        }
+
+        @JavascriptInterface
+        public void setPlaybackState(boolean playing) {
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_SET_STATE);
+            i.putExtra("playing", playing);
+            ContextCompat.startForegroundService(MainActivity.this, i);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                    this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002
+                );
+            }
+        }
+
         if (getBridge() != null && getBridge().getWebView() != null) {
-            WebSettings settings = getBridge().getWebView().getSettings();
+            WebView wv = getBridge().getWebView();
+            WebSettings settings = wv.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
+            wv.addJavascriptInterface(new MiraveMediaBridge(), "MiraveMediaBridge");
+        }
+
+        mediaActionReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String cmd = intent.getStringExtra("cmd");
+                if (cmd == null || getBridge() == null || getBridge().getWebView() == null) return;
+                if (!MediaPlaybackService.CMD_PLAY_PAUSE.equals(cmd)
+                    && !MediaPlaybackService.CMD_NEXT.equals(cmd)
+                    && !MediaPlaybackService.CMD_PREV.equals(cmd)) {
+                    return;
+                }
+                getBridge().getWebView().post(() ->
+                    getBridge().getWebView().evaluateJavascript(
+                        "(function(){ if(window.player && window.player['" + cmd + "']) window.player['" + cmd + "'](); })()",
+                        null
+                    )
+                );
+            }
+        };
+        IntentFilter filter = new IntentFilter(MediaPlaybackService.ACTION_MEDIA_EVENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(mediaActionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(mediaActionReceiver, filter);
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -47,5 +116,13 @@ public class MainActivity extends BridgeActivity {
             wv.onResume();
             wv.resumeTimers();
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        if (mediaActionReceiver != null) {
+            try { unregisterReceiver(mediaActionReceiver); } catch (Exception ignored) {}
+        }
+        super.onDestroy();
     }
 }
