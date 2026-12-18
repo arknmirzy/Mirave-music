@@ -1,6 +1,6 @@
 {
   "name": "mirave-music",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Pemutar musik web lokal bebas iklan untuk PC dan HP",
   "main": "server.js",
   "type": "module",

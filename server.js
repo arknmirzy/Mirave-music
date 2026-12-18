@@ -31,12 +31,17 @@ function setBoundedCache(map, key, value, maxSize = 500) {
 }
 
 app.disable('x-powered-by');
+app.disable('x-powered-by');
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
@@ -53,7 +58,7 @@ function isAllowedOrigin(origin) {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
     const h = u.hostname;
     if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
-    if (h.endsWith('.vercel.app')) return true;
+    if (h === 'mirave-music.vercel.app' || /^mirave-music-[a-z0-9-]+\.vercel\.app$/i.test(h)) return true;
     if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
     const extra = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     return extra.includes(origin);
@@ -94,7 +99,8 @@ setInterval(() => {
 
 function rateLimit(maxReqs, windowMs) {
   return (req, res, next) => {
-    const rawIp = (req.socket?.remoteAddress || '127.0.0.1').toString().replace(/^::ffff:/, '');
+    const fwd = process.env.VERCEL ? req.headers['x-forwarded-for']?.split(',')[0]?.trim() : '';
+    const rawIp = (fwd || req.socket?.remoteAddress || '127.0.0.1').toString().replace(/^::ffff:/, '');
     const key = `${rawIp}:${req.baseUrl}${req.path}`;
     const now = Date.now();
     let bucket = rateBuckets.get(key);
@@ -839,7 +845,7 @@ app.get('/api/search', async (req, res) => {
     res.json({ songs });
   } catch (err) {
     console.error('Search error:', err.message);
-    res.status(500).json({ error: 'Failed to search', details: err.message });
+    res.status(500).json({ error: 'Failed to search' });
   }
 });
 
@@ -1169,7 +1175,7 @@ app.get('/api/trending', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('Trending fetch error:', err.message);
-    res.status(500).json({ error: 'Failed to fetch trending', details: err.message });
+    res.status(500).json({ error: 'Failed to fetch trending' });
   }
 });
 
@@ -1845,6 +1851,10 @@ app.get('/api/image-proxy', async (req, res) => {
 // 5. NETWORK INFO & QR CODE (For Easy Mobile Pairing)
 // ----------------------------------------------------
 app.get('/api/network-info', async (req, res) => {
+  const remoteIp = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  if (process.env.VERCEL || !['127.0.0.1', '::1', 'localhost'].includes(remoteIp)) {
+    return res.status(403).json({ error: 'Network info is only available locally' });
+  }
   const ip = getLocalNetworkIp();
   const mobileUrl = `http://${ip}:${PORT}`;
   try {
