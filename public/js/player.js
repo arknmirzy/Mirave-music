@@ -267,10 +267,10 @@ class AudioPlayer {
       this.analyser.fftSize = 256;
       this.analyser.smoothingTimeConstant = 0.8;
 
-      // 3-Band Equalizer Filters
+      // 3-Band Equalizer Filters (lowShelf centered at 95 Hz to avoid 250 Hz mud)
       this.lowFilter = this.audioCtx.createBiquadFilter();
       this.lowFilter.type = 'lowshelf';
-      this.lowFilter.frequency.value = 250;
+      this.lowFilter.frequency.value = 95;
 
       this.midFilter = this.audioCtx.createBiquadFilter();
       this.midFilter.type = 'peaking';
@@ -281,10 +281,27 @@ class AudioPlayer {
       this.highFilter.type = 'highshelf';
       this.highFilter.frequency.value = 4000;
 
-      // Extra Tone Shaping: Bass Boost, Treble & Lo-Fi Lowpass
+      // Extra Tone Shaping: Clean Punchy Sub-Bass + Mud-Cut + Clarity + Treble & Lowpass
       this.fxBassFilter = this.audioCtx.createBiquadFilter();
       this.fxBassFilter.type = 'lowshelf';
-      this.fxBassFilter.frequency.value = 95;
+      this.fxBassFilter.frequency.value = 62;
+
+      this.fxPunchBassFilter = this.audioCtx.createBiquadFilter();
+      this.fxPunchBassFilter.type = 'peaking';
+      this.fxPunchBassFilter.frequency.value = 85;
+      this.fxPunchBassFilter.Q.value = 1.1;
+
+      this.fxMudCutFilter = this.audioCtx.createBiquadFilter();
+      this.fxMudCutFilter.type = 'peaking';
+      this.fxMudCutFilter.frequency.value = 240;
+      this.fxMudCutFilter.Q.value = 1.25;
+      this.fxMudCutFilter.gain.value = 0;
+
+      this.fxBassClarityFilter = this.audioCtx.createBiquadFilter();
+      this.fxBassClarityFilter.type = 'peaking';
+      this.fxBassClarityFilter.frequency.value = 3400;
+      this.fxBassClarityFilter.Q.value = 0.9;
+      this.fxBassClarityFilter.gain.value = 0;
 
       this.fxTrebleFilter = this.audioCtx.createBiquadFilter();
       this.fxTrebleFilter.type = 'highshelf';
@@ -409,7 +426,10 @@ class AudioPlayer {
       }
       chainNode.connect(this.normalizeCompressor);
       this.normalizeCompressor.connect(this.fxBassFilter);
-      this.fxBassFilter.connect(this.fxTrebleFilter);
+      this.fxBassFilter.connect(this.fxPunchBassFilter);
+      this.fxPunchBassFilter.connect(this.fxMudCutFilter);
+      this.fxMudCutFilter.connect(this.fxBassClarityFilter);
+      this.fxBassClarityFilter.connect(this.fxTrebleFilter);
       this.fxTrebleFilter.connect(this.fxLowpassFilter);
 
       this.fxLowpassFilter.connect(this.fxDryGain);
@@ -430,15 +450,15 @@ class AudioPlayer {
       winGain2.connect(this.fxPitchWet);
       this.fxPitchWet.connect(pitchMerge);
 
-      // Anti-clipping headroom + transparent limiter (prevents EQ/Bass digital crackle)
+      // Anti-clipping headroom + transparent soft-knee limiter (keeps punchy bass without ducking vocals)
       this.eqHeadroomGain = this.audioCtx.createGain();
-      this.eqHeadroomGain.gain.value = 0.85;
+      this.eqHeadroomGain.gain.value = 0.92;
       this.masterLimiter = this.audioCtx.createDynamicsCompressor();
-      this.masterLimiter.threshold.value = -2.0;
-      this.masterLimiter.knee.value = 6.0;
-      this.masterLimiter.ratio.value = 12.0;
-      this.masterLimiter.attack.value = 0.002;
-      this.masterLimiter.release.value = 0.08;
+      this.masterLimiter.threshold.value = -1.0;
+      this.masterLimiter.knee.value = 12.0;
+      this.masterLimiter.ratio.value = 6.0;
+      this.masterLimiter.attack.value = 0.004;
+      this.masterLimiter.release.value = 0.12;
 
       pitchMerge.connect(this.fxPanner);
       this.fxPanner.connect(this.eqHeadroomGain);
@@ -465,9 +485,9 @@ class AudioPlayer {
     if (!this.lowFilter || !this.midFilter || !this.highFilter) return;
     switch (preset) {
       case 'bass':
-        this.lowFilter.gain.value = 12;
-        this.midFilter.gain.value = 1;
-        this.highFilter.gain.value = -1;
+        this.lowFilter.gain.value = 10;
+        this.midFilter.gain.value = -2;
+        this.highFilter.gain.value = 2.5;
         break;
       case 'vocal':
         this.lowFilter.gain.value = -2;
@@ -576,8 +596,22 @@ class AudioPlayer {
     const now = this.audioCtx.currentTime;
     const fx = this.fxState;
 
+    const bassBoost = Math.max(0, Number(fx.bassBoost) || 0);
     if (this.fxBassFilter) {
-      this.fxBassFilter.gain.setTargetAtTime(fx.bassBoost || 0, now, 0.03);
+      this.fxBassFilter.gain.setTargetAtTime(bassBoost * 0.65, now, 0.03);
+    }
+    if (this.fxPunchBassFilter) {
+      this.fxPunchBassFilter.gain.setTargetAtTime(bassBoost * 0.72, now, 0.03);
+    }
+    if (this.fxMudCutFilter) {
+      // Dip 240 Hz mud proportionally so bass hits hard without sounding muffled ("mendem")
+      const presetBass = (window.library?.getSettings?.().eqPreset === 'bass') ? 8 : 0;
+      const effectiveBass = Math.max(bassBoost, presetBass);
+      this.fxMudCutFilter.gain.setTargetAtTime(-Math.min(5.0, effectiveBass * 0.24), now, 0.03);
+    }
+    if (this.fxBassClarityFilter) {
+      // Subtle 3.4 kHz presence lift keeps vocals & percussion crisp over heavy bass
+      this.fxBassClarityFilter.gain.setTargetAtTime(Math.min(3.0, bassBoost * 0.14), now, 0.03);
     }
     if (this.fxTrebleFilter) {
       this.fxTrebleFilter.gain.setTargetAtTime(fx.trebleBoost || 0, now, 0.03);
