@@ -2978,8 +2978,9 @@ body.theme-comic .genre-card-sub {
   left: var(--sidebar-width);
   right: 0;
   bottom: var(--player-height);
-  background: rgba(9, 9, 13, 0.94);
-  backdrop-filter: blur(16px);
+  background: radial-gradient(circle at 50% 85%, rgba(var(--accent-rgb, 110, 140, 255), 0.22), rgba(14, 16, 26, 0.72) 70%);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
   z-index: 50;
   display: flex;
   flex-direction: column;

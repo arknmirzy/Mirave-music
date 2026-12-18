@@ -284,7 +284,7 @@ class AudioPlayer {
       // Extra Tone Shaping: Bass Boost, Treble & Lo-Fi Lowpass
       this.fxBassFilter = this.audioCtx.createBiquadFilter();
       this.fxBassFilter.type = 'lowshelf';
-      this.fxBassFilter.frequency.value = 110;
+      this.fxBassFilter.frequency.value = 95;
 
       this.fxTrebleFilter = this.audioCtx.createBiquadFilter();
       this.fxTrebleFilter.type = 'highshelf';
@@ -465,7 +465,7 @@ class AudioPlayer {
     if (!this.lowFilter || !this.midFilter || !this.highFilter) return;
     switch (preset) {
       case 'bass':
-        this.lowFilter.gain.value = 8;
+        this.lowFilter.gain.value = 12;
         this.midFilter.gain.value = 1;
         this.highFilter.gain.value = -1;
         break;
@@ -822,7 +822,7 @@ class AudioPlayer {
           this.fxState?.trebleBoost || 0,
           ...(this.customEqBands || [0])
         );
-        const targetGain = maxBoost > 4 ? Math.max(0.55, 1 / Math.pow(10, (maxBoost - 3) / 40)) : 0.92;
+        const targetGain = maxBoost > 8 ? Math.max(0.58, 1 / Math.pow(10, (maxBoost - 6) / 42)) : 0.95;
         this.eqHeadroomGain.gain.setTargetAtTime(targetGain, this.audioCtx.currentTime, 0.02);
       }
       if (this.fxState?.lossless || this.isFxNeutral()) {
@@ -1165,9 +1165,7 @@ class AudioPlayer {
         window.pwaInstaller.releaseWakeLock();
       }
 
-      this.stopAmbientVisualizer();
       this.stopLyricsSync();
-      this.stopVisualizerLoop();
     });
 
     this.audio.addEventListener('playing', () => {
@@ -2288,44 +2286,65 @@ class AudioPlayer {
 
     const bufferLength = this.analyser ? this.analyser.frequencyBinCount : 128;
     const dataArray = new Uint8Array(bufferLength);
+    if (!this.visLerpBars || this.visLerpBars.length !== 48) {
+      this.visLerpBars = new Float32Array(48);
+    }
 
     const draw = () => {
-      if (document.hidden || !this.isPlaying || !this.visualizerActive) {
+      if (document.hidden || !this.visualizerActive) {
         this.stopVisualizerLoop();
         return;
       }
 
-      this.visAnimFrame = requestAnimationFrame(draw);
-      if (this.analyser && !this._useYtFallback) {
-        this.analyser.getByteFrequencyData(dataArray);
-        let energy = 0;
-        for (let k = 0; k < 16; k++) energy += dataArray[k] || 0;
-        if (energy === 0) this.fillFallbackSpectrum(dataArray);
+      if (this.isPlaying) {
+        if (this.analyser && !this._useYtFallback) {
+          this.analyser.getByteFrequencyData(dataArray);
+          let energy = 0;
+          for (let k = 0; k < 16; k++) energy += dataArray[k] || 0;
+          if (energy === 0) this.fillFallbackSpectrum(dataArray);
+        } else {
+          this.fillFallbackSpectrum(dataArray);
+        }
       } else {
-        this.fillFallbackSpectrum(dataArray);
+        dataArray.fill(0);
       }
 
       const width = this.canvas.width;
       const height = this.canvas.height;
-      if (!width || !height) return;
+      if (!width || !height) {
+        this.visAnimFrame = requestAnimationFrame(draw);
+        return;
+      }
       const ctx = this.canvasCtx;
 
       ctx.clearRect(0, 0, width, height);
 
       const pal = this.getEnginePalette();
+      const bgGlow = ctx.createLinearGradient(0, height, 0, 0);
+      bgGlow.addColorStop(0, `rgba(${pal.accentStr}, 0.16)`);
+      bgGlow.addColorStop(0.55, `rgba(${pal.c1Str}, 0.06)`);
+      bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bgGlow;
+      ctx.fillRect(0, 0, width, height);
+
       const barCount = 48;
       const barWidth = Math.max(2, (width / barCount) * 0.75);
       const gap = (width / barCount) * 0.25;
 
       const grad = ctx.createLinearGradient(0, height, 0, 0);
-      grad.addColorStop(0, `rgba(${pal.c2Str}, 0.38)`);
-      grad.addColorStop(0.6, `rgba(${pal.c1Str}, 0.85)`);
+      grad.addColorStop(0, `rgba(${pal.c2Str}, 0.42)`);
+      grad.addColorStop(0.6, `rgba(${pal.c1Str}, 0.88)`);
       grad.addColorStop(1, `rgb(${pal.accentStr})`);
       ctx.fillStyle = grad;
 
+      let maxBar = 0;
       for (let i = 0; i < barCount; i++) {
-        const val = dataArray[i * 2] || 0;
-        const barHeight = Math.max(2, (val / 255) * (height * 0.85));
+        const target = this.isPlaying ? (dataArray[i * 2] || 0) : 0;
+        const rate = this.isPlaying ? 0.35 : 0.16;
+        this.visLerpBars[i] += (target - this.visLerpBars[i]) * rate;
+        if (this.visLerpBars[i] > maxBar) maxBar = this.visLerpBars[i];
+
+        const barHeight = Math.max(3, (this.visLerpBars[i] / 255) * (height * 0.85));
         const x = i * (barWidth + gap) + gap;
         const y = height - barHeight;
 
@@ -2337,6 +2356,12 @@ class AudioPlayer {
           ctx.fillRect(x, y, barWidth, barHeight);
         }
       }
+
+      if (!this.isPlaying && maxBar < 1.2) {
+        this.visAnimFrame = null;
+        return;
+      }
+      this.visAnimFrame = requestAnimationFrame(draw);
     };
 
     draw();
@@ -2517,21 +2542,21 @@ class AudioPlayer {
     };
 
     const drawAmbient = () => {
-      if (!this.isPlaying) {
-        this.stopAmbientVisualizer();
-        return;
-      }
-
-      this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
-
       if (this.ambientDataArray) {
-        if (this.analyser && !this._useYtFallback) {
-          this.analyser.getByteFrequencyData(this.ambientDataArray);
-          let energy = 0;
-          for (let k = 0; k < 16; k++) energy += this.ambientDataArray[k] || 0;
-          if (energy === 0) this.fillFallbackSpectrum(this.ambientDataArray);
+        if (this.isPlaying) {
+          if (this.analyser && !this._useYtFallback) {
+            this.analyser.getByteFrequencyData(this.ambientDataArray);
+            let energy = 0;
+            for (let k = 0; k < 16; k++) energy += this.ambientDataArray[k] || 0;
+            if (energy === 0) this.fillFallbackSpectrum(this.ambientDataArray);
+          } else {
+            this.fillFallbackSpectrum(this.ambientDataArray);
+          }
         } else {
-          this.fillFallbackSpectrum(this.ambientDataArray);
+          // Smoothly decay spectrum values toward 0 when paused
+          for (let k = 0; k < this.ambientDataArray.length; k++) {
+            this.ambientDataArray[k] = Math.floor((this.ambientDataArray[k] || 0) * 0.82);
+          }
         }
 
         // 1. Render Top-Border Player Bar Visualizer with Symmetrical Fluid Physics (Album Color Synced)
@@ -2565,12 +2590,12 @@ class AudioPlayer {
               this.ambientDataArray.length - 1,
               Math.floor((1 - distFromCenter) * (this.ambientDataArray.length * 0.72))
             );
-            const targetVal = this.ambientDataArray[binIdx] || 0;
-            // Smooth lerp
-            this.lerpSpectrum[i] += (targetVal - this.lerpSpectrum[i]) * 0.28;
+            const targetVal = this.isPlaying ? (this.ambientDataArray[binIdx] || 0) : 0;
+            // Smooth lerp (gentle decay when paused)
+            this.lerpSpectrum[i] += (targetVal - this.lerpSpectrum[i]) * (this.isPlaying ? 0.28 : 0.16);
 
             const ratio = this.lerpSpectrum[i] / 255;
-            const barH = Math.max(0.6, ratio * h);
+            const barH = Math.max(0.8, ratio * h);
 
             const alpha = 0.28 + (ratio * 0.72);
             ctx.fillStyle = `rgba(${distFromCenter < 0.45 ? pal.accentStr : pal.c1Str}, ${alpha.toFixed(2)})`;
@@ -2620,6 +2645,19 @@ class AudioPlayer {
           }
         }
       }
+
+      if (!this.isPlaying) {
+        let maxRemaining = 0;
+        for (let i = 0; i < (this.lerpSpectrum?.length || 0); i++) {
+          if (this.lerpSpectrum[i] > maxRemaining) maxRemaining = this.lerpSpectrum[i];
+        }
+        if (maxRemaining < 1.2) {
+          this.ambientAnimFrame = null;
+          if (this.playerMiniVis) this.playerMiniVis.classList.remove('animating');
+          return;
+        }
+      }
+      this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
     };
 
     this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
@@ -2868,9 +2906,7 @@ class AudioPlayer {
           this.isPlaying = false;
           document.body.classList.remove('music-playing');
           this.updatePlayPauseUI(false);
-          this.stopAmbientVisualizer();
           this.stopLyricsSync();
-          this.stopVisualizerLoop();
         } else if (state === 0) {
           this.stopAmbientVisualizer();
           this.stopLyricsSync();
