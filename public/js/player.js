@@ -284,24 +284,46 @@ class AudioPlayer {
       // Extra Tone Shaping: Clean Punchy Sub-Bass + Mud-Cut + Clarity + Treble & Lowpass
       this.fxBassFilter = this.audioCtx.createBiquadFilter();
       this.fxBassFilter.type = 'lowshelf';
-      this.fxBassFilter.frequency.value = 62;
+      this.fxBassFilter.frequency.value = 60;
 
       this.fxPunchBassFilter = this.audioCtx.createBiquadFilter();
       this.fxPunchBassFilter.type = 'peaking';
-      this.fxPunchBassFilter.frequency.value = 85;
-      this.fxPunchBassFilter.Q.value = 1.1;
+      this.fxPunchBassFilter.frequency.value = 78;
+      this.fxPunchBassFilter.Q.value = 1.0;
 
       this.fxMudCutFilter = this.audioCtx.createBiquadFilter();
       this.fxMudCutFilter.type = 'peaking';
-      this.fxMudCutFilter.frequency.value = 240;
-      this.fxMudCutFilter.Q.value = 1.25;
+      this.fxMudCutFilter.frequency.value = 250;
+      this.fxMudCutFilter.Q.value = 1.3;
       this.fxMudCutFilter.gain.value = 0;
 
       this.fxBassClarityFilter = this.audioCtx.createBiquadFilter();
       this.fxBassClarityFilter.type = 'peaking';
-      this.fxBassClarityFilter.frequency.value = 3400;
-      this.fxBassClarityFilter.Q.value = 0.9;
+      this.fxBassClarityFilter.frequency.value = 3600;
+      this.fxBassClarityFilter.Q.value = 0.85;
       this.fxBassClarityFilter.gain.value = 0;
+
+      // Parallel Sub-Bass Harmonic Punch (gives real speaker/headphone chest thump without mud)
+      this.subHarmonicLP = this.audioCtx.createBiquadFilter();
+      this.subHarmonicLP.type = 'lowpass';
+      this.subHarmonicLP.frequency.value = 115;
+      this.subHarmonicLP.Q.value = 0.7;
+
+      this.subHarmonicShape = this.audioCtx.createWaveShaper();
+      const shaperCurve = new Float32Array(2049);
+      for (let i = 0; i < 2049; i++) {
+        const x = (2 * i / 2048) - 1;
+        shaperCurve[i] = Math.tanh(2.4 * x) / Math.tanh(2.4);
+      }
+      this.subHarmonicShape.curve = shaperCurve;
+      this.subHarmonicShape.oversample = '2x';
+
+      this.subHarmonicHP = this.audioCtx.createBiquadFilter();
+      this.subHarmonicHP.type = 'highpass';
+      this.subHarmonicHP.frequency.value = 38;
+
+      this.subHarmonicGain = this.audioCtx.createGain();
+      this.subHarmonicGain.gain.value = 0;
 
       this.fxTrebleFilter = this.audioCtx.createBiquadFilter();
       this.fxTrebleFilter.type = 'highshelf';
@@ -462,6 +484,11 @@ class AudioPlayer {
 
       pitchMerge.connect(this.fxPanner);
       this.fxPanner.connect(this.eqHeadroomGain);
+      this.normalizeCompressor.connect(this.subHarmonicLP);
+      this.subHarmonicLP.connect(this.subHarmonicShape);
+      this.subHarmonicShape.connect(this.subHarmonicHP);
+      this.subHarmonicHP.connect(this.subHarmonicGain);
+      this.subHarmonicGain.connect(this.eqHeadroomGain);
       this.eqHeadroomGain.connect(this.masterLimiter);
       this.masterLimiter.connect(this.analyser);
       this.analyser.connect(this.audioCtx.destination);
@@ -597,21 +624,29 @@ class AudioPlayer {
     const fx = this.fxState;
 
     const bassBoost = Math.max(0, Number(fx.bassBoost) || 0);
+    const presetBass = (window.library?.getSettings?.().eqPreset === 'bass') ? 10 : 0;
+    const effectiveBass = Math.max(bassBoost, presetBass);
+
     if (this.fxBassFilter) {
-      this.fxBassFilter.gain.setTargetAtTime(bassBoost * 0.65, now, 0.03);
+      this.fxBassFilter.gain.setTargetAtTime(bassBoost * 0.75, now, 0.03);
     }
     if (this.fxPunchBassFilter) {
-      this.fxPunchBassFilter.gain.setTargetAtTime(bassBoost * 0.72, now, 0.03);
+      this.fxPunchBassFilter.gain.setTargetAtTime(bassBoost * 0.9, now, 0.03);
+    }
+    if (this.subHarmonicGain) {
+      this.subHarmonicGain.gain.setTargetAtTime(
+        effectiveBass > 0 ? Math.min(0.62, (effectiveBass / 24) * 0.58) : 0,
+        now,
+        0.03
+      );
     }
     if (this.fxMudCutFilter) {
-      // Dip 240 Hz mud proportionally so bass hits hard without sounding muffled ("mendem")
-      const presetBass = (window.library?.getSettings?.().eqPreset === 'bass') ? 8 : 0;
-      const effectiveBass = Math.max(bassBoost, presetBass);
-      this.fxMudCutFilter.gain.setTargetAtTime(-Math.min(5.0, effectiveBass * 0.24), now, 0.03);
+      // Dip 250 Hz mud proportionally so bass hits hard without sounding muffled ("mendem")
+      this.fxMudCutFilter.gain.setTargetAtTime(-Math.min(5.5, effectiveBass * 0.25), now, 0.03);
     }
     if (this.fxBassClarityFilter) {
-      // Subtle 3.4 kHz presence lift keeps vocals & percussion crisp over heavy bass
-      this.fxBassClarityFilter.gain.setTargetAtTime(Math.min(3.0, bassBoost * 0.14), now, 0.03);
+      // Presence lift keeps vocals & snare crisp over heavy bass
+      this.fxBassClarityFilter.gain.setTargetAtTime(Math.min(3.5, effectiveBass * 0.16), now, 0.03);
     }
     if (this.fxTrebleFilter) {
       this.fxTrebleFilter.gain.setTargetAtTime(fx.trebleBoost || 0, now, 0.03);
@@ -856,7 +891,7 @@ class AudioPlayer {
           this.fxState?.trebleBoost || 0,
           ...(this.customEqBands || [0])
         );
-        const targetGain = maxBoost > 8 ? Math.max(0.58, 1 / Math.pow(10, (maxBoost - 6) / 42)) : 0.95;
+        const targetGain = maxBoost > 10 ? Math.max(0.72, 1 / Math.pow(10, (maxBoost - 9) / 48)) : 0.96;
         this.eqHeadroomGain.gain.setTargetAtTime(targetGain, this.audioCtx.currentTime, 0.02);
       }
       if (this.fxState?.lossless || this.isFxNeutral()) {
