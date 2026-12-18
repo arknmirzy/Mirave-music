@@ -1292,9 +1292,19 @@ class AudioPlayer {
       if (!this.currentSong || (this._loadingSongId && this._loadingSongId !== this.currentSong.id)) return;
       if (!this.streamRetryCount) this.streamRetryCount = 0;
 
-      // Immediately switch to YouTube IFrame Player fallback when stream is unavailable/DRM
+      // Try CORS-enabled Piped/Invidious <audio> first so EQ, Speed/Pitch & real beat visualizer work on mobile;
+      // fall back to YouTube IFrame only if all direct audio streams fail.
       if (this.streamRetryCount === 0) {
         this.streamRetryCount = 1;
+        if (String(this.currentSong.id).startsWith('sc_')) {
+          this.startYtFallback(this.currentSong);
+        } else {
+          this.tryInvidiousFallback(this.currentSong);
+        }
+        return;
+      }
+      if (this.streamRetryCount === 1) {
+        this.streamRetryCount = 2;
         this.startYtFallback(this.currentSong);
         return;
       }
@@ -3041,55 +3051,80 @@ class AudioPlayer {
     } catch (err) {
       console.warn('YT fallback failed:', err.message);
       this.stopYtFallback();
-      this.tryInvidiousFallback(song.id);
+      this.isPlaying = false;
+      this.updatePlayPauseUI(false);
+      if (window.ui) window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
+      if ((this.queue.length > 1 && this.queueIndex < this.queue.length - 1) || this.isRadioMode) {
+        setTimeout(() => this.playNext(), 1500);
+      }
     }
   }
 
-  // --- Invidious Client-Side Fallback (works even when server/Vercel is blocked by YouTube) ---
-  async tryInvidiousFallback(videoId) {
-    // Public Invidious instances with CORS enabled - race all in parallel for max 2.5s
-    const instances = [
+  // --- Piped / Invidious Client-Side Audio Fallback (preserves WebAudio EQ, Speed/Pitch & real beat visualizer) ---
+  async tryInvidiousFallback(songOrId) {
+    const song = typeof songOrId === 'object' ? songOrId : this.currentSong;
+    const videoId = typeof songOrId === 'object' ? songOrId?.id : songOrId;
+    if (!videoId) return;
+
+    const pipedInstances = [
+      'https://pipedapi.kavin.rocks',
+      'https://pipedapi.adminforge.de',
+      'https://api.piped.private.coffee'
+    ];
+    const invidiousInstances = [
       'https://inv.nadeko.net',
       'https://yt.cdaut.de',
       'https://invidious.nerdvpn.de',
       'https://invidious.privacydev.net',
-      'https://invidious.slipfox.xyz',
-      'https://i.iii.ryona.agency',
-      'https://invidious.incogniweb.net',
+      'https://invidious.slipfox.xyz'
     ];
 
-    try {
-      const audioUrl = await Promise.any(instances.map(async (instance) => {
-        const res = await fetch(
-          `${instance}/api/v1/videos/${videoId}?fields=adaptiveFormats,videoId`,
-          { signal: AbortSignal.timeout(2500) }
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const formats = data.adaptiveFormats || [];
-        const picked =
-          formats.find(f => f.type?.startsWith('audio/mp4'))?.url ||
-          formats.find(f => f.type?.startsWith('audio/webm'))?.url ||
-          formats.find(f => f.audioSampleRate)?.url;
-        if (!picked) throw new Error('No audio format');
-        return picked;
-      }));
+    const pipedJobs = pipedInstances.map(async (inst) => {
+      const res = await fetch(`${inst}/streams/${videoId}`, { signal: AbortSignal.timeout(2800) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const streams = (data.audioStreams || []).filter(s => s?.url);
+      streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+      const picked = streams.find(s => /mp4|m4a/i.test(s.mimeType || ''))?.url || streams[0]?.url;
+      if (!picked) throw new Error('No Piped audio stream');
+      return picked;
+    });
 
-      if (audioUrl) {
-        this.streamRetryCount = 0;
-        this.audio.removeAttribute('crossorigin');
+    const invJobs = invidiousInstances.map(async (instance) => {
+      const res = await fetch(
+        `${instance}/api/v1/videos/${videoId}?fields=adaptiveFormats,videoId`,
+        { signal: AbortSignal.timeout(2800) }
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const formats = data.adaptiveFormats || [];
+      const picked =
+        formats.find(f => f.type?.startsWith('audio/mp4'))?.url ||
+        formats.find(f => f.type?.startsWith('audio/webm'))?.url ||
+        formats.find(f => f.audioSampleRate)?.url;
+      if (!picked) throw new Error('No Invidious audio format');
+      return picked;
+    });
+
+    try {
+      const audioUrl = await Promise.any([...pipedJobs, ...invJobs]);
+      if (audioUrl && this.currentSong?.id === videoId) {
+        this.audio.crossOrigin = 'anonymous';
         this.audio.src = audioUrl;
-        try { await this.audio.play(); } catch (err) { console.warn(err); }
+        this.initWebAudio();
+        if (this.audioCtx?.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        await this.audio.play();
         return;
       }
     } catch {
-      // All Invidious instances failed quickly
+      // All CORS audio fallbacks failed quickly; fall back to YouTube IFrame Player
     }
 
-    console.warn('All Invidious instances failed for', videoId);
-    if (window.ui) window.ui.showToast('Gagal memutar audio. Coba lagu lain.', 'error');
-    if ((this.queue.length > 1 && this.queueIndex < this.queue.length - 1) || this.isRadioMode) {
-      setTimeout(() => this.playNext(), 1500);
+    if (song && this.currentSong?.id === videoId) {
+      this.streamRetryCount = 2;
+      this.startYtFallback(song);
     }
   }
 
