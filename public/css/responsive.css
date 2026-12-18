@@ -1494,6 +1494,10 @@
     grid-template-areas: "zlyrics" "zctrl" !important;
   }
 
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
+    display: none !important;
+  }
+
   body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-lyrics-content {
     display: flex !important;
     grid-area: zlyrics !important;

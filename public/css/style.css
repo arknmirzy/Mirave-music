@@ -7479,10 +7479,10 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
   box-shadow: none !important;
   z-index: 9999 !important;
   background: #07080c !important;
-  grid-template-columns: 1fr !important;
+  grid-template-columns: minmax(340px, 44%) 1fr !important;
   grid-template-rows: 1fr !important;
   align-content: stretch !important;
-  grid-template-areas: "zlyrics" !important;
+  grid-template-areas: "zcard zlyrics" !important;
   transition: opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1), transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), filter 0.36s ease !important;
   will-change: opacity, transform, filter;
 }
@@ -7652,6 +7652,8 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-volume-pi
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-nowplaying-content {
+  grid-area: zcard !important;
+  display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   padding: 24px 24px 24px 56px !important;
@@ -7814,14 +7816,13 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-track-arti
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom #drawer-lyrics-content {
   display: flex !important;
   grid-area: zlyrics !important;
-  grid-column: 1 / -1 !important;
   grid-row: 1 !important;
   width: 100% !important;
-  max-width: 820px !important;
-  margin: 0 auto !important;
+  max-width: none !important;
+  margin: 0 !important;
   height: auto !important;
   min-height: 0 !important;
-  padding: 56px 28px 18px 28px !important;
+  padding: 64px 72px 48px 28px !important;
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyrics-container {
