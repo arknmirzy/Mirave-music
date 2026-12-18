@@ -28,21 +28,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ZIP_FILE="Mirave-Music-${GITHUB_REF_NAME}.zip"
-          RELEASE_NOTES="Mirave Music ${GITHUB_REF_NAME}
+          RELEASE_NOTES=$(cat <<EOF
+          Mirave Music ${GITHUB_REF_NAME}
 
-Included Downloads:
-- Mirave-Music.apk: Android mobile application ready to install.
-- ${ZIP_FILE}: Desktop/server package (extract and run start.bat on Windows or ./start.sh on Linux/macOS).
-- Source code archives (zip / tar.gz).
+          Included Downloads:
+          - Mirave-Music.apk: Android mobile application ready to install.
+          - ${ZIP_FILE}: Desktop/server package (extract and run start.bat on Windows or ./start.sh on Linux/macOS).
+          - Source code archives (zip / tar.gz).
 
-Key Features and Improvements:
-- Multi-engine music search (YouTube Music, YouTube Standard, and SoundCloud) with automatic fallback.
-- Fast DRM detection on HLS streams and automatic YouTube IFrame Player fallback for reliable playback.
-- Real-time 60fps synchronized lyrics with tempo scaling for sped-up and slowed+reverb tracks, EQ speed sync, and full-screen zoom mode.
-- Web Audio equalizer (bass/treble boost, reverb, 8D spatial audio, speed/pitch controls) and live audio visualizer.
-- Adaptive themes including 60fps GPU-optimized Liquid Glass with dynamic album ambient colors, OLED Black, Glassmorphism, Material, Comic, and PC-only Custom Wallpaper Studio.
-- Native Android back-gesture navigation, official Mirave launcher icon, and direct APK download from the web install prompt.
-- Security hardening with strict Content-Security-Policy, CORS/CORP headers, rate limiting, and updated service worker cache."
+          Key Features and Improvements:
+          - Multi-engine music search (YouTube Music, YouTube Standard, and SoundCloud) with automatic fallback.
+          - Fast DRM detection on HLS streams and automatic YouTube IFrame Player fallback for reliable playback.
+          - Real-time 60fps synchronized lyrics with tempo scaling for sped-up and slowed+reverb tracks, EQ speed sync, and full-screen zoom mode.
+          - Web Audio equalizer (bass/treble boost, reverb, 8D spatial audio, speed/pitch controls) and live audio visualizer.
+          - Adaptive themes including 60fps GPU-optimized Liquid Glass with dynamic album ambient colors, OLED Black, Glassmorphism, Material, Comic, and PC-only Custom Wallpaper Studio.
+          - Native Android back-gesture navigation, official Mirave launcher icon, and direct APK download from the web install prompt.
+          - Security hardening with strict Content-Security-Policy, CORS/CORP headers, rate limiting, and updated service worker cache.
+          EOF
+          )
 
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "${ZIP_FILE}" --clobber
