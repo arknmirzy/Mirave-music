@@ -1770,20 +1770,23 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s ease;
+    animation: none !important;
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease !important;
   }
 
   .modal-backdrop.open {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+    animation: none !important;
   }
 
   .modal-backdrop .modal-box,
   .modal-backdrop .modal-fx-box {
-    transform: translate3d(0, 14px, 0) scale(0.95);
+    transform: translate3d(0, 18px, 0) scale(0.94);
     opacity: 0;
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    animation: none !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease !important;
     will-change: transform, opacity;
   }
 
@@ -1791,6 +1794,16 @@
   .modal-backdrop.open .modal-fx-box {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
+    animation: none !important;
+  }
+
+  @keyframes fxPanelFade {
+    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  .fx-panel.active {
+    animation: fxPanelFade 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .fullscreen-player-modal {
@@ -1815,8 +1828,25 @@
   .btn-fs-like,
   .mobile-nav-item,
   .genre-pill,
-  .tab-pill {
-    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.16s ease !important;
+  .tab-pill,
+  .fx-tab-btn,
+  .fx-preset-chip,
+  .eq-preset-btn,
+  .modal-close-btn,
+  .btn-fx-reset,
+  .btn-apple-zoom-close,
+  .btn-zoom-drawer,
+  .btn-close-drawer,
+  .drawer-tab,
+  .btn-circle,
+  .btn-lang-pill,
+  .btn-install-pwa,
+  .btn-player-extra,
+  .btn-quick-tool,
+  .sleep-opt-btn,
+  .btn-primary,
+  .btn-secondary {
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, background-color 0.18s ease, border-color 0.18s ease !important;
   }
 
   .btn-icon:active,
@@ -1831,8 +1861,25 @@
   .btn-fs-like:active,
   .mobile-nav-item:active,
   .genre-pill:active,
-  .tab-pill:active {
-    transform: scale(0.92) !important;
+  .tab-pill:active,
+  .fx-tab-btn:active,
+  .fx-preset-chip:active,
+  .eq-preset-btn:active,
+  .modal-close-btn:active,
+  .btn-fx-reset:active,
+  .btn-apple-zoom-close:active,
+  .btn-zoom-drawer:active,
+  .btn-close-drawer:active,
+  .drawer-tab:active,
+  .btn-circle:active,
+  .btn-lang-pill:active,
+  .btn-install-pwa:active,
+  .btn-player-extra:active,
+  .btn-quick-tool:active,
+  .sleep-opt-btn:active,
+  .btn-primary:active,
+  .btn-secondary:active {
+    transform: scale(0.93) !important;
   }
 
   /* Fast 60fps view switching on mobile: disable heavy per-card stagger animations */
@@ -1880,20 +1927,63 @@
     -webkit-backdrop-filter: none !important;
     background: rgba(6, 7, 12, 0.72) !important;
   }
-  .mobile-mini-player,
-  .mobile-bottom-nav,
   .modal-box,
   .modal-fx-box,
   .right-drawer,
-  .fullscreen-player-modal,
-  body.theme-liquid-glass .mobile-mini-player,
-  body.theme-liquid-glass .mobile-bottom-nav,
-  body.theme-liquid-glass .right-drawer,
-  body.theme-liquid-glass .fullscreen-player-modal,
-  body.theme-liquid-glass .topbar,
-  body.theme-liquid-glass .sidebar {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+  .mobile-mini-player,
+  .mobile-bottom-nav {
+    backdrop-filter: blur(14px) saturate(155%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(155%) !important;
+  }
+  /* Liquid Glass on Mobile: match PC frosted glass look without text bleed-through */
+  body.theme-liquid-glass .topbar {
+    background: rgba(14, 17, 29, 0.84) !important;
+    backdrop-filter: blur(16px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
+  }
+  body.theme-liquid-glass .mobile-mini-player {
+    background: linear-gradient(155deg,
+      rgba(26, 30, 48, 0.88) 0%,
+      rgba(15, 18, 30, 0.92) 100%) !important;
+    backdrop-filter: blur(16px) saturate(175%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
+  }
+  body.theme-liquid-glass.album-ambient-active .mobile-mini-player {
+    background: linear-gradient(155deg,
+      rgba(var(--album-rgb-1), 0.32) 0%,
+      rgba(14, 17, 30, 0.90) 60%,
+      rgba(var(--album-rgb-2), 0.28) 100%) !important;
+  }
+  body.theme-liquid-glass .mobile-bottom-nav {
+    background: rgba(12, 14, 24, 0.90) !important;
+    backdrop-filter: blur(16px) saturate(175%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(175%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+  }
+  body.theme-liquid-glass .right-drawer {
+    background: linear-gradient(165deg,
+      rgba(24, 28, 46, 0.92) 0%,
+      rgba(11, 13, 22, 0.96) 100%) !important;
+    backdrop-filter: blur(16px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
+  }
+  body.theme-liquid-glass .fullscreen-player-modal {
+    background: linear-gradient(165deg,
+      rgba(var(--album-rgb-1), 0.42) 0%,
+      rgba(14, 16, 28, 0.92) 48%,
+      rgba(var(--album-rgb-2), 0.38) 100%) !important;
+    backdrop-filter: blur(16px) saturate(170%) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(170%) !important;
+  }
+  body.theme-liquid-glass .modal-box,
+  body.theme-liquid-glass .modal-fx-box {
+    background: linear-gradient(155deg,
+      rgba(30, 34, 54, 0.92) 0%,
+      rgba(16, 19, 32, 0.95) 100%) !important;
+    backdrop-filter: blur(18px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
   }
   .music-card,
   .track-row,
