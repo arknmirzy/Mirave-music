@@ -1402,7 +1402,10 @@ class AudioPlayer {
         }
       }
 
-      const res = await fetch(`${window.API_BASE || ''}/api/recommendations`, {
+      const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+      let recs = [];
+
+      const res = await fetch(`${apiBase}/api/recommendations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1413,22 +1416,40 @@ class AudioPlayer {
           excludeIds: existingIds,
           excludeTitles: existingTitles
         })
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      let recs = data?.album?.items || [];
+      }).catch(() => null);
 
-      // Fallback to search/trending when recommendations return empty
+      if (res?.ok) {
+        const data = await res.json().catch(() => null);
+        recs = data?.album?.items || [];
+      }
+
+      // Fallback to search/trending when recommendations fail or return empty
       if (recs.length === 0) {
         const qArtist = (seedSong.artist || '').split(/[,&•]/)[0].trim();
         const fallbackUrl = qArtist && !/^(unknown|youtube|various)/i.test(qArtist)
-          ? `${window.API_BASE || ''}/api/search?q=${encodeURIComponent(qArtist)}`
-          : `${window.API_BASE || ''}/api/trending`;
+          ? `${apiBase}/api/search?q=${encodeURIComponent(qArtist)}`
+          : `${apiBase}/api/trending`;
         const fbRes = await fetch(fallbackUrl).catch(() => null);
         if (fbRes?.ok) {
-          const fbData = await fbRes.json();
-          recs = fbData?.results || fbData?.tracks || fbData?.album?.items || [];
+          const fbData = await fbRes.json().catch(() => null);
+          recs =
+            fbData?.songs ||
+            fbData?.album?.items ||
+            fbData?.trending ||
+            fbData?.shelves?.flatMap(s => s.tracks || []) ||
+            fbData?.results ||
+            fbData?.tracks ||
+            [];
         }
+      }
+
+      // Local fallback from loaded Home/Search/History tracks so queue is never empty
+      if (recs.length === 0) {
+        recs = [
+          ...(window.ui?.homePrimaryQueue || []),
+          ...(window.searchManager?.currentResults || []),
+          ...(window.library?.getHistory?.() || [])
+        ];
       }
       if (recs.length === 0) return;
 

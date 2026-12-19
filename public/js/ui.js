@@ -68,30 +68,9 @@ class UIManager {
   }
 
   initScrollTopbar() {
-    const scroller = document.getElementById('main-container');
     const topbar = document.getElementById('topbar');
-    if (!scroller || !topbar) return;
-
-    let lastTop = 0;
-    let ticking = false;
-
-    scroller.addEventListener('scroll', () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        const curTop = scroller.scrollTop;
-        const searchFocused = document.activeElement?.id === 'global-search-input';
-        if (curTop <= 24 || searchFocused) {
-          topbar.classList.remove('topbar-hidden');
-        } else if (curTop > lastTop + 8) {
-          topbar.classList.add('topbar-hidden');
-        } else if (curTop < lastTop - 6) {
-          topbar.classList.remove('topbar-hidden');
-        }
-        lastTop = Math.max(0, curTop);
-        ticking = false;
-      });
-    }, { passive: true });
+    if (!topbar) return;
+    topbar.classList.remove('topbar-hidden');
   }
 
   // --- Theme Management (Default / OLED / Glass / Material / Komik / Custom) ---
@@ -1705,6 +1684,9 @@ class UIManager {
       }
 
       if (upcoming.length === 0) {
+        if (cur && window.player.isRadioMode && !window.player._radioFetching) {
+          window.player.populateAlgorithmQueue(cur, true);
+        }
         const msg = window.player._radioFetching
           ? 'Meracik antrean lagu serupa...'
           : 'Antrean selesai atau kosong.';
