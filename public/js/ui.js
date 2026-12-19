@@ -817,14 +817,13 @@ class UIManager {
         rightDrawer.classList.add('apple-zoom');
         document.body.classList.add('apple-zoom-open');
       } else {
-        rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
-        document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
-        rightDrawer.classList.remove('drawer-dock-in');
-        void rightDrawer.offsetWidth;
-        rightDrawer.classList.add('drawer-dock-in');
+        if (!rightDrawer.classList.contains('apple-zoom')) return;
+        rightDrawer.classList.add('apple-zoom-closing');
+        document.body.classList.add('apple-zoom-closing');
         this._zoomCloseTimer = setTimeout(() => {
-          rightDrawer.classList.remove('drawer-dock-in');
-        }, 320);
+          rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing', 'drawer-dock-in');
+          document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
+        }, 240);
       }
 
       const expandIcon = btnZoom?.querySelector('.icon-expand');

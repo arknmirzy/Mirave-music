@@ -640,6 +640,10 @@ class AudioPlayer {
   }
 
   applyAudioFX() {
+    this.initWebAudio();
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
     this.updateWebAudioRouting();
     this.applyPlaybackRateAndPitch();
     if (!this.audioCtx) return;
@@ -1580,6 +1584,7 @@ class AudioPlayer {
       this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${refreshParam}${meta}`;
     }
     this._loadingSongId = song.id;
+    this._userPaused = false;
     this.updateQualityBadge(song);
     this.saveSessionState(0);
 
@@ -1622,17 +1627,24 @@ class AudioPlayer {
     if (this._useYtFallback && this._ytPlayer?.getPlayerState) {
       const state = this._ytPlayer.getPlayerState();
       if (state === 1) {
+        this._userPaused = true;
         this._ytPlayer.pauseVideo();
       } else {
+        this._userPaused = false;
         this._ytPlayer.playVideo();
       }
       return;
     }
 
     this.initWebAudio();
+    if (this.audioCtx?.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
     if (this.audio.paused) {
+      this._userPaused = false;
       this.audio.play().catch(e => console.warn(e));
     } else {
+      this._userPaused = true;
       this.audio.pause();
     }
   }
@@ -3090,21 +3102,30 @@ class AudioPlayer {
       return picked;
     });
 
-    const invJobs = invidiousInstances.map(async (instance) => {
-      const res = await fetch(
-        `${instance}/api/v1/videos/${videoId}?fields=adaptiveFormats,videoId`,
-        { signal: AbortSignal.timeout(2800) }
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const formats = data.adaptiveFormats || [];
-      const picked =
-        formats.find(f => f.type?.startsWith('audio/mp4'))?.url ||
-        formats.find(f => f.type?.startsWith('audio/webm'))?.url ||
-        formats.find(f => f.audioSampleRate)?.url;
-      if (!picked) throw new Error('No Invidious audio format');
-      return picked;
-    });
+    const invJobs = invidiousInstances.flatMap((instance) => [
+      fetch(`${instance}/latest_version?id=${videoId}&itag=140&local=true`, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(3500)
+      }).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return `${instance}/latest_version?id=${videoId}&itag=140&local=true`;
+      }),
+      (async () => {
+        const res = await fetch(
+          `${instance}/api/v1/videos/${videoId}?fields=adaptiveFormats,videoId`,
+          { signal: AbortSignal.timeout(3500) }
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const formats = data.adaptiveFormats || [];
+        const picked =
+          formats.find(f => f.type?.startsWith('audio/mp4'))?.url ||
+          formats.find(f => f.type?.startsWith('audio/webm'))?.url ||
+          formats.find(f => f.audioSampleRate)?.url;
+        if (!picked) throw new Error('No Invidious audio format');
+        return picked;
+      })()
+    ]);
 
     try {
       const audioUrl = await Promise.any([...pipedJobs, ...invJobs]);
@@ -3138,3 +3159,37 @@ class AudioPlayer {
 }
 
 window.player = new AudioPlayer();
+
+// Keep WebAudio & <audio> alive when Android WebView goes to background / screen off
+document.addEventListener('visibilitychange', () => {
+  const p = window.player;
+  if (!p) return;
+  if (p._bgKeepAlive) {
+    clearInterval(p._bgKeepAlive);
+    p._bgKeepAlive = null;
+  }
+  if (document.hidden && p.isPlaying && !p._userPaused) {
+    if (p.audioCtx?.state === 'suspended') {
+      p.audioCtx.resume().catch(() => {});
+    }
+    p._bgKeepAlive = setInterval(() => {
+      if (!document.hidden || !p.isPlaying || p._userPaused) {
+        clearInterval(p._bgKeepAlive);
+        p._bgKeepAlive = null;
+        return;
+      }
+      if (p.audioCtx?.state === 'suspended') {
+        p.audioCtx.resume().catch(() => {});
+      }
+      if (!p._useYtFallback && p.audio?.src && p.audio.paused) {
+        p.audio.play().catch(() => {});
+      }
+    }, 1000);
+  } else if (!document.hidden && p.isPlaying) {
+    if (p.audioCtx?.state === 'suspended') {
+      p.audioCtx.resume().catch(() => {});
+    }
+    if (!p.ambientAnimFrame) p.startAmbientVisualizer();
+    if (p.visualizerActive && !p.visAnimFrame) p.startVisualizerLoop();
+  }
+});
