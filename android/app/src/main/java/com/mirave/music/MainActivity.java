@@ -60,6 +60,9 @@ public class MainActivity extends BridgeActivity {
             WebView wv = getBridge().getWebView();
             WebSettings settings = wv.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+            }
             wv.addJavascriptInterface(new MiraveMediaBridge(), "MiraveMediaBridge");
         }
 

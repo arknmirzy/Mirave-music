@@ -1847,6 +1847,26 @@
     animation: none !important;
   }
 
+  /* Smooth GPU exit animation for Fullscreen Lyrics (no snap/jitter) */
+  body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
+    transform: translate3d(0, 32px, 0) scale(0.96) !important;
+    opacity: 0 !important;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease !important;
+  }
+
+  /* Budget-phone (HP kentang) GPU optimization: lighter blur radii & hardware compositing */
+  .apple-zoom-bg {
+    filter: blur(28px) saturate(1.4) brightness(0.45) !important;
+  }
+  .mobile-mini-player,
+  .mobile-bottom-nav,
+  .modal-box,
+  .modal-fx-box,
+  .right-drawer {
+    backdrop-filter: blur(14px) saturate(135%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  }
+
   /* Keep Sound Card hidden inside mobile drawer (lyrics & queue only) */
   .drawer-tab[data-drawer="nowplaying"],
   #drawer-nowplaying-content {

@@ -10,6 +10,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -38,6 +41,8 @@ public class MediaPlaybackService extends Service {
     private MediaSession mediaSession;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
+    private AudioManager audioManager;
+    private AudioFocusRequest audioFocusRequest;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private String currentTitle = "Mirave Music";
@@ -78,6 +83,20 @@ public class MediaPlaybackService extends Service {
             wifiLock = wm.createWifiLock(mode, "MiraveMusic::PlaybackWifiLock");
             wifiLock.setReferenceCounted(false);
         }
+
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        AudioAttributes attrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build();
+        audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener(focusChange -> {
+                if (focusChange == AudioManager.AUDIOFOCUS_LOSS && isPlaying) {
+                    dispatchToWeb(CMD_PLAY_PAUSE);
+                }
+            })
+            .build();
     }
 
     @Override
@@ -122,6 +141,9 @@ public class MediaPlaybackService extends Service {
             if (isPlaying) {
                 if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
                 if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+                if (audioManager != null && audioFocusRequest != null) {
+                    audioManager.requestAudioFocus(audioFocusRequest);
+                }
             } else {
                 if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
                 if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
@@ -249,6 +271,9 @@ public class MediaPlaybackService extends Service {
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+            if (audioManager != null && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            }
         } catch (Exception ignored) {}
         if (mediaSession != null) {
             try { mediaSession.setActive(false); } catch (Exception ignored) {}
@@ -264,6 +289,9 @@ public class MediaPlaybackService extends Service {
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+            if (audioManager != null && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+            }
         } catch (Exception ignored) {}
         if (mediaSession != null) mediaSession.release();
         executor.shutdownNow();
