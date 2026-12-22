@@ -15,6 +15,7 @@ import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -22,6 +23,8 @@ import android.os.PowerManager;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -137,14 +140,27 @@ public class MediaPlaybackService extends Service {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             );
-            mp.setDataSource(streamUrl);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36");
+            mp.setDataSource(getApplicationContext(), Uri.parse(streamUrl), headers);
             mp.setOnPreparedListener(player -> {
                 if (player != nativePlayer) return;
                 nativePrepared = true;
-                if (pendingSeekMs > 0 && pendingSeekMs < player.getDuration()) {
-                    try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
+                int dur = 0;
+                try { dur = player.getDuration(); } catch (Exception ignored) {}
+                if (pendingSeekMs > 500 && (dur <= 0 || pendingSeekMs < dur - 500)) {
+                    player.setOnSeekCompleteListener(p -> {
+                        p.setOnSeekCompleteListener(null);
+                        try { p.start(); } catch (Exception ignored) {}
+                    });
+                    try {
+                        player.seekTo(pendingSeekMs);
+                    } catch (Exception ignored) {
+                        player.start();
+                    }
+                } else {
+                    player.start();
                 }
-                player.start();
                 isPlaying = true;
                 updateLocks();
                 updateSessionState();
@@ -206,7 +222,9 @@ public class MediaPlaybackService extends Service {
                     loadArtworkAsync(art);
                 }
             } else if (ACTION_SET_STATE.equals(action)) {
-                isPlaying = intent.getBooleanExtra("playing", false);
+                if (!nativeActive) {
+                    isPlaying = intent.getBooleanExtra("playing", false);
+                }
             } else if (ACTION_PLAY_NATIVE.equals(action)) {
                 String t = intent.getStringExtra("title");
                 String a = intent.getStringExtra("artist");

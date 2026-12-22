@@ -1249,7 +1249,7 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('pause', () => {
-      if (this._useYtFallback) return;
+      if (this._useYtFallback || this._nativeBgActive) return;
       this.isPlaying = false;
       document.body.classList.remove('music-playing');
       this.updatePlayPauseUI(false);
@@ -3068,6 +3068,7 @@ class AudioPlayer {
           this.startLyricsSync();
           this.onTimeUpdate(true);
         } else if (state === 2) {
+          if (this._nativeBgActive) return;
           this.isPlaying = false;
           document.body.classList.remove('music-playing');
           this.updatePlayPauseUI(false);
