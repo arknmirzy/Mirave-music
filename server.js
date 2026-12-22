@@ -597,7 +597,11 @@ app.get('/api/stream', async (req, res) => {
 
   try {
     const forceRefresh = req.query.refresh === '1';
+    const isPrefetch = req.query.prefetch === '1';
     let cached = await resolveAudioStreamInfo(videoId, forceRefresh, quality, hint);
+    if (isPrefetch) {
+      return res.status(cached ? 204 : 404).end();
+    }
     if (!cached) {
       return res.status(404).json({ error: 'Audio stream format not available' });
     }

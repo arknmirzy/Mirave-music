@@ -40,6 +40,32 @@ public class MainActivity extends BridgeActivity {
             i.putExtra("playing", playing);
             ContextCompat.startForegroundService(MainActivity.this, i);
         }
+
+        @JavascriptInterface
+        public void startNativeBackground(String streamUrl, String title, String artist, String artUrl, int positionMs) {
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_PLAY_NATIVE);
+            i.putExtra("streamUrl", streamUrl);
+            i.putExtra("title", title);
+            i.putExtra("artist", artist);
+            i.putExtra("artUrl", artUrl);
+            i.putExtra("positionMs", positionMs);
+            ContextCompat.startForegroundService(MainActivity.this, i);
+        }
+
+        @JavascriptInterface
+        public long stopNativeBackground() {
+            long pos = MediaPlaybackService.lastNativePositionMs;
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_STOP_NATIVE);
+            startService(i);
+            return pos;
+        }
+
+        @JavascriptInterface
+        public long getNativePositionMs() {
+            return MediaPlaybackService.lastNativePositionMs;
+        }
     }
 
     @Override
@@ -73,7 +99,11 @@ public class MainActivity extends BridgeActivity {
                 if (cmd == null || getBridge() == null || getBridge().getWebView() == null) return;
                 if (!MediaPlaybackService.CMD_PLAY_PAUSE.equals(cmd)
                     && !MediaPlaybackService.CMD_NEXT.equals(cmd)
-                    && !MediaPlaybackService.CMD_PREV.equals(cmd)) {
+                    && !MediaPlaybackService.CMD_PREV.equals(cmd)
+                    && !MediaPlaybackService.EVT_NATIVE_ENDED.equals(cmd)
+                    && !MediaPlaybackService.EVT_NATIVE_ERROR.equals(cmd)
+                    && !MediaPlaybackService.EVT_NATIVE_PAUSED.equals(cmd)
+                    && !MediaPlaybackService.EVT_NATIVE_RESUMED.equals(cmd)) {
                     return;
                 }
                 getBridge().getWebView().post(() ->

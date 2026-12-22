@@ -1286,6 +1286,11 @@ class AudioPlayer {
 
     this.audio.addEventListener('playing', () => {
       this.streamRetryCount = 0;
+      if (this._streamStallTimer) {
+        clearTimeout(this._streamStallTimer);
+        this._streamStallTimer = null;
+      }
+      this.prefetchNextStream();
     });
 
     this.audio.addEventListener('error', (e) => {
@@ -1586,6 +1591,13 @@ class AudioPlayer {
       ? await window.library.getOfflineTrackBlob(song.id)
       : null;
 
+    if (this._streamStallTimer) {
+      clearTimeout(this._streamStallTimer);
+      this._streamStallTimer = null;
+    }
+    this._resolvedStreamUrl = '';
+    this._nativeBgActive = false;
+
     if (offlineEntry && offlineEntry.blob) {
       this._playingOffline = true;
       this._playingOfflineMeta = offlineEntry;
@@ -1602,12 +1614,43 @@ class AudioPlayer {
       } else {
         this.audio.removeAttribute('crossorigin');
       }
-      this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${refreshParam}${meta}`;
+      const streamUrl = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${refreshParam}${meta}`;
+      this._resolvedStreamUrl = streamUrl;
+      this.audio.src = streamUrl;
     }
     this._loadingSongId = song.id;
     this._userPaused = false;
     this.updateQualityBadge(song);
     this.saveSessionState(0);
+
+    // Update MediaSession immediately so lockscreen / Dynamic Island reflects the new track right away
+    this.updateMediaSessionMetadata(song);
+
+    // Load lyrics & sync lists in background before/during playback
+    if (window.lyricsManager) {
+      window.lyricsManager.loadLyrics(song);
+    }
+    if (window.ui) {
+      window.ui.highlightActiveSong(song.id);
+      window.ui.updateQueueUI();
+    }
+
+    if (!this._playingOffline && document.hidden && window.MiraveMediaBridge?.startNativeBackground && this._resolvedStreamUrl) {
+      this.isPlaying = true;
+      this.updatePlayPauseUI(true);
+      this.handoffToNativeBackground(0);
+      this.prefetchNextStream();
+      return;
+    }
+
+    if (!this._playingOffline && !String(song.id).startsWith('sc_')) {
+      this._streamStallTimer = setTimeout(() => {
+        if (this.currentSong?.id === song.id && !this._useYtFallback && !this._nativeBgActive && this.audio.readyState < 2 && this.streamRetryCount === 0) {
+          this.streamRetryCount = 1;
+          this.tryInvidiousFallback(song);
+        }
+      }, 3200);
+    }
 
     try {
       this.initWebAudio();
@@ -1620,20 +1663,6 @@ class AudioPlayer {
       }
     } catch (err) {
       console.warn('Playback play request error:', err);
-    }
-
-    // Update MediaSession
-    this.updateMediaSessionMetadata(song);
-
-    // Load lyrics in background
-    if (window.lyricsManager) {
-      window.lyricsManager.loadLyrics(song);
-    }
-
-    // Sync active row in lists
-    if (window.ui) {
-      window.ui.highlightActiveSong(song.id);
-      window.ui.updateQueueUI();
     }
   }
 
@@ -3151,6 +3180,11 @@ class AudioPlayer {
     try {
       const audioUrl = await Promise.any([...pipedJobs, ...invJobs]);
       if (audioUrl && this.currentSong?.id === videoId) {
+        this._resolvedStreamUrl = audioUrl;
+        if (document.hidden && window.MiraveMediaBridge?.startNativeBackground) {
+          this.handoffToNativeBackground(0);
+          return;
+        }
         this.audio.crossOrigin = 'anonymous';
         this.audio.src = audioUrl;
         this.initWebAudio();
@@ -3170,6 +3204,112 @@ class AudioPlayer {
     }
   }
 
+  prefetchNextStream() {
+    const nextSong = this.queue?.[this.queueIndex + 1];
+    if (!nextSong?.id || nextSong.isLocal || this._prefetchedId === nextSong.id) return;
+    this._prefetchedId = nextSong.id;
+    const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+    const qParam = this.fxState?.lossless ? '&quality=lossless' : '';
+    const meta = `&title=${encodeURIComponent(nextSong.title || '')}&artist=${encodeURIComponent(nextSong.artist || '')}`;
+    fetch(`${apiBase}/api/stream?id=${encodeURIComponent(nextSong.id)}${qParam}&prefetch=1${meta}`).catch(() => {});
+  }
+
+  handoffToNativeBackground(overrideSec = null) {
+    if (!window.MiraveMediaBridge?.startNativeBackground || !this.currentSong) return;
+    if (this._playingOffline || this._nativeBgActive) return;
+
+    const song = this.currentSong;
+    const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+    const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}`;
+    const qParam = this.fxState?.lossless ? '&quality=lossless' : '';
+    const fallbackUrl = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${meta}`;
+    const streamUrl = this._resolvedStreamUrl || (!this._useYtFallback && this.audio?.src?.startsWith('http') ? this.audio.src : fallbackUrl);
+
+    const curSec = overrideSec !== null ? overrideSec : this.getEffectiveCurrentTime();
+    const posMs = Math.max(0, Math.floor((isFinite(curSec) ? curSec : 0) * 1000));
+    const rawThumb = song.thumbnail || '';
+    const artUrl = /^https?:\/\//i.test(rawThumb) ? rawThumb : '';
+
+    this._nativeBgActive = true;
+    try {
+      if (this._useYtFallback) {
+        this._ytPlayer?.pauseVideo?.();
+      } else if (this.audio && !this.audio.paused) {
+        this.audio.pause();
+      }
+    } catch {}
+    try {
+      window.MiraveMediaBridge.startNativeBackground(
+        streamUrl,
+        song.title || 'Mirave',
+        song.artist || 'Mirave Audio',
+        artUrl,
+        posMs
+      );
+    } catch {}
+  }
+
+  returnFromNativeBackground() {
+    if (!this._nativeBgActive || !window.MiraveMediaBridge?.stopNativeBackground) return;
+    this._nativeBgActive = false;
+    let posMs = 0;
+    try {
+      posMs = Number(window.MiraveMediaBridge.stopNativeBackground()) || 0;
+    } catch {}
+    const targetSec = posMs / 1000;
+    if (this._userPaused) {
+      this.isPlaying = false;
+      this.updatePlayPauseUI(false);
+      return;
+    }
+    if (this._useYtFallback && this._ytPlayer?.playVideo) {
+      try {
+        if (targetSec > 0.5) this._ytPlayer.seekTo?.(targetSec, true);
+        this._ytPlayer.playVideo();
+      } catch {}
+      return;
+    }
+    if (this.audio?.src) {
+      this.initWebAudio();
+      if (this.audioCtx?.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+      if (targetSec > 0.5 && isFinite(this.audio.duration) && targetSec < this.audio.duration) {
+        try { this.audio.currentTime = targetSec; } catch {}
+      }
+      this.audio.play().catch(() => {});
+    }
+  }
+
+  onNativeTrackEnded() {
+    this._nativeBgActive = false;
+    this.onTrackEnded();
+  }
+
+  onNativePlaybackError() {
+    this._nativeBgActive = false;
+    if (this.currentSong && !String(this.currentSong.id).startsWith('sc_') && (this.streamRetryCount || 0) < 2) {
+      this.streamRetryCount = (this.streamRetryCount || 0) + 1;
+      this.tryInvidiousFallback(this.currentSong);
+    } else if (this.queue.length > 1 || this.isRadioMode) {
+      this.playNext();
+    }
+  }
+
+  onNativePaused() {
+    this._userPaused = true;
+    this.isPlaying = false;
+    document.body.classList.remove('music-playing');
+    this.updatePlayPauseUI(false);
+  }
+
+  onNativeResumed() {
+    this._userPaused = false;
+    this.isPlaying = true;
+    document.body.classList.add('music-playing');
+    this.updatePlayPauseUI(true);
+  }
+
   // --- Helper ---
   formatTime(seconds) {
     if (isNaN(seconds) || seconds < 0) return '0:00';
@@ -3181,7 +3321,7 @@ class AudioPlayer {
 
 window.player = new AudioPlayer();
 
-// Keep WebAudio & <audio> alive when Android WebView goes to background / screen off
+// Hand off audio to native Android MediaPlaybackService when app goes to background / screen off
 document.addEventListener('visibilitychange', () => {
   const p = window.player;
   if (!p) return;
@@ -3190,6 +3330,10 @@ document.addEventListener('visibilitychange', () => {
     p._bgKeepAlive = null;
   }
   if (document.hidden && p.isPlaying && !p._userPaused) {
+    if (window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
+      p.handoffToNativeBackground();
+      return;
+    }
     if (p.audioCtx?.state === 'suspended') {
       p.audioCtx.resume().catch(() => {});
     }
@@ -3206,11 +3350,15 @@ document.addEventListener('visibilitychange', () => {
         p.audio.play().catch(() => {});
       }
     }, 1000);
-  } else if (!document.hidden && p.isPlaying) {
-    if (p.audioCtx?.state === 'suspended') {
-      p.audioCtx.resume().catch(() => {});
+  } else if (!document.hidden) {
+    if (p._nativeBgActive) {
+      p.returnFromNativeBackground();
+    } else if (p.isPlaying) {
+      if (p.audioCtx?.state === 'suspended') {
+        p.audioCtx.resume().catch(() => {});
+      }
+      if (!p.ambientAnimFrame) p.startAmbientVisualizer();
+      if (p.visualizerActive && !p.visAnimFrame) p.startVisualizerLoop();
     }
-    if (!p.ambientAnimFrame) p.startAmbientVisualizer();
-    if (p.visualizerActive && !p.visAnimFrame) p.startVisualizerLoop();
   }
 });

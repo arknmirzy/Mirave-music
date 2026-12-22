@@ -10,7 +10,9 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
 import android.media.MediaMetadata;
+import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.wifi.WifiManager;
@@ -29,15 +31,27 @@ public class MediaPlaybackService extends Service {
 
     public static final String ACTION_UPDATE = "com.mirave.music.ACTION_UPDATE";
     public static final String ACTION_SET_STATE = "com.mirave.music.ACTION_SET_STATE";
+    public static final String ACTION_PLAY_NATIVE = "com.mirave.music.ACTION_PLAY_NATIVE";
+    public static final String ACTION_STOP_NATIVE = "com.mirave.music.ACTION_STOP_NATIVE";
     public static final String ACTION_MEDIA_EVENT = "com.mirave.music.MEDIA_EVENT";
 
     public static final String CMD_PLAY_PAUSE = "togglePlayPause";
     public static final String CMD_NEXT = "playNext";
     public static final String CMD_PREV = "playPrev";
+    public static final String EVT_NATIVE_ENDED = "onNativeTrackEnded";
+    public static final String EVT_NATIVE_ERROR = "onNativePlaybackError";
+    public static final String EVT_NATIVE_PAUSED = "onNativePaused";
+    public static final String EVT_NATIVE_RESUMED = "onNativeResumed";
+
+    public static volatile boolean nativeActive = false;
+    public static volatile long lastNativePositionMs = 0;
 
     private MediaSession mediaSession;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
+    private MediaPlayer nativePlayer;
+    private boolean nativePrepared = false;
+    private int pendingSeekMs = 0;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private String currentTitle = "Mirave Music";
@@ -54,9 +68,9 @@ public class MediaPlaybackService extends Service {
         mediaSession = new MediaSession(this, "MiraveMediaSession");
         mediaSession.setCallback(new MediaSession.Callback() {
             @Override
-            public void onPlay() { dispatchToWeb(CMD_PLAY_PAUSE); }
+            public void onPlay() { handlePlayPauseCommand(); }
             @Override
-            public void onPause() { dispatchToWeb(CMD_PLAY_PAUSE); }
+            public void onPause() { handlePlayPauseCommand(); }
             @Override
             public void onSkipToNext() { dispatchToWeb(CMD_NEXT); }
             @Override
@@ -80,6 +94,101 @@ public class MediaPlaybackService extends Service {
         }
     }
 
+    private void handlePlayPauseCommand() {
+        if (nativeActive && nativePlayer != null && nativePrepared) {
+            try {
+                if (nativePlayer.isPlaying()) {
+                    lastNativePositionMs = nativePlayer.getCurrentPosition();
+                    nativePlayer.pause();
+                    isPlaying = false;
+                    dispatchToWeb(EVT_NATIVE_PAUSED);
+                } else {
+                    nativePlayer.start();
+                    isPlaying = true;
+                    dispatchToWeb(EVT_NATIVE_RESUMED);
+                }
+                updateLocks();
+                updateSessionState();
+                startForegroundCompat(buildNotification());
+                return;
+            } catch (Exception ignored) {}
+        }
+        dispatchToWeb(CMD_PLAY_PAUSE);
+    }
+
+    private void startNativeMediaPlayer(String streamUrl, int seekMs) {
+        releaseNativePlayer(false);
+        if (streamUrl == null || !streamUrl.startsWith("http")) {
+            dispatchToWeb(EVT_NATIVE_ERROR);
+            return;
+        }
+        nativeActive = true;
+        nativePrepared = false;
+        pendingSeekMs = Math.max(0, seekMs);
+        lastNativePositionMs = pendingSeekMs;
+        isPlaying = true;
+
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            mp.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            );
+            mp.setDataSource(streamUrl);
+            mp.setOnPreparedListener(player -> {
+                if (player != nativePlayer) return;
+                nativePrepared = true;
+                if (pendingSeekMs > 0 && pendingSeekMs < player.getDuration()) {
+                    try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
+                }
+                player.start();
+                isPlaying = true;
+                updateLocks();
+                updateSessionState();
+                startForegroundCompat(buildNotification());
+            });
+            mp.setOnCompletionListener(player -> {
+                if (player != nativePlayer) return;
+                lastNativePositionMs = 0;
+                nativePrepared = false;
+                dispatchToWeb(EVT_NATIVE_ENDED);
+            });
+            mp.setOnErrorListener((player, what, extra) -> {
+                if (player != nativePlayer) return true;
+                releaseNativePlayer(false);
+                dispatchToWeb(EVT_NATIVE_ERROR);
+                return true;
+            });
+            nativePlayer = mp;
+            mp.prepareAsync();
+        } catch (Exception e) {
+            releaseNativePlayer(false);
+            dispatchToWeb(EVT_NATIVE_ERROR);
+        }
+    }
+
+    private void releaseNativePlayer(boolean savePosition) {
+        if (nativePlayer != null) {
+            try {
+                if (savePosition && nativePrepared) {
+                    lastNativePositionMs = nativePlayer.getCurrentPosition();
+                }
+                if (nativePlayer.isPlaying()) {
+                    nativePlayer.stop();
+                }
+            } catch (Exception ignored) {}
+            try {
+                nativePlayer.release();
+            } catch (Exception ignored) {}
+            nativePlayer = null;
+        }
+        nativePrepared = false;
+        nativeActive = false;
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && intent.getAction() != null) {
@@ -98,7 +207,25 @@ public class MediaPlaybackService extends Service {
                 }
             } else if (ACTION_SET_STATE.equals(action)) {
                 isPlaying = intent.getBooleanExtra("playing", false);
-            } else if (CMD_PLAY_PAUSE.equals(action) || CMD_NEXT.equals(action) || CMD_PREV.equals(action)) {
+            } else if (ACTION_PLAY_NATIVE.equals(action)) {
+                String t = intent.getStringExtra("title");
+                String a = intent.getStringExtra("artist");
+                String art = intent.getStringExtra("artUrl");
+                String streamUrl = intent.getStringExtra("streamUrl");
+                int posMs = intent.getIntExtra("positionMs", 0);
+                if (t != null && !t.isEmpty()) currentTitle = t;
+                if (a != null && !a.isEmpty()) currentArtist = a;
+                if (art != null && !art.equals(currentArtUrl)) {
+                    currentArtUrl = art;
+                    currentArtBitmap = null;
+                    loadArtworkAsync(art);
+                }
+                startNativeMediaPlayer(streamUrl, posMs);
+            } else if (ACTION_STOP_NATIVE.equals(action)) {
+                releaseNativePlayer(true);
+            } else if (CMD_PLAY_PAUSE.equals(action)) {
+                handlePlayPauseCommand();
+            } else if (CMD_NEXT.equals(action) || CMD_PREV.equals(action)) {
                 dispatchToWeb(action);
             }
         }
@@ -137,10 +264,14 @@ public class MediaPlaybackService extends Service {
             | PlaybackState.ACTION_SKIP_TO_NEXT
             | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
 
+        long pos = (nativeActive && nativePlayer != null && nativePrepared)
+            ? nativePlayer.getCurrentPosition()
+            : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+
         PlaybackState state = new PlaybackState.Builder()
             .setActions(actions)
             .setState(isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1.0f)
+                pos, 1.0f)
             .build();
         mediaSession.setPlaybackState(state);
 
@@ -246,6 +377,7 @@ public class MediaPlaybackService extends Service {
 
     private void stopPlaybackService() {
         isPlaying = false;
+        releaseNativePlayer(false);
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
@@ -261,6 +393,7 @@ public class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        releaseNativePlayer(false);
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
