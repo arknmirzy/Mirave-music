@@ -398,6 +398,7 @@ class UIManager {
     } else if (viewId === 'library') {
       this.updateLibraryView();
     }
+    window.triggerScrollReveal?.();
   }
 
   openLikedView() {

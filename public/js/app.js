@@ -52,7 +52,100 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.classList.remove('spinning');
     window.ui?.showToast('Beranda diperbarui dengan lagu trending terbaru!');
   });
+
+  // 6. Smooth 60fps Scroll Reveal (PC, Web & Mobile/APK)
+  initScrollReveal();
 });
+
+function initScrollReveal() {
+  const scroller = document.getElementById('main-container');
+  if (!scroller || !('IntersectionObserver' in window)) return;
+
+  const REVEAL_SELECTOR = [
+    '.home-shelf',
+    '.for-you-album-card',
+    '.music-card',
+    '.genre-card',
+    '.chart-row',
+    '.track-row',
+    '.playlist-card',
+    '.library-stats-bar'
+  ].join(', ');
+
+  const revealedSet = new WeakSet();
+  const observedSet = new WeakSet();
+
+  const revealEl = (el, delayMs = 0) => {
+    if (revealedSet.has(el)) return;
+    revealedSet.add(el);
+    if (delayMs > 0) {
+      el.style.transitionDelay = `${delayMs}ms`;
+      setTimeout(() => {
+        el.style.transitionDelay = '';
+      }, delayMs + 550);
+    }
+    requestAnimationFrame(() => el.classList.add('revealed'));
+  };
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      let visibleIdx = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const el = entry.target;
+        observer.unobserve(el);
+        revealEl(el, Math.min(visibleIdx * 35, 210));
+        visibleIdx++;
+      }
+    },
+    {
+      root: scroller,
+      threshold: 0.06,
+      rootMargin: '0px 0px -16px 0px'
+    }
+  );
+
+  const registerElements = (rootNode = scroller) => {
+    const cRect = scroller.getBoundingClientRect();
+    const nodes = rootNode.querySelectorAll
+      ? rootNode.querySelectorAll(REVEAL_SELECTOR)
+      : [];
+    let batchIdx = 0;
+    nodes.forEach((el) => {
+      if (observedSet.has(el) || el.closest('.right-drawer') || el.closest('.modal-backdrop')) return;
+      observedSet.add(el);
+      const rect = el.getBoundingClientRect();
+      // If element is hidden (inactive tab) or already visible on screen, mark revealed cleanly
+      const inActiveView = el.offsetParent !== null;
+      const alreadyVisible = inActiveView && rect.top < cRect.bottom + 12 && rect.bottom > cRect.top - 12;
+      el.classList.add('mirave-reveal');
+      if (alreadyVisible) {
+        revealEl(el, Math.min(batchIdx * 28, 168));
+        batchIdx++;
+      } else {
+        observer.observe(el);
+      }
+    });
+  };
+
+  registerElements(scroller);
+
+  // Observe dynamically rendered shelves, search results, playlists & artist tracks
+  let mutTimer = null;
+  const mut = new MutationObserver(() => {
+    if (mutTimer) return;
+    mutTimer = setTimeout(() => {
+      mutTimer = null;
+      registerElements(scroller);
+    }, 60);
+  });
+  mut.observe(scroller, { childList: true, subtree: true });
+
+  // Also ensure elements inside newly switched tabs animate in cleanly
+  window.triggerScrollReveal = () => {
+    setTimeout(() => registerElements(scroller), 40);
+  };
+}
 
 function bindPlaybackButtons() {
   const p = window.player;

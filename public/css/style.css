@@ -7571,11 +7571,11 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .soundcard-like-btn.l
   }
 }
 
-.view-content.active .music-card,
-.view-content.active .chart-row,
-.view-content.active .genre-card,
-.view-content.active .track-row,
-.view-content.active .for-you-album-card {
+.view-content.active .music-card:not(.mirave-reveal),
+.view-content.active .chart-row:not(.mirave-reveal),
+.view-content.active .genre-card:not(.mirave-reveal),
+.view-content.active .track-row:not(.mirave-reveal),
+.view-content.active .for-you-album-card:not(.mirave-reveal) {
   animation: miravePopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
@@ -7895,4 +7895,39 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.active {
     0 0 24px rgba(var(--album-accent-rgb), 0.52),
     0 0 42px rgba(var(--album-accent-rgb), 0.26) !important;
   transform: scale(1) !important;
+}
+
+/* ============================================================
+   SMOOTH 60FPS SCROLL REVEAL (PC, WEB & MOBILE/APK)
+   ============================================================ */
+.mirave-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.985);
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.mirave-reveal.revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+@media (max-width: 900px) {
+  .mirave-reveal {
+    transform: translate3d(0, 14px, 0) scale(0.99);
+    transition:
+      opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mirave-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
