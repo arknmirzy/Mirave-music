@@ -1636,7 +1636,7 @@ class AudioPlayer {
       window.ui.updateQueueUI();
     }
 
-    if (!this._playingOffline && document.hidden && window.MiraveMediaBridge?.startNativeBackground && this._resolvedStreamUrl) {
+    if (!this._playingOffline && this._useYtFallback && document.hidden && window.MiraveMediaBridge?.startNativeBackground && this._resolvedStreamUrl) {
       this.isPlaying = true;
       this.updatePlayPauseUI(true);
       this.handoffToNativeBackground(0);
@@ -3330,7 +3330,11 @@ class AudioPlayer {
 
 window.player = new AudioPlayer();
 
-// Hand off audio to native Android MediaPlaybackService when app goes to background / screen off
+// Keep audio seamlessly playing when app is minimized or screen is off (like Spotify).
+// For direct <audio> streams (including offline & /api/stream), keep the already-buffered
+// WebView audio running under the Android foreground MediaPlaybackService (WakeLock + WifiLock)
+// instead of pausing & re-buffering a new MediaPlayer (which caused silence on swipe-home).
+// Only hand off to native MediaPlayer when the YouTube IFrame fallback is active.
 document.addEventListener('visibilitychange', () => {
   const p = window.player;
   if (!p) return;
@@ -3339,9 +3343,12 @@ document.addEventListener('visibilitychange', () => {
     p._bgKeepAlive = null;
   }
   if (document.hidden && p.isPlaying && !p._userPaused) {
-    if (window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
+    if (p._useYtFallback && window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
       p.handoffToNativeBackground();
       return;
+    }
+    if (window.MiraveMediaBridge?.setPlaybackState) {
+      try { window.MiraveMediaBridge.setPlaybackState(true); } catch {}
     }
     if (p.audioCtx?.state === 'suspended') {
       p.audioCtx.resume().catch(() => {});
@@ -3358,7 +3365,7 @@ document.addEventListener('visibilitychange', () => {
       if (!p._useYtFallback && p.audio?.src && p.audio.paused) {
         p.audio.play().catch(() => {});
       }
-    }, 1000);
+    }, 800);
   } else if (!document.hidden) {
     if (p._nativeBgActive) {
       p.returnFromNativeBackground();
