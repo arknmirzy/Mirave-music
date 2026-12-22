@@ -624,17 +624,20 @@ app.get('/api/stream', async (req, res) => {
       signal: AbortSignal.timeout(4000),
     });
 
-    // If cached URL expired, re-fetch once
+    // If cached URL expired or blocked (e.g. 403 from Vercel IP), fall back to SoundCloud
     if (!streamResponse.ok && streamResponse.status !== 206) {
       streamUrlCache.delete(`${videoId}:${quality}`);
-      cached = await resolveAudioStreamInfo(videoId, true, quality, hint);
-      if (!cached) {
-        return res.status(502).json({ error: 'Audio stream format not available' });
+      let scFallback = await resolveViaSoundCloudFallback(videoId, hint);
+      if (scFallback) {
+        if (scFallback.isHls) {
+          return await streamHlsToResponse(videoId, scFallback.url, scFallback.mimeType, req, res, false);
+        }
+        cached = scFallback;
+        streamResponse = await fetch(cached.url, {
+          headers: fetchHeaders,
+          signal: AbortSignal.timeout(4000),
+        });
       }
-      streamResponse = await fetch(cached.url, {
-        headers: fetchHeaders,
-        signal: AbortSignal.timeout(4000),
-      });
     }
 
     if (!streamResponse.ok && streamResponse.status !== 206) {

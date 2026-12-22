@@ -3228,14 +3228,6 @@ class AudioPlayer {
     const qParam = this.fxState?.lossless ? '&quality=lossless' : '';
     const fallbackUrl = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${meta}`;
 
-    // If playing via YouTube IFrame (_useYtFallback) and we don't have a direct audio URL yet,
-    // resolve a Piped/Invidious audio stream so native MediaPlayer gets a real playable URL.
-    if (this._useYtFallback && !this._hasDirectAudioUrl) {
-      this._nativeBgActive = true;
-      this.tryInvidiousFallback(song);
-      return;
-    }
-
     const streamUrl = this._resolvedStreamUrl || (!this._useYtFallback && this.audio?.src?.startsWith('http') ? this.audio.src : fallbackUrl);
 
     const curSec = overrideSec !== null ? overrideSec : this.getEffectiveCurrentTime();
@@ -3301,6 +3293,10 @@ class AudioPlayer {
 
   onNativePlaybackError() {
     this._nativeBgActive = false;
+    if (document.hidden && (this.queue.length > 1 || this.isRadioMode)) {
+      this.playNext();
+      return;
+    }
     if (this.currentSong && !String(this.currentSong.id).startsWith('sc_') && (this.streamRetryCount || 0) < 2) {
       this.streamRetryCount = (this.streamRetryCount || 0) + 1;
       this.tryInvidiousFallback(this.currentSong);
