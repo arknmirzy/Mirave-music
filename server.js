@@ -619,7 +619,10 @@ app.get('/api/stream', async (req, res) => {
       fetchHeaders['Range'] = rangeHeader;
     }
 
-    let streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+    let streamResponse = await fetch(cached.url, {
+      headers: fetchHeaders,
+      signal: AbortSignal.timeout(4000),
+    });
 
     // If cached URL expired, re-fetch once
     if (!streamResponse.ok && streamResponse.status !== 206) {
@@ -628,7 +631,10 @@ app.get('/api/stream', async (req, res) => {
       if (!cached) {
         return res.status(502).json({ error: 'Audio stream format not available' });
       }
-      streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+      streamResponse = await fetch(cached.url, {
+        headers: fetchHeaders,
+        signal: AbortSignal.timeout(4000),
+      });
     }
 
     if (!streamResponse.ok && streamResponse.status !== 206) {

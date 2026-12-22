@@ -1596,6 +1596,7 @@ class AudioPlayer {
       this._streamStallTimer = null;
     }
     this._resolvedStreamUrl = '';
+    this._hasDirectAudioUrl = false;
     this._nativeBgActive = false;
 
     if (offlineEntry && offlineEntry.blob) {
@@ -1649,7 +1650,7 @@ class AudioPlayer {
           this.streamRetryCount = 1;
           this.tryInvidiousFallback(song);
         }
-      }, 3200);
+      }, 1800);
     }
 
     try {
@@ -3182,8 +3183,10 @@ class AudioPlayer {
       const audioUrl = await Promise.any([...pipedJobs, ...invJobs]);
       if (audioUrl && this.currentSong?.id === videoId) {
         this._resolvedStreamUrl = audioUrl;
+        this._hasDirectAudioUrl = true;
         if (document.hidden && window.MiraveMediaBridge?.startNativeBackground) {
-          this.handoffToNativeBackground(0);
+          this._nativeBgActive = false;
+          this.handoffToNativeBackground(this.getEffectiveCurrentTime());
           return;
         }
         this.audio.crossOrigin = 'anonymous';
@@ -3224,6 +3227,15 @@ class AudioPlayer {
     const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}`;
     const qParam = this.fxState?.lossless ? '&quality=lossless' : '';
     const fallbackUrl = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}${meta}`;
+
+    // If playing via YouTube IFrame (_useYtFallback) and we don't have a direct audio URL yet,
+    // resolve a Piped/Invidious audio stream so native MediaPlayer gets a real playable URL.
+    if (this._useYtFallback && !this._hasDirectAudioUrl) {
+      this._nativeBgActive = true;
+      this.tryInvidiousFallback(song);
+      return;
+    }
+
     const streamUrl = this._resolvedStreamUrl || (!this._useYtFallback && this.audio?.src?.startsWith('http') ? this.audio.src : fallbackUrl);
 
     const curSec = overrideSec !== null ? overrideSec : this.getEffectiveCurrentTime();

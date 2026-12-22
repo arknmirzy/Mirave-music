@@ -146,20 +146,12 @@ public class MediaPlaybackService extends Service {
             mp.setOnPreparedListener(player -> {
                 if (player != nativePlayer) return;
                 nativePrepared = true;
+                try { player.setVolume(1.0f, 1.0f); } catch (Exception ignored) {}
+                player.start();
                 int dur = 0;
                 try { dur = player.getDuration(); } catch (Exception ignored) {}
                 if (pendingSeekMs > 500 && (dur <= 0 || pendingSeekMs < dur - 500)) {
-                    player.setOnSeekCompleteListener(p -> {
-                        p.setOnSeekCompleteListener(null);
-                        try { p.start(); } catch (Exception ignored) {}
-                    });
-                    try {
-                        player.seekTo(pendingSeekMs);
-                    } catch (Exception ignored) {
-                        player.start();
-                    }
-                } else {
-                    player.start();
+                    try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
                 }
                 isPlaying = true;
                 updateLocks();
