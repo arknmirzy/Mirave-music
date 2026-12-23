@@ -812,6 +812,7 @@ class UIManager {
     const setAppleZoom = (enable) => {
       if (!rightDrawer) return;
       clearTimeout(this._zoomCloseTimer);
+      rightDrawer.removeEventListener('animationend', this._zoomCloseEnd);
       if (enable) {
         rightDrawer.classList.remove('apple-zoom-closing', 'drawer-dock-in');
         document.body.classList.remove('apple-zoom-closing');
@@ -824,14 +825,23 @@ class UIManager {
         if (!rightDrawer.classList.contains('apple-zoom')) return;
         rightDrawer.classList.add('apple-zoom-closing');
         document.body.classList.add('apple-zoom-closing');
-        this._zoomCloseTimer = setTimeout(() => {
+        const finish = () => {
+          clearTimeout(this._zoomCloseTimer);
+          rightDrawer.removeEventListener('animationend', this._zoomCloseEnd);
           rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
           document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
           rightDrawer.classList.remove('drawer-dock-in');
           void rightDrawer.offsetWidth;
           rightDrawer.classList.add('drawer-dock-in');
           setTimeout(() => rightDrawer.classList.remove('drawer-dock-in'), 340);
-        }, 280);
+        };
+        // Tunggu animasi keluar benar-benar selesai, bukan hitungan waktu tetap
+        this._zoomCloseEnd = (e) => {
+          if (e.target === rightDrawer && e.animationName === 'appleZoomOut') finish();
+        };
+        rightDrawer.addEventListener('animationend', this._zoomCloseEnd);
+        const animated = getComputedStyle(rightDrawer).animationName === 'appleZoomOut';
+        this._zoomCloseTimer = setTimeout(finish, animated ? 1000 : 280);
       }
 
       const expandIcon = btnZoom?.querySelector('.icon-expand');

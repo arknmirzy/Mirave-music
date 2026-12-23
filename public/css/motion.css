@@ -73,5 +73,17 @@
 
 /* Bar pencarian atas hanya muncul di halaman Cari (PC saja) */
 @media (min-width: 769px) {
-  body:not(:has(#view-search.active)) .topbar-search { visibility: hidden; }
+  /* Kotak pencarian memudar dulu, baru disembunyikan */
+  body:not(:has(#view-search.active)) .topbar-search {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+  }
+
+  /* Pindah halaman cukup satu animasi: kartu tidak ikut muncul ulang di atasnya */
+  .view-content.active .music-card:not(.mirave-reveal),
+  .view-content.active .chart-row:not(.mirave-reveal),
+  .view-content.active .genre-card:not(.mirave-reveal),
+  .view-content.active .track-row:not(.mirave-reveal),
+  .view-content.active .for-you-album-card:not(.mirave-reveal) { animation: none; }
 }

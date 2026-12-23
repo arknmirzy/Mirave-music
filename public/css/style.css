@@ -4812,6 +4812,9 @@ body .right-drawer.apple-zoom {
   color: #ffffff;
 }
 
+/* Latar blur diam saat menutup supaya animasi keluar tidak patah */
+.right-drawer.apple-zoom.apple-zoom-closing .apple-zoom-bg { animation-play-state: paused; }
+
 @keyframes appleZoomIn {
   from {
     opacity: 0;
@@ -4835,7 +4838,7 @@ body .right-drawer.apple-zoom {
 }
 
 body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
-  animation: appleZoomOut 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  animation: appleZoomOut 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
   pointer-events: none !important;
 }
 

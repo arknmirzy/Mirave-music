@@ -1,0 +1,163 @@
+/* ==========================================================================
+   MIRAVE - gerak panel, lirik kosong, dan liquid glass (dimuat paling akhir)
+   ========================================================================== */
+@media (min-width: 769px) {
+  /* Berlaku di semua tema: tema tidak boleh menghapus transisi panel */
+  html body .spotify-layout {
+    --m-time: 0.56s;
+    --m-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    transition: grid-template-columns var(--m-time) var(--m-ease), background 1.2s ease !important;
+  }
+
+  /* Gerak panel lebih terasa: isi ikut meluncur seirama */
+  .sidebar .nav-item .icon { transition: transform 0.56s cubic-bezier(0.34, 1.4, 0.64, 1); }
+  .sidebar-collapsed .sidebar .nav-item .icon { transform: scale(1.14); }
+  .right-drawer:not(.apple-zoom) > .drawer-header,
+  .right-drawer:not(.apple-zoom) > .drawer-body {
+    transition: transform 0.6s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.45s ease;
+  }
+  .spotify-layout:not(.drawer-open) .right-drawer:not(.apple-zoom) > .drawer-header,
+  .spotify-layout:not(.drawer-open) .right-drawer:not(.apple-zoom) > .drawer-body {
+    transform: translateX(56px) scale(0.97);
+    opacity: 0;
+  }
+
+  body.panel-animating .glass-3d-orb,
+  body.panel-animating [class*="glass-ring"] { animation-play-state: paused !important; }
+}
+
+/* ---------- Liquid glass yang lebih terasa ---------- */
+body.theme-liquid-glass .sidebar,
+body.theme-liquid-glass .right-drawer:not(.apple-zoom),
+body.theme-liquid-glass .player-bar {
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 32%, rgba(255,255,255,0.01) 62%, rgba(255,255,255,0.10) 100%),
+    rgba(14, 16, 28, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.55),
+    inset 1px 0 0 rgba(255,255,255,0.18),
+    inset 0 -14px 28px rgba(255,255,255,0.05),
+    0 18px 44px rgba(0,0,0,0.38) !important;
+}
+body.theme-liquid-glass .music-card,
+body.theme-liquid-glass .genre-card,
+body.theme-liquid-glass .soundcard-box,
+body.theme-liquid-glass .soundcard-upnext-box {
+  border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.34), 0 10px 26px rgba(0,0,0,0.24);
+}
+@media (hover: hover) {
+  body.theme-liquid-glass .music-card:hover {
+    translate: 0 -5px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 18px 38px rgba(0,0,0,0.4);
+  }
+  body.theme-liquid-glass .music-card { transition: translate 0.35s cubic-bezier(0.32,0.72,0,1), box-shadow 0.35s ease, background-color 0.25s ease; }
+}
+
+/* ---------- Lirik tidak ditemukan ---------- */
+.lyrics-zen { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 16px; text-align: center; animation: zen-in 0.6s cubic-bezier(0.16,1,0.3,1) both; }
+.zen-disc-wrap { position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+.zen-disc-wrap::before, .zen-disc-wrap::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); animation: zen-ripple 2.8s ease-out infinite; }
+.zen-disc-wrap::after { animation-delay: 1.4s; }
+.zen-disc { width: 112px; height: 112px; border-radius: 50%; animation: zen-spin 7s linear infinite;
+  background: radial-gradient(circle, #fff 0 4px, #15151c 5px 7px, transparent 8px),
+    radial-gradient(circle, rgb(var(--album-rgb-1, 168,85,247)) 0 24px, transparent 25px),
+    repeating-radial-gradient(circle, #101016 0 3px, #24242e 3px 4px);
+  box-shadow: 0 12px 34px rgba(0,0,0,0.5); position: relative; }
+.zen-disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,0.22) 14%, transparent 22% 58%, rgba(255,255,255,0.14) 64%, transparent 72%); }
+.zen-bars { display: flex; align-items: flex-end; gap: 4px; height: 26px; }
+.zen-bars i { width: 4px; height: 100%; border-radius: 4px; background: linear-gradient(#fff, rgba(255,255,255,0.25)); transform-origin: bottom; animation: zen-bar 1.1s ease-in-out infinite alternate; }
+.zen-bars i:nth-child(2n) { animation-duration: 0.75s; animation-delay: -0.4s; }
+.zen-bars i:nth-child(3n) { animation-duration: 1.35s; animation-delay: -0.9s; }
+.lyrics-zen h4 { margin: 0; font-size: 1.25rem; font-weight: 800; color: #fff; }
+.lyrics-zen p { margin: 0; font-size: 0.85rem; color: rgba(255,255,255,0.6); }
+@keyframes zen-in { from { opacity: 0; transform: translateY(18px) scale(0.96); } }
+@keyframes zen-spin { to { transform: rotate(360deg); } }
+@keyframes zen-ripple { from { transform: scale(0.85); opacity: 0.8; } to { transform: scale(1.4); opacity: 0; } }
+@keyframes zen-bar { from { transform: scaleY(0.2); } to { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-zen, .lyrics-zen *, .zen-disc-wrap::before, .zen-disc-wrap::after { animation: none !important; }
+}
+
+/* ==========================================================================
+   LIQUID GLASS mengikuti warna album (PC)
+   ========================================================================== */
+@property --lg-1 { syntax: '<color>'; inherits: true; initial-value: #6d4dff; }
+@property --lg-2 { syntax: '<color>'; inherits: true; initial-value: #0ea5e9; }
+@property --lg-3 { syntax: '<color>'; inherits: true; initial-value: #ec4899; }
+@property --lg-dim { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@media (min-width: 769px) {
+  body.theme-liquid-glass {
+    --lg-1: #6d4dff; --lg-2: #0ea5e9; --lg-3: #ec4899;
+    /* warna berganti lembut saat lagu berganti */
+    transition: --lg-1 1.8s ease, --lg-2 1.8s ease, --lg-3 1.8s ease, --lg-dim 1.8s ease !important;
+  }
+  body.theme-liquid-glass.album-ambient-active {
+    --lg-1: rgb(var(--album-true-1, var(--album-rgb-1)));
+    --lg-2: rgb(var(--album-true-2, var(--album-rgb-2)));
+    --lg-3: rgb(var(--album-true-3, var(--album-accent-rgb)));
+  }
+
+  /* Cover terang: lapisan redup muncul perlahan agar tulisan putih terbaca */
+  body.theme-liquid-glass.album-cover-light { --lg-dim: 1; }
+  html body.theme-liquid-glass .main-container {
+    background:
+      linear-gradient(rgba(8,8,12,calc(var(--lg-dim) * 0.3)), rgba(8,8,12,calc(var(--lg-dim) * 0.3))),
+      linear-gradient(145deg, rgba(255,255,255,0.08), rgba(16,18,28,0.20) 50%, rgba(10,12,20,0.28)) !important;
+  }
+
+  html body.theme-liquid-glass.theme-liquid-glass .spotify-layout {
+    background:
+      radial-gradient(ellipse 70% 62% at 8% 8%, color-mix(in srgb, var(--lg-1) 78%, transparent), transparent 62%),
+      radial-gradient(ellipse 62% 58% at 94% 12%, color-mix(in srgb, var(--lg-2) 72%, transparent), transparent 60%),
+      radial-gradient(ellipse 72% 56% at 52% 104%, color-mix(in srgb, var(--lg-3) 55%, transparent), transparent 64%),
+      linear-gradient(150deg, color-mix(in srgb, var(--lg-1) 24%, #07070d), #07070d 55%, color-mix(in srgb, var(--lg-2) 22%, #07070d)) !important;
+  }
+  html body.theme-liquid-glass .glass-3d-orb.orb-1 { background: radial-gradient(circle, color-mix(in srgb, var(--lg-1) 85%, transparent), transparent 70%); }
+  html body.theme-liquid-glass .glass-3d-orb.orb-2 { background: radial-gradient(circle, color-mix(in srgb, var(--lg-2) 80%, transparent), transparent 70%); }
+  html body.theme-liquid-glass .glass-3d-orb.orb-3 { background: radial-gradient(circle, color-mix(in srgb, var(--lg-3) 70%, transparent), transparent 70%); }
+
+  /* Kaca: kilau mengikuti kursor, semburat warna album, tepi bercahaya */
+  html body.theme-liquid-glass .sidebar,
+  html body.theme-liquid-glass .player-bar,
+  html body.theme-liquid-glass .right-drawer:not(.apple-zoom) {
+    background:
+      linear-gradient(rgba(8,8,12,calc(var(--lg-dim) * 0.3)), rgba(8,8,12,calc(var(--lg-dim) * 0.3))),
+      radial-gradient(360px circle at var(--mx, 30%) var(--my, 0%), rgba(255,255,255,0.20), transparent 62%),
+      linear-gradient(155deg, color-mix(in srgb, var(--lg-1) 28%, transparent), transparent 46%, color-mix(in srgb, var(--lg-2) 22%, transparent)),
+      linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.02) 40%, rgba(255,255,255,0.08)),
+      rgba(12, 13, 24, 0.26) !important;
+    border-color: color-mix(in srgb, var(--lg-3) 38%, rgba(255,255,255,0.22)) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.58),
+      inset 0 0 26px color-mix(in srgb, var(--lg-1) 20%, transparent),
+      0 18px 48px rgba(0,0,0,0.4),
+      0 0 34px color-mix(in srgb, var(--lg-1) 26%, transparent) !important;
+  }
+
+  /* Aksen kontrol ikut warna album */
+  body.theme-liquid-glass .btn-play-main {
+    background: linear-gradient(145deg, #fff, color-mix(in srgb, var(--lg-3) 35%, #fff)) !important;
+    color: #0b0b12;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--lg-3) 22%, transparent), 0 8px 26px color-mix(in srgb, var(--lg-3) 60%, transparent) !important;
+  }
+  body.theme-liquid-glass .progress-bar-fill {
+    background: linear-gradient(90deg, var(--lg-2), var(--lg-3), #fff) !important;
+    box-shadow: 0 0 12px var(--lg-3);
+  }
+  body.theme-liquid-glass .sidebar .nav-item.active,
+  body.theme-liquid-glass .drawer-tab.active {
+    background: linear-gradient(120deg, color-mix(in srgb, var(--lg-3) 48%, transparent), rgba(255,255,255,0.08)) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 6px 18px color-mix(in srgb, var(--lg-1) 38%, transparent) !important;
+  }
+  body.theme-liquid-glass .lyric-line.active { text-shadow: 0 0 22px var(--lg-3); }
+}
+
+/* Ikon tidak boleh ikut menyusut saat panel kiri diciutkan */
+@media (min-width: 769px) {
+  .sidebar .mobile-connect-pill svg,
+  .sidebar .nav-item .icon,
+  .sidebar .brand-icon { flex-shrink: 0; }
+}

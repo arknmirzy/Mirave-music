@@ -1059,6 +1059,52 @@ class AudioPlayer {
     };
   }
 
+  // Warna cover untuk tema Liquid Glass: hue asli, dicerahkan supaya tetap terlihat di kaca gelap
+  applyTrueCoverColors(data) {
+    const px = [];
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] >= 128) px.push([data[i], data[i + 1], data[i + 2]]);
+    }
+    if (!px.length) return;
+    const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const chroma = (c) => Math.max(...c) - Math.min(...c);
+    const mean = (list) => [0, 1, 2].map((k) => Math.round(list.reduce((t, c) => t + c[k], 0) / list.length));
+    const lift = (c, min) => {
+      const max = Math.max(...c, 1);
+      return max >= min ? c : c.map((v) => Math.round((v * min) / max));
+    };
+
+    const colorful = px.filter((c) => chroma(c) > 40 && Math.max(...c) > 60);
+    const whites = px.filter((c) => chroma(c) < 30 && Math.min(...c) > 190);
+    let picked;
+    if (colorful.length >= px.length * 0.07 && whites.length < px.length * 0.45) {
+      const buckets = new Map();
+      for (const c of colorful) {
+        const key = (c[0] >> 6) * 16 + (c[1] >> 6) * 4 + (c[2] >> 6);
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(c);
+      }
+      const sorted = Array.from(buckets.values()).sort((a, b) => b.length - a.length);
+      picked = [mean(sorted[0])];
+      for (const group of sorted) {
+        if (picked.length === 3) break;
+        const c = mean(group);
+        if (group.length < colorful.length * 0.12) continue;
+        if (picked.every((p) => Math.abs(p[0] - c[0]) + Math.abs(p[1] - c[1]) + Math.abs(p[2] - c[2]) > 70)) picked.push(c);
+      }
+      picked = picked.map((c) => lift(c, 185));
+    } else {
+      // Cover hitam-putih / putih: pakai bagian terangnya, bukan rata-rata yang jadi abu gelap
+      px.sort((a, b) => lum(b) - lum(a));
+      const part = (from, to) => mean(px.slice(Math.floor(px.length * from), Math.ceil(px.length * to)));
+      picked = [lift(part(0, 0.3), 215), lift(part(0.3, 0.6), 160), lift(part(0, 0.1), 240)];
+    }
+
+    const root = document.documentElement;
+    [0, 1, 2].forEach((n) => root.style.setProperty(`--album-true-${n + 1}`, (picked[n] || picked[0]).join(', ')));
+    document.body.classList.toggle('album-cover-light', lum(picked[0]) > 150);
+  }
+
   updateAmbientAlbumTheme(thumbUrl) {
     const root = document.documentElement;
     const isLiquidGlass = () => document.body.classList.contains('theme-liquid-glass');
@@ -1069,6 +1115,8 @@ class AudioPlayer {
       root.style.removeProperty('--album-rgb-1');
       root.style.removeProperty('--album-rgb-2');
       root.style.removeProperty('--album-accent-rgb');
+      [1, 2, 3].forEach((n) => root.style.removeProperty(`--album-true-${n}`));
+      document.body.classList.remove('album-cover-light');
       this.albumColors = { c1: [255, 255, 255], c2: [200, 200, 215], accent: [255, 255, 255] };
       this._hasValidAlbumColors = false;
       document.body.classList.remove('album-ambient-active');
@@ -1140,6 +1188,8 @@ class AudioPlayer {
         resetColors();
         return;
       }
+
+      this.applyTrueCoverColors(data);
 
       const clampColor = (entry) => {
         let r = Math.round(entry.r / entry.count);
@@ -2465,6 +2515,10 @@ class AudioPlayer {
     }
 
     const draw = () => {
+      if (document.body.classList.contains('panel-animating')) {
+        this.visAnimFrame = requestAnimationFrame(draw);
+        return;
+      }
       if (document.hidden || !this.visualizerActive) {
         this.stopVisualizerLoop();
         return;
@@ -2713,6 +2767,10 @@ class AudioPlayer {
     };
 
     const drawAmbient = () => {
+      if (document.body.classList.contains('panel-animating')) {
+        this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
+        return;
+      }
       if (this.ambientDataArray) {
         if (this.isPlaying) {
           if (this.analyser && !this._useYtFallback) {

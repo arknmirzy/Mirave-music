@@ -182,8 +182,13 @@ class LyricsManager {
       });
 
       const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
-      const res = await fetch(`${apiBase}/api/lyrics?${params.toString()}`, { signal: AbortSignal.timeout(10000) });
-      const data = await res.json();
+      let data = {};
+      try {
+        const res = await fetch(`${apiBase}/api/lyrics?${params.toString()}`, { signal: AbortSignal.timeout(10000) });
+        if (res.ok) data = await res.json();
+      } catch (err) {
+        console.warn('Lyrics API failed, trying LRCLIB directly:', err);
+      }
 
       // Guard against stale async responses if the user skipped to another song
       if (this.currentSongId !== song.id) return;
@@ -197,8 +202,8 @@ class LyricsManager {
             artist: song.artist,
             duration: realDur
           });
-          const retryRes = await fetch(`${apiBase}/api/lyrics?${retryParams.toString()}`, { signal: AbortSignal.timeout(10000) });
-          const retryData = await retryRes.json();
+          const retryData = await fetch(`${apiBase}/api/lyrics?${retryParams.toString()}`, { signal: AbortSignal.timeout(10000) })
+            .then((r) => r.json()).catch(() => ({}));
           if (this.currentSongId !== song.id) return;
           if (retryData.syncedLyrics || retryData.plainLyrics) {
             Object.assign(data, retryData);
@@ -283,30 +288,29 @@ class LyricsManager {
         this.renderPlainLyrics(data.plainLyrics);
       } else {
         if (this.lyricsContainer) {
-          const msg = window.i18n?.tr ? window.i18n.tr('Lirik tidak ditemukan untuk lagu ini.', 'Lyrics not found for this song.') : 'Lirik tidak ditemukan untuk lagu ini.';
-          const sub = window.i18n?.tr ? window.i18n.tr('Nikmati alunan instrumentalnya', 'Enjoy the instrumental') : 'Nikmati alunan instrumentalnya';
-          this.lyricsContainer.innerHTML = `
-            <div class="lyrics-placeholder lyrics-instrumental-empty">
-              <div class="lyrics-empty-inst-badge" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
-                  <path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/>
-                </svg>
-                <span class="lyric-inst-dots"><span></span><span></span><span></span></span>
-              </div>
-              <p class="lyrics-empty-title">${msg}</p>
-              <p class="lyrics-empty-sub">${sub}</p>
-            </div>
-          `;
+          this.renderNoLyrics('Lirik tidak ditemukan untuk lagu ini.', 'Lyrics not found for this song.');
         }
       }
     } catch (err) {
       if (this.currentSongId !== song.id) return;
       console.warn('Lyrics fetch failed:', err);
       if (this.lyricsContainer) {
-        const msg = window.i18n?.tr ? window.i18n.tr('Gagal memuat lirik.', 'Failed to load lyrics.') : 'Gagal memuat lirik.';
-        this.lyricsContainer.innerHTML = `<p class="lyrics-placeholder">${msg}</p>`;
+        this.renderNoLyrics('Gagal memuat lirik.', 'Failed to load lyrics.');
       }
     }
+  }
+
+  renderNoLyrics(id, en) {
+    const msg = window.i18n?.tr ? window.i18n.tr(id, en) : id;
+    const title = window.i18n?.tr ? window.i18n.tr('Biarkan musiknya bercerita', 'Just enjoy the instrumental') : 'Biarkan musiknya bercerita';
+    this.lyricsContainer.innerHTML = `
+      <div class="lyrics-zen" role="status">
+        <div class="zen-disc-wrap" aria-hidden="true"><div class="zen-disc"></div></div>
+        <div class="zen-bars" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
+        <h4>${title}</h4>
+        <p>${msg}</p>
+      </div>
+    `;
   }
 
   parseLRC(lrcText) {
