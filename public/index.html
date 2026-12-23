@@ -19,6 +19,8 @@
   <link rel="shortcut icon" href="icons/icon-192.png?v=9.8.2">
   <link rel="stylesheet" href="css/style.css?v=2.0.0">
   <link rel="stylesheet" href="css/responsive.css?v=2.0.0">
+  <link rel="stylesheet" href="css/motion.css?v=2.0.0">
+  <link rel="stylesheet" href="css/sidebar.css?v=2.0.0">
 </head>
 <body>
   <div id="app" class="spotify-layout">
@@ -39,6 +41,10 @@
       <div class="custom-wallpaper-scrim"></div>
     </div>
     
+    <button class="sidebar-toggle" id="btn-sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Ciutkan sidebar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+    </button>
+
     <!-- ==================== DESKTOP SIDEBAR ==================== -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -1395,5 +1401,6 @@
   <script src="js/player.js?v=2.0.0"></script>
   <script src="js/search.js?v=2.0.0"></script>
   <script src="js/app.js?v=2.0.0"></script>
+  <script src="js/sidebar.js?v=2.0.0"></script>
 </body>
 </html>

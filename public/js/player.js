@@ -961,24 +961,25 @@ class AudioPlayer {
     const badge = document.getElementById('soundcard-quality-badge');
     if (!badge) return;
     const srKhz = this.audioCtx?.sampleRate ? (this.audioCtx.sampleRate / 1000).toFixed(1).replace(/\.0$/, '') : '48';
-    const isOffline = Boolean(this._playingOffline || (song && window.library?.isOfflineSaved?.(song.id)));
+    // Label mengikuti sumber yang benar-benar diputar, bukan sekadar pernah diunduh
+    const isOffline = Boolean(this._playingOffline);
     const isLocalFlac = Boolean((song?.isLocal && song?.lossless) || (this._playingOfflineMeta?.isLocal && this._playingOfflineMeta?.lossless));
     const isBitPerfect = Boolean(this.fxState?.lossless);
 
     if (isLocalFlac) {
-      badge.textContent = `${srKhz} kHz • FLAC`;
+      badge.textContent = `OFFLINE • ${srKhz} kHz • FLAC`;
       badge.className = 'soundcard-quality-pill is-lossless';
     } else if (isOffline && isBitPerfect) {
-      badge.textContent = `${srKhz} kHz • LOSSLESS AUDIO`;
+      badge.textContent = `OFFLINE • ${srKhz} kHz • LOSSLESS`;
       badge.className = 'soundcard-quality-pill is-offline';
     } else if (isOffline) {
       badge.textContent = `OFFLINE • ${srKhz} kHz`;
       badge.className = 'soundcard-quality-pill is-offline';
     } else if (isBitPerfect) {
-      badge.textContent = `${srKhz} kHz • LOSSLESS AUDIO`;
+      badge.textContent = `ONLINE • ${srKhz} kHz • LOSSLESS`;
       badge.className = 'soundcard-quality-pill is-lossless';
     } else {
-      badge.textContent = `${srKhz} kHz`;
+      badge.textContent = `ONLINE • ${srKhz} kHz`;
       badge.className = 'soundcard-quality-pill';
     }
     const zoomTag = document.getElementById('zoom-quality-tag');
@@ -2435,14 +2436,12 @@ class AudioPlayer {
     this.canvas.height = Math.max(1, Math.round(h * dpr));
   }
 
-  fillFallbackSpectrum(arr) {
+  // No audio data available (YouTube IFrame playback): draw a calm ripple, never a fake beat
+  fillIdleSpectrum(arr) {
     if (!arr) return;
-    const t = performance.now() * 0.004;
-    const len = arr.length;
-    for (let i = 0; i < len; i++) {
-      const wave = Math.sin(t * 1.7 + i * 0.42) * 0.5 + Math.cos(t * 2.9 - i * 0.27) * 0.5;
-      const bassEnv = Math.max(0.25, 1 - (i / len) * 0.7);
-      arr[i] = Math.max(18, Math.min(245, Math.round((0.48 + 0.42 * wave) * 220 * bassEnv)));
+    const t = performance.now() * 0.002;
+    for (let i = 0; i < arr.length; i++) {
+      arr[i] = Math.round(30 + 8 * Math.sin(t + i * 0.18));
     }
   }
 
@@ -2465,11 +2464,8 @@ class AudioPlayer {
       if (this.isPlaying) {
         if (this.analyser && !this._useYtFallback) {
           this.analyser.getByteFrequencyData(dataArray);
-          let energy = 0;
-          for (let k = 0; k < 16; k++) energy += dataArray[k] || 0;
-          if (energy === 0) this.fillFallbackSpectrum(dataArray);
         } else {
-          this.fillFallbackSpectrum(dataArray);
+          this.fillIdleSpectrum(dataArray);
         }
       } else {
         dataArray.fill(0);
@@ -2712,11 +2708,8 @@ class AudioPlayer {
         if (this.isPlaying) {
           if (this.analyser && !this._useYtFallback) {
             this.analyser.getByteFrequencyData(this.ambientDataArray);
-            let energy = 0;
-            for (let k = 0; k < 16; k++) energy += this.ambientDataArray[k] || 0;
-            if (energy === 0) this.fillFallbackSpectrum(this.ambientDataArray);
           } else {
-            this.fillFallbackSpectrum(this.ambientDataArray);
+            this.fillIdleSpectrum(this.ambientDataArray);
           }
         } else {
           // Smoothly decay spectrum values toward 0 when paused
@@ -2778,7 +2771,10 @@ class AudioPlayer {
         }
 
         // 3. Update Dynamic Sound Card Metrics
-        if (this.scBassMeter || this.scPeakMeter) {
+        if (this._useYtFallback) {
+          if (this.scBassMeter) this.scBassMeter.textContent = '—';
+          if (this.scPeakMeter) this.scPeakMeter.textContent = '—';
+        } else if (this.scBassMeter || this.scPeakMeter) {
           let sumBass = 0;
           let peak = 0;
           for (let b = 0; b < 10; b++) {

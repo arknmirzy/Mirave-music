@@ -1,0 +1,72 @@
+/* ==========================================================================
+   MIRAVE - MOTION LAYER (animasi UI/UX)
+   Dimuat paling akhir. Memakai properti `translate` / `scale` terpisah supaya
+   tidak menimpa `transform` milik tema. Hapus <link>-nya untuk mematikan.
+   ========================================================================== */
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Semua hanya untuk desktop; tampilan HP tidak diubah */
+@media (min-width: 769px) {
+  /* 1. Pindah halaman: fade + naik halus */
+  .view-content.active { animation: m-view-in 0.32s var(--ease-out-expo); }
+  @keyframes m-view-in { from { opacity: 0; translate: 0 10px; } }
+
+  /* 2. Tab di drawer (Sedang Diputar / Lirik / Antrean) */
+  .right-drawer:not(.apple-zoom) .drawer-body.active { animation: m-view-in 0.3s var(--ease-out-expo); }
+
+  /* 4. Modal: muncul membesar, dan menutup dengan halus (desktop; HP sudah punya sendiri) */
+  @media (min-width: 901px) {
+    @supports (transition-behavior: allow-discrete) {
+      .modal-backdrop {
+        opacity: 0;
+        transition: opacity 0.2s ease, display 0.2s allow-discrete;
+      }
+      .modal-backdrop.open { opacity: 1; animation: none; }
+      .modal-backdrop .modal-box {
+        scale: 0.94;
+        translate: 0 14px;
+        transition: scale 0.32s var(--ease-spring), translate 0.32s var(--ease-out-expo);
+      }
+      .modal-backdrop.open .modal-box { scale: 1; translate: 0 0; }
+      @starting-style {
+        .modal-backdrop.open { opacity: 0; }
+        .modal-backdrop.open .modal-box { scale: 0.94; translate: 0 14px; }
+      }
+    }
+  }
+
+  /* 5. Toast memantul masuk */
+  .toast { animation: m-toast-in 0.38s var(--ease-spring); }
+  @keyframes m-toast-in { from { opacity: 0; translate: 0 18px; scale: 0.9; } }
+
+  /* 6. Ikon play/pause bertukar dengan halus */
+  #btn-play-pause svg {
+    animation: m-icon-in 0.28s var(--ease-spring);
+  }
+  @keyframes m-icon-in { from { opacity: 0; scale: 0.5; } }
+
+  /* 7. Efek "pop" saat menyukai lagu */
+  .btn-like.liked svg {
+    animation: m-pop 0.45s var(--ease-out-expo);
+  }
+  @keyframes m-pop { 40% { scale: 1.35; } }
+
+  /* 8. Umpan balik tekan pada tombol kecil */
+  .btn-player-ctrl:active, .btn-player-extra:active, .btn-like:active,
+  .nav-item:active { scale: 0.9; }
+}
+
+/* Hormati pengaturan "kurangi gerakan" di perangkat */
+@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

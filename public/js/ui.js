@@ -69,8 +69,32 @@ class UIManager {
 
   initScrollTopbar() {
     const topbar = document.getElementById('topbar');
+    const scroller = document.getElementById('main-container');
     if (!topbar) return;
     topbar.classList.remove('topbar-hidden');
+    if (!scroller) return;
+
+    // Desktop: bar pencarian sembunyi saat scroll ke bawah, muncul lagi saat ke atas
+    const desktop = window.matchMedia('(min-width: 769px)');
+    let lastTop = 0;
+    let ticking = false;
+    scroller.addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const curTop = scroller.scrollTop;
+        const searchFocused = document.activeElement?.id === 'global-search-input';
+        if (!desktop.matches || curTop <= 24 || searchFocused) {
+          topbar.classList.remove('topbar-hidden');
+        } else if (curTop > lastTop + 8) {
+          topbar.classList.add('topbar-hidden');
+        } else if (curTop < lastTop - 6) {
+          topbar.classList.remove('topbar-hidden');
+        }
+        lastTop = Math.max(0, curTop);
+        ticking = false;
+      });
+    }, { passive: true });
   }
 
   // --- Theme Management (Default / OLED / Glass / Material / Komik / Custom) ---

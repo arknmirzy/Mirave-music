@@ -334,25 +334,38 @@ function bindKeyboardShortcuts() {
 
 let lastHomeRefreshAt = 0;
 
+// Simpan beranda terakhir supaya langsung tampil saat aplikasi dibuka, lalu diperbarui diam-diam
+const HOME_CACHE = 'mirave_home_cache_v1';
+const FORYOU_CACHE = 'mirave_foryou_cache_v1';
+const readCache = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const writeCache = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+
 async function loadTrendingData(forceRefresh = false) {
   const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
   const url = `${apiBase}/api/trending${forceRefresh ? '?refresh=1' : ''}`;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const cached = readCache(HOME_CACHE);
+  const showedCache = Boolean(!forceRefresh && cached?.sections && window.ui);
+  if (showedCache) window.ui.renderHomeShelves(cached);
+
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       lastHomeRefreshAt = Date.now();
-      if (window.ui) {
+      const unchanged = showedCache && JSON.stringify(data.sections) === JSON.stringify(cached.sections);
+      if (window.ui && !unchanged) {
         window.ui.renderHomeShelves(data);
       }
+      writeCache(HOME_CACHE, data);
       return;
     } catch (err) {
-      if (attempt === 0) {
-        await new Promise(r => setTimeout(r, 1000));
+      if (attempt < 3) {
+        await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
         continue;
       }
       console.warn('Failed to load initial trending:', err);
+      if (showedCache) return;
       const container = document.getElementById('home-shelves-container');
       if (container) {
         container.innerHTML = `
@@ -368,6 +381,8 @@ async function loadTrendingData(forceRefresh = false) {
 }
 
 async function loadForYouAlbum() {
+  const cached = readCache(FORYOU_CACHE);
+  if (cached && window.ui) window.ui.renderForYouAlbum(cached);
   const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -382,6 +397,7 @@ async function loadForYouAlbum() {
       const data = await res.json();
       if (data?.album && window.ui) {
         window.ui.renderForYouAlbum(data.album);
+        writeCache(FORYOU_CACHE, data.album);
       }
       return;
     } catch (err) {
