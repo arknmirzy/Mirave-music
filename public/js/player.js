@@ -1267,6 +1267,10 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('playing', () => {
+      // Lagu yang baru mulai saat layar mati juga dipindah ke pemutar native
+      if (document.hidden && !this._userPaused && window.MiraveMediaBridge?.startNativeBackground) {
+        this.handoffToNativeBackground();
+      }
       if (!this.lyricsRaf) this.startLyricsSync();
       if (this.isPlaying && !this.ambientAnimFrame) this.startAmbientVisualizer();
       if (this.isPlaying && this.visualizerActive && !this.visAnimFrame) this.startVisualizerLoop();
@@ -1598,7 +1602,12 @@ class AudioPlayer {
     }
     this._resolvedStreamUrl = '';
     this._hasDirectAudioUrl = false;
+    // Matikan pemutar native lama supaya dua lagu tidak bertumpuk
+    if (this._nativeBgActive) {
+      try { window.MiraveMediaBridge?.stopNativeBackground?.(); } catch {}
+    }
     this._nativeBgActive = false;
+    this._nativeFailedId = null;
 
     if (offlineEntry && offlineEntry.blob) {
       this._playingOffline = true;
@@ -3217,6 +3226,7 @@ class AudioPlayer {
   handoffToNativeBackground(overrideSec = null) {
     if (!window.MiraveMediaBridge?.startNativeBackground || !this.currentSong) return;
     if (this._playingOffline || this._nativeBgActive) return;
+    if (!this._useYtFallback && this._nativeFailedId === this.currentSong.id) return;
 
     const song = this.currentSong;
     const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
@@ -3299,6 +3309,12 @@ class AudioPlayer {
 
   onNativePlaybackError() {
     this._nativeBgActive = false;
+    // Audio WebView masih ada: lanjutkan lagu yang sama, jangan dilompati
+    if (!this._useYtFallback && this.audio?.src) {
+      this._nativeFailedId = this.currentSong?.id;
+      if (!this._userPaused && this.audio.paused) this.audio.play().catch(() => {});
+      return;
+    }
     if (document.hidden && (this.queue.length > 1 || this.isRadioMode)) {
       this.playNext();
       return;
@@ -3366,7 +3382,7 @@ document.addEventListener('visibilitychange', () => {
       if (p.audioCtx?.state === 'suspended') {
         p.audioCtx.resume().catch(() => {});
       }
-      if (!p._useYtFallback && p.audio?.src && p.audio.paused) {
+      if (!p._nativeBgActive && !p._useYtFallback && p.audio?.src && p.audio.paused) {
         p.audio.play().catch(() => {});
       }
     }, 800);

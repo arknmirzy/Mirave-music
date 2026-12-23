@@ -171,3 +171,8 @@
     box-shadow: none;
   }
 }
+
+/* Tombol & banner "Pasang App" disembunyikan di PC saja (HP tetap ada) */
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+  .spotify-layout #btn-topbar-install, body .mobile-pwa-banner { display: none !important; }
+}
