@@ -26,3 +26,21 @@
     try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch {}
   });
 })();
+
+/* PC: karena bar atas disembunyikan, menu Cari dan tombol "/" langsung membuka & memfokuskannya */
+(() => {
+  const desktop = window.matchMedia('(min-width: 769px)');
+  const openSearch = () => {
+    window.ui?.switchView('search');
+    setTimeout(() => document.getElementById('global-search-input')?.focus(), 60);
+  };
+  document.querySelector('.sidebar .nav-item[data-view="search"]')?.addEventListener('click', () => {
+    if (desktop.matches) requestAnimationFrame(openSearch);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (!desktop.matches || e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openSearch();
+  }, true);
+})();

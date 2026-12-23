@@ -70,3 +70,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Bar pencarian atas hanya muncul di halaman Cari (PC saja) */
+@media (min-width: 769px) {
+  body:not(:has(#view-search.active)) .topbar-search { visibility: hidden; }
+}
