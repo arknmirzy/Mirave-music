@@ -1,0 +1,83 @@
+/* ==========================================================================
+   MIRAVE - gerakan buka/tutup sidebar & panel kanan yang lebih halus (PC)
+   ========================================================================== */
+@media (min-width: 769px) {
+  .spotify-layout { --m-ease: cubic-bezier(0.45, 0, 0.2, 1); --m-time: 0.5s; }
+  .spotify-layout { transition: grid-template-columns var(--m-time) var(--m-ease); }
+  .spotify-layout .sidebar-toggle { transition: left var(--m-time) var(--m-ease); }
+
+  /* Sidebar: teks dan kotak memudar & menyusut, tidak lagi langsung hilang */
+  .sidebar .brand { padding-left: 8px; transition: padding var(--m-time) var(--m-ease), gap var(--m-time) var(--m-ease); }
+  .sidebar .nav-item,
+  .sidebar .mobile-connect-pill { transition: padding var(--m-time) var(--m-ease), gap var(--m-time) var(--m-ease), background-color 0.2s ease, color 0.2s ease; }
+  .sidebar .brand-name,
+  .sidebar .nav-item span,
+  .sidebar .mobile-connect-pill span {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+    max-width: 180px;
+    transition: max-width var(--m-time) var(--m-ease), opacity 0.3s ease 0.12s;
+  }
+  .sidebar .sidebar-engine-box {
+    overflow: hidden;
+    flex-shrink: 0;
+    max-height: 220px;
+    transition: max-height var(--m-time) var(--m-ease), padding var(--m-time) var(--m-ease),
+                margin var(--m-time) var(--m-ease), border-width var(--m-time) var(--m-ease),
+                opacity 0.3s ease 0.12s, visibility 0s;
+  }
+  .sidebar .sidebar-playlists {
+    overflow: hidden;
+    transition: opacity 0.3s ease 0.12s, visibility 0s;
+  }
+
+  .sidebar-collapsed .sidebar .sidebar-header { justify-content: flex-start; }
+  .sidebar-collapsed .sidebar .brand { padding-left: 9px; gap: 0; }
+  .sidebar-collapsed .sidebar .nav-item { justify-content: flex-start; padding-inline: 15px 0; gap: 0; }
+  .sidebar-collapsed .sidebar .nav-item[data-view="search"] { padding-left: 14px; }
+  .sidebar-collapsed .sidebar .mobile-connect-pill { gap: 0; }
+  .sidebar-collapsed .sidebar .brand-name,
+  .sidebar-collapsed .sidebar .nav-item span,
+  .sidebar-collapsed .sidebar .mobile-connect-pill span {
+    display: inline-block;
+    max-width: 0;
+    opacity: 0;
+    transition: max-width var(--m-time) var(--m-ease), opacity 0.18s ease;
+  }
+  .sidebar-collapsed .sidebar .sidebar-engine-box {
+    display: block;
+    visibility: hidden;
+    max-height: 0;
+    padding-block: 0;
+    margin-bottom: -18px;
+    border-width: 0;
+    opacity: 0;
+    transition: max-height var(--m-time) var(--m-ease), padding var(--m-time) var(--m-ease),
+                margin var(--m-time) var(--m-ease), border-width var(--m-time) var(--m-ease),
+                opacity 0.18s ease, visibility 0s linear var(--m-time);
+  }
+  .sidebar-collapsed .sidebar .sidebar-playlists {
+    display: flex;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.18s ease, visibility 0s linear var(--m-time);
+  }
+
+  /* Kotak pencarian atas ikut memudar */
+  .topbar-search { transition: opacity 0.3s ease, visibility 0s; }
+}
+
+/* Panel kanan: tutup dan buka dengan kurva yang sama-sama lembut */
+@media (min-width: 901px) {
+  .spotify-layout .right-drawer:not(.apple-zoom) {
+    transition: translate var(--m-time) var(--m-ease), opacity var(--m-time) var(--m-ease), visibility 0s linear var(--m-time);
+  }
+  .spotify-layout.drawer-open .right-drawer:not(.apple-zoom) {
+    transition: translate var(--m-time) var(--m-ease), opacity var(--m-time) var(--m-ease), visibility 0s;
+  }
+}
+
+@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+  .spotify-layout, .spotify-layout .sidebar-toggle, .sidebar *, .spotify-layout .right-drawer { transition: none !important; }
+}
