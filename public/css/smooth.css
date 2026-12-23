@@ -2,7 +2,7 @@
    MIRAVE - gerakan buka/tutup sidebar & panel kanan yang lebih halus (PC)
    ========================================================================== */
 @media (min-width: 769px) {
-  .spotify-layout { --m-ease: cubic-bezier(0.45, 0, 0.2, 1); --m-time: 0.5s; }
+  .spotify-layout { --m-ease: cubic-bezier(0.45, 0, 0.2, 1); --m-time: 0.85s; }
   .spotify-layout { transition: grid-template-columns var(--m-time) var(--m-ease); }
   .spotify-layout .sidebar-toggle { transition: left var(--m-time) var(--m-ease); }
 
@@ -17,7 +17,7 @@
     overflow: hidden;
     white-space: nowrap;
     max-width: 180px;
-    transition: max-width var(--m-time) var(--m-ease), opacity 0.3s ease 0.12s;
+    transition: max-width var(--m-time) var(--m-ease), opacity 0.5s ease 0.2s;
   }
   .sidebar .sidebar-engine-box {
     overflow: hidden;
@@ -25,11 +25,11 @@
     max-height: 220px;
     transition: max-height var(--m-time) var(--m-ease), padding var(--m-time) var(--m-ease),
                 margin var(--m-time) var(--m-ease), border-width var(--m-time) var(--m-ease),
-                opacity 0.3s ease 0.12s, visibility 0s;
+                opacity 0.5s ease 0.2s, visibility 0s;
   }
   .sidebar .sidebar-playlists {
     overflow: hidden;
-    transition: opacity 0.3s ease 0.12s, visibility 0s;
+    transition: opacity 0.5s ease 0.2s, visibility 0s;
   }
 
   .sidebar-collapsed .sidebar .sidebar-header { justify-content: flex-start; }
@@ -43,7 +43,7 @@
     display: inline-block;
     max-width: 0;
     opacity: 0;
-    transition: max-width var(--m-time) var(--m-ease), opacity 0.18s ease;
+    transition: max-width var(--m-time) var(--m-ease), opacity 0.4s ease;
   }
   .sidebar-collapsed .sidebar .sidebar-engine-box {
     display: block;
@@ -55,13 +55,13 @@
     opacity: 0;
     transition: max-height var(--m-time) var(--m-ease), padding var(--m-time) var(--m-ease),
                 margin var(--m-time) var(--m-ease), border-width var(--m-time) var(--m-ease),
-                opacity 0.18s ease, visibility 0s linear var(--m-time);
+                opacity 0.4s ease, visibility 0s linear var(--m-time);
   }
   .sidebar-collapsed .sidebar .sidebar-playlists {
     display: flex;
     visibility: hidden;
     opacity: 0;
-    transition: opacity 0.18s ease, visibility 0s linear var(--m-time);
+    transition: opacity 0.4s ease, visibility 0s linear var(--m-time);
   }
 
   /* Kotak pencarian atas ikut memudar */
