@@ -62,9 +62,8 @@ function initScrollReveal() {
   if (!scroller || !('IntersectionObserver' in window)) return;
 
   const REVEAL_SELECTOR = [
-    '.home-shelf',
+    '.shelf-section',
     '.for-you-album-card',
-    '.music-card',
     '.genre-card',
     '.chart-row',
     '.track-row',
@@ -82,7 +81,7 @@ function initScrollReveal() {
       el.style.transitionDelay = `${delayMs}ms`;
       setTimeout(() => {
         el.style.transitionDelay = '';
-      }, delayMs + 550);
+      }, delayMs + 520);
     }
     requestAnimationFrame(() => el.classList.add('revealed'));
   };
@@ -94,14 +93,14 @@ function initScrollReveal() {
         if (!entry.isIntersecting) continue;
         const el = entry.target;
         observer.unobserve(el);
-        revealEl(el, Math.min(visibleIdx * 35, 210));
+        revealEl(el, Math.min(visibleIdx * 30, 180));
         visibleIdx++;
       }
     },
     {
       root: scroller,
-      threshold: 0.06,
-      rootMargin: '0px 0px -16px 0px'
+      threshold: 0.01,
+      rootMargin: '80px 0px 80px 0px'
     }
   );
 
@@ -115,18 +114,35 @@ function initScrollReveal() {
       if (observedSet.has(el) || el.closest('.right-drawer') || el.closest('.modal-backdrop')) return;
       observedSet.add(el);
       const rect = el.getBoundingClientRect();
-      // If element is hidden (inactive tab) or already visible on screen, mark revealed cleanly
       const inActiveView = el.offsetParent !== null;
-      const alreadyVisible = inActiveView && rect.top < cRect.bottom + 12 && rect.bottom > cRect.top - 12;
+      const alreadyVisible = inActiveView && rect.top < cRect.bottom + 120 && rect.bottom > cRect.top - 120;
       el.classList.add('mirave-reveal');
       if (alreadyVisible) {
-        revealEl(el, Math.min(batchIdx * 28, 168));
+        revealEl(el, Math.min(batchIdx * 24, 144));
         batchIdx++;
       } else {
         observer.observe(el);
       }
     });
   };
+
+  // Reveal fallback on scroll so fast scrolling never leaves any card hidden
+  let scrollTimer = null;
+  scroller.addEventListener('scroll', () => {
+    if (scrollTimer) return;
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      const cRect = scroller.getBoundingClientRect();
+      scroller.querySelectorAll('.mirave-reveal:not(.revealed)').forEach((el) => {
+        if (el.offsetParent === null) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < cRect.bottom + 140 && r.bottom > cRect.top - 140) {
+          observer.unobserve(el);
+          revealEl(el, 0);
+        }
+      });
+    }, 80);
+  }, { passive: true });
 
   registerElements(scroller);
 
@@ -143,7 +159,18 @@ function initScrollReveal() {
 
   // Also ensure elements inside newly switched tabs animate in cleanly
   window.triggerScrollReveal = () => {
-    setTimeout(() => registerElements(scroller), 40);
+    setTimeout(() => {
+      registerElements(scroller);
+      const cRect = scroller.getBoundingClientRect();
+      scroller.querySelectorAll('.mirave-reveal:not(.revealed)').forEach((el) => {
+        if (el.offsetParent === null) return;
+        const r = el.getBoundingClientRect();
+        if (r.top < cRect.bottom + 140 && r.bottom > cRect.top - 140) {
+          observer.unobserve(el);
+          revealEl(el, 0);
+        }
+      });
+    }, 50);
   };
 }
 
@@ -341,19 +368,29 @@ async function loadTrendingData(forceRefresh = false) {
 }
 
 async function loadForYouAlbum() {
-  try {
-    const profile = window.library ? window.library.getTasteProfile() : { artists: [], genres: [], excludeIds: [] };
-    const res = await fetch(`${window.API_BASE || ''}/api/recommendations`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(profile)
-    });
-    const data = await res.json();
-    if (data?.album && window.ui) {
-      window.ui.renderForYouAlbum(data.album);
+  const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const profile = window.library ? window.library.getTasteProfile() : { artists: [], genres: [], excludeIds: [] };
+      const res = await fetch(`${apiBase}/api/recommendations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profile),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data?.album && window.ui) {
+        window.ui.renderForYouAlbum(data.album);
+      }
+      return;
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise(r => setTimeout(r, 900));
+        continue;
+      }
+      console.warn('Failed to load personalized recommendations:', err);
     }
-  } catch (err) {
-    console.warn('Failed to load personalized recommendations:', err);
   }
 }
 
