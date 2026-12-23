@@ -4813,8 +4813,30 @@ body .right-drawer.apple-zoom {
 }
 
 @keyframes appleZoomIn {
-  from { opacity: 0; transform: scale(0.97); }
-  to   { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes appleZoomOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.95);
+  }
+}
+
+body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apple-zoom-closing {
+  animation: appleZoomOut 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  pointer-events: none !important;
 }
 
 .right-drawer.apple-zoom .drawer-header,
@@ -7491,12 +7513,12 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom {
 }
 
 @keyframes drawerDockIn {
-  from { opacity: 0.55; transform: scale(1.02); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0.4; transform: translate3d(18px, 0, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 .right-drawer.drawer-dock-in {
-  animation: drawerDockIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: drawerDockIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Smooth View, Modal & Tactile Micro-Animations */

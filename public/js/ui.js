@@ -801,9 +801,13 @@ class UIManager {
         rightDrawer.classList.add('apple-zoom-closing');
         document.body.classList.add('apple-zoom-closing');
         this._zoomCloseTimer = setTimeout(() => {
-          rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing', 'drawer-dock-in');
+          rightDrawer.classList.remove('apple-zoom', 'apple-zoom-closing');
           document.body.classList.remove('apple-zoom-open', 'apple-zoom-closing');
-        }, 240);
+          rightDrawer.classList.remove('drawer-dock-in');
+          void rightDrawer.offsetWidth;
+          rightDrawer.classList.add('drawer-dock-in');
+          setTimeout(() => rightDrawer.classList.remove('drawer-dock-in'), 340);
+        }, 280);
       }
 
       const expandIcon = btnZoom?.querySelector('.icon-expand');

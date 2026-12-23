@@ -100,6 +100,7 @@ public class MainActivity extends BridgeActivity {
                 if (!MediaPlaybackService.CMD_PLAY_PAUSE.equals(cmd)
                     && !MediaPlaybackService.CMD_NEXT.equals(cmd)
                     && !MediaPlaybackService.CMD_PREV.equals(cmd)
+                    && !MediaPlaybackService.EVT_NATIVE_STARTED.equals(cmd)
                     && !MediaPlaybackService.EVT_NATIVE_ENDED.equals(cmd)
                     && !MediaPlaybackService.EVT_NATIVE_ERROR.equals(cmd)
                     && !MediaPlaybackService.EVT_NATIVE_PAUSED.equals(cmd)

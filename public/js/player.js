@@ -3236,13 +3236,8 @@ class AudioPlayer {
     const artUrl = /^https?:\/\//i.test(rawThumb) ? rawThumb : '';
 
     this._nativeBgActive = true;
-    try {
-      if (this._useYtFallback) {
-        this._ytPlayer?.pauseVideo?.();
-      } else if (this.audio && !this.audio.paused) {
-        this.audio.pause();
-      }
-    } catch {}
+    // Do NOT pause WebView audio yet — let native MediaPlayer prepare first and pause WebView
+    // inside onNativeStarted() so there is zero silence gap on swipe-home / screen-off.
     try {
       window.MiraveMediaBridge.startNativeBackground(
         streamUrl,
@@ -3251,7 +3246,22 @@ class AudioPlayer {
         artUrl,
         posMs
       );
+    } catch {
+      this._nativeBgActive = false;
+    }
+  }
+
+  onNativeStarted() {
+    if (!this._nativeBgActive) return;
+    try {
+      if (this._useYtFallback) {
+        this._ytPlayer?.pauseVideo?.();
+      } else if (this.audio && !this.audio.paused) {
+        this.audio.pause();
+      }
     } catch {}
+    this.isPlaying = true;
+    this.updatePlayPauseUI(true);
   }
 
   returnFromNativeBackground() {
@@ -3343,11 +3353,9 @@ document.addEventListener('visibilitychange', () => {
     p._bgKeepAlive = null;
   }
   if (document.hidden && p.isPlaying && !p._userPaused) {
-    if (p._useYtFallback && window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
+    if (window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
       p.handoffToNativeBackground();
-      return;
-    }
-    if (window.MiraveMediaBridge?.setPlaybackState) {
+    } else if (window.MiraveMediaBridge?.setPlaybackState) {
       try { window.MiraveMediaBridge.setPlaybackState(true); } catch {}
     }
     if (p.audioCtx?.state === 'suspended') {

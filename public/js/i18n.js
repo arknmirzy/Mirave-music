@@ -266,6 +266,11 @@
     'Gagal memuat lirik.': 'Failed to load lyrics.',
     'Yang Mungkin Anda Suka': 'Made For You',
     'Diracik dari artis & genre favoritmu': 'Crafted from your favorite artists & genres',
+    'Mix pilihan lagu populer lintas genre': 'Curated mix of popular tracks across genres',
+    'Tangga lagu populer dunia saat ini': 'Top global trending charts right now',
+    'Pop, R&B, K-Pop & Indie pilihan': 'Selected Pop, R&B, K-Pop & Indie picks',
+    'Lagu yang sedang ramai di Indonesia': 'Trending songs in Indonesia right now',
+    'R&B, Soul & Indie santai': 'Chill R&B, Soul & Indie vibes',
     'Putar Album': 'Play Album',
     'Perbarui': 'Refresh',
     'Putar Semua': 'Play All',
@@ -465,6 +470,12 @@
     if (EXACT_EN[trimmed]) return EXACT_EN[trimmed];
     if (/^Mix Personal • \d+ lagu$/.test(trimmed)) {
       return trimmed.replace(/^Mix Personal • (\d+) lagu$/, 'Personal Mix • $1 songs');
+    }
+    if (/^Diracik dari /.test(trimmed)) {
+      return trimmed
+        .replace(/^Diracik dari /, 'Crafted from ')
+        .replace(/\bArtis:/g, 'Artists:')
+        .replace(/\bGenre:/g, 'Genres:');
     }
     if (/^\d+ lagu tersimpan$/.test(trimmed)) {
       return trimmed.replace(/^(\d+) lagu tersimpan$/, '$1 saved songs');

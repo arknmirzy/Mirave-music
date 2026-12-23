@@ -41,6 +41,7 @@ public class MediaPlaybackService extends Service {
     public static final String CMD_PLAY_PAUSE = "togglePlayPause";
     public static final String CMD_NEXT = "playNext";
     public static final String CMD_PREV = "playPrev";
+    public static final String EVT_NATIVE_STARTED = "onNativeStarted";
     public static final String EVT_NATIVE_ENDED = "onNativeTrackEnded";
     public static final String EVT_NATIVE_ERROR = "onNativePlaybackError";
     public static final String EVT_NATIVE_PAUSED = "onNativePaused";
@@ -157,6 +158,7 @@ public class MediaPlaybackService extends Service {
                 updateLocks();
                 updateSessionState();
                 startForegroundCompat(buildNotification());
+                dispatchToWeb(EVT_NATIVE_STARTED);
             });
             mp.setOnCompletionListener(player -> {
                 if (player != nativePlayer) return;
