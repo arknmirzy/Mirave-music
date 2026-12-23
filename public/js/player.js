@@ -3145,6 +3145,7 @@ class AudioPlayer {
         }
       };
 
+      this._ytStateHandler = handleState;
       if (this._ytPlayer?.loadVideoById) {
         this._ytPlayer.loadVideoById(videoId);
       } else {
@@ -3161,9 +3162,9 @@ class AudioPlayer {
                 ev.target.playVideo();
               }
             },
-            onStateChange: (ev) => handleState(ev.data),
+            onStateChange: (ev) => this._ytStateHandler(ev.data),
             onError: () => {
-              if (!this._useYtFallback || this.currentSong?.id !== song.id) return;
+              if (!this._useYtFallback) return;
               this.stopYtFallback();
               this.isPlaying = false;
               this.updatePlayPauseUI(false);
