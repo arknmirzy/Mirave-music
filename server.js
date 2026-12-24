@@ -217,20 +217,32 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false, allowSnip
   const transcodings = track?.media?.transcodings || [];
   const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
     || (allowSnipped ? transcodings.find(t => t?.format?.protocol === 'progressive' && t.url) : null);
-  const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
-  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
-  const chosen = progressive || hlsMp3 || hlsMp4 || transcodings.find(t => t?.url && !t.snipped) || (allowSnipped ? transcodings.find(t => t?.url) : null);
-  if (!chosen) return null;
+  // Cocokkan tipe persis: 'audio/mpegurl' bukan MP3, walaupun mengandung kata 'mpeg'
+  const hls = (type) => transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').split(';')[0] === type && t.url && !t.snipped);
+  const candidates = [...new Set([
+    progressive, hls('audio/mpeg'), hls('audio/mp4'),
+    ...transcodings.filter(t => t?.url && !t.snipped && !/encrypted/.test(t?.format?.protocol || '')),
+    ...(allowSnipped ? transcodings.filter(t => t?.url && t.snipped) : []),
+  ].filter(Boolean))];
 
-  const sep = chosen.url.includes('?') ? '&' : '?';
+  // Coba satu per satu: sebagian format di daftar SoundCloud sudah mati (404)
+  let chosen = null;
+  let streamMeta = null;
   const authParam = track.track_authorization ? `&track_authorization=${encodeURIComponent(track.track_authorization)}` : '';
-  const streamMetaRes = await fetch(`${chosen.url}${sep}client_id=${clientId}${authParam}`, {
-    headers: { 'User-Agent': ua },
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!streamMetaRes.ok) return null;
-  const streamMeta = await streamMetaRes.json();
-  if (!streamMeta?.url) return null;
+  for (const candidate of candidates) {
+    const sep = candidate.url.includes('?') ? '&' : '?';
+    const metaRes = await fetch(`${candidate.url}${sep}client_id=${clientId}${authParam}`, {
+      headers: { 'User-Agent': ua },
+      signal: AbortSignal.timeout(8000)
+    }).catch(() => null);
+    const meta = metaRes?.ok ? await metaRes.json().catch(() => null) : null;
+    if (meta?.url) {
+      chosen = candidate;
+      streamMeta = meta;
+      break;
+    }
+  }
+  if (!chosen) return null;
 
   const rawMime = chosen.format?.mime_type?.split(';')[0] || 'audio/mpeg';
   const isHls = chosen.format?.protocol === 'hls' || /\.m3u8(\?|$)/i.test(streamMeta.url);
@@ -578,9 +590,37 @@ function firstTruthy(promises) {
   }))).catch(() => null);
 }
 
+// Lagu SoundCloud yang tidak bisa dialirkan (DRM/hilang) diganti versi YouTube Music,
+// supaya audio tetap lewat server (visualizer, EQ, dan bass boost tetap jalan)
+const scToYouTube = new Map(); // scId -> videoId
+
+async function resolveSoundCloudPlayable(scId, forceRefresh, quality, hint) {
+  if (!scToYouTube.has(scId)) {
+    try {
+      const info = await resolveSoundCloudStreamInfo(scId, forceRefresh);
+      if (info && (!info.isHls || await fetchHlsBuffer(scId, info.url, info.mimeType))) return info;
+    } catch (err) {
+      console.warn(`SoundCloud failed for [${scId}]:`, err.message);
+    }
+    streamUrlCache.delete(scId);
+  }
+
+  let videoId = scToYouTube.get(scId);
+  if (!videoId) {
+    const title = normStr(hint.title || '');
+    if (!title) return null;
+    const hits = await searchYouTubeMusic(`${hint.title} ${hint.artist || ''}`.trim()).catch(() => []);
+    const match = (hits || []).find((h) => h?.id && !h.id.startsWith('sc_') && wordOverlapRatio(title, normStr(h.title)) >= 0.5);
+    if (!match) return null;
+    videoId = match.id;
+    setBoundedCache(scToYouTube, scId, videoId, 500);
+  }
+  return resolveAudioStreamInfo(videoId, forceRefresh, quality, hint);
+}
+
 async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = 'standard', hint = {}) {
   if (typeof videoId === 'string' && videoId.startsWith('sc_')) {
-    return resolveSoundCloudStreamInfo(videoId, forceRefresh);
+    return resolveSoundCloudPlayable(videoId, forceRefresh, quality, hint);
   }
   const cacheKey = `${videoId}:${quality}`;
   const now = Date.now();
