@@ -2487,6 +2487,14 @@ class AudioPlayer {
   }
 
   // No audio data available (YouTube IFrame playback): draw a calm ripple, never a fake beat
+  isAudioActuallyPlaying() {
+    if (!this.isPlaying) return false;
+    if (this._useYtFallback) {
+      return this._ytPlayer?.getPlayerState?.() === 1;
+    }
+    return Boolean(this.audio && !this.audio.paused && !this.audio.ended && this.audio.readyState >= 2 && this.audio.currentTime > 0);
+  }
+
   fillIdleSpectrum(arr) {
     if (!arr) return;
     const speed = Math.max(0.5, Number(this.fxState?.speed) || 1.0);
@@ -2527,16 +2535,14 @@ class AudioPlayer {
         return;
       }
 
-      if (this.isPlaying) {
+      const actuallyPlaying = this.isAudioActuallyPlaying();
+      if (actuallyPlaying) {
         if (this.analyser && !this._useYtFallback) {
           this.analyser.getByteFrequencyData(dataArray);
-          let hasSignal = false;
-          for (let k = 0; k < Math.min(24, dataArray.length); k++) {
-            if (dataArray[k] > 0) { hasSignal = true; break; }
-          }
-          if (!hasSignal) this.fillIdleSpectrum(dataArray);
-        } else {
+        } else if (this._useYtFallback) {
           this.fillIdleSpectrum(dataArray);
+        } else {
+          dataArray.fill(0);
         }
       } else {
         dataArray.fill(0);
@@ -2779,22 +2785,20 @@ class AudioPlayer {
         this.ambientAnimFrame = requestAnimationFrame(drawAmbient);
         return;
       }
+      const actuallyPlaying = this.isAudioActuallyPlaying();
       if (this.ambientDataArray) {
-        if (this.isPlaying) {
+        if (actuallyPlaying) {
           if (this.analyser && !this._useYtFallback) {
             this.analyser.getByteFrequencyData(this.ambientDataArray);
-            let hasSignal = false;
-            for (let k = 0; k < Math.min(24, this.ambientDataArray.length); k++) {
-              if (this.ambientDataArray[k] > 0) { hasSignal = true; break; }
-            }
-            if (!hasSignal) this.fillIdleSpectrum(this.ambientDataArray);
-          } else {
+          } else if (this._useYtFallback) {
             this.fillIdleSpectrum(this.ambientDataArray);
+          } else {
+            this.ambientDataArray.fill(0);
           }
         } else {
-          // Smoothly decay spectrum values toward 0 when paused
+          // Smoothly decay spectrum values toward 0 when paused or buffering
           for (let k = 0; k < this.ambientDataArray.length; k++) {
-            this.ambientDataArray[k] = Math.floor((this.ambientDataArray[k] || 0) * 0.82);
+            this.ambientDataArray[k] = Math.floor((this.ambientDataArray[k] || 0) * 0.72);
           }
         }
 
@@ -2829,9 +2833,9 @@ class AudioPlayer {
               this.ambientDataArray.length - 1,
               Math.floor((1 - distFromCenter) * (this.ambientDataArray.length * 0.72))
             );
-            const targetVal = this.isPlaying ? (this.ambientDataArray[binIdx] || 0) : 0;
+            const targetVal = actuallyPlaying ? (this.ambientDataArray[binIdx] || 0) : 0;
             // Smooth lerp (gentle decay when paused)
-            this.lerpSpectrum[i] += (targetVal - this.lerpSpectrum[i]) * (this.isPlaying ? 0.28 : 0.16);
+            this.lerpSpectrum[i] += (targetVal - this.lerpSpectrum[i]) * (actuallyPlaying ? 0.28 : 0.2);
 
             const ratio = this.lerpSpectrum[i] / 255;
             const barH = Math.max(0.8, ratio * h);
@@ -2851,7 +2855,7 @@ class AudioPlayer {
         }
 
         // 3. Update Dynamic Sound Card Metrics
-        if (!this.isPlaying) {
+        if (!actuallyPlaying) {
           if (this.scBassMeter) this.scBassMeter.textContent = '—';
           if (this.scPeakMeter) this.scPeakMeter.textContent = '—';
         } else if (this.scBassMeter || this.scPeakMeter) {
@@ -2862,13 +2866,18 @@ class AudioPlayer {
             sumBass += v;
             if (v > peak) peak = v;
           }
-          const avgBass = sumBass / 10;
-          if (this.scBassMeter) {
-            this.scBassMeter.textContent = avgBass > 140 ? 'POWER' : avgBass > 70 ? 'DYNAMIC' : 'CLEAN';
-          }
-          if (this.scPeakMeter) {
-            const db = peak > 0 ? (20 * Math.log10(peak / 255)).toFixed(1) + ' dB' : '-48 dB';
-            this.scPeakMeter.textContent = db;
+          if (peak === 0) {
+            if (this.scBassMeter) this.scBassMeter.textContent = '—';
+            if (this.scPeakMeter) this.scPeakMeter.textContent = '—';
+          } else {
+            const avgBass = sumBass / 10;
+            if (this.scBassMeter) {
+              this.scBassMeter.textContent = avgBass > 140 ? 'POWER' : avgBass > 70 ? 'DYNAMIC' : 'CLEAN';
+            }
+            if (this.scPeakMeter) {
+              const db = (20 * Math.log10(peak / 255)).toFixed(1) + ' dB';
+              this.scPeakMeter.textContent = db;
+            }
           }
         }
 
