@@ -302,15 +302,24 @@ class LyricsManager {
 
   renderNoLyrics(id, en) {
     const msg = window.i18n?.tr ? window.i18n.tr(id, en) : id;
-    const title = window.i18n?.tr ? window.i18n.tr('Biarkan musiknya bercerita', 'Just enjoy the instrumental') : 'Biarkan musiknya bercerita';
+    const badge = window.i18n?.tr ? window.i18n.tr('INSTRUMENTAL', 'INSTRUMENTAL') : 'INSTRUMENTAL';
+    const title = window.i18n?.tr ? window.i18n.tr('Nikmati Alunan Musiknya', 'Let the Music Speak') : 'Nikmati Alunan Musiknya';
+    const retryLabel = window.i18n?.tr ? window.i18n.tr('Coba Muat Ulang Lirik', 'Retry Lyrics') : 'Coba Muat Ulang Lirik';
     this.lyricsContainer.innerHTML = `
-      <div class="lyrics-zen" role="status">
-        <div class="zen-disc-wrap" aria-hidden="true"><div class="zen-disc"></div></div>
-        <div class="zen-bars" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
+      <div class="lyrics-editorial-empty" role="status">
+        <span class="lyrics-editorial-badge">${badge}</span>
         <h4>${title}</h4>
         <p>${msg}</p>
+        <button type="button" class="lyrics-retry-pill" id="btn-retry-lyrics">${retryLabel}</button>
       </div>
     `;
+    document.getElementById('btn-retry-lyrics')?.addEventListener('click', () => {
+      const cur = window.player?.currentSong;
+      if (cur) {
+        this.cache.delete(cur.id);
+        this.loadLyrics(cur);
+      }
+    });
   }
 
   parseLRC(lrcText) {

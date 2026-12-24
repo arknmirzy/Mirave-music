@@ -2028,14 +2028,7 @@ class UIManager {
     document.getElementById('tm-share')?.addEventListener('click', () => {
       const cur = window.player?.currentSong;
       this.closeModal('modal-track-menu');
-      if (cur) {
-        const text = `${cur.title} - ${cur.artist} • Dengarkan di Mirave`;
-        if (navigator.clipboard) {
-          navigator.clipboard.writeText(text).then(() => this.showToast('Info lagu disalin ke clipboard!')).catch(() => this.showToast(text));
-        } else {
-          this.showToast(text);
-        }
-      }
+      if (cur) this.openShareModal(cur);
     });
     document.getElementById('tm-open-fx')?.addEventListener('click', () => {
       this.closeModal('modal-track-menu');
@@ -2622,6 +2615,61 @@ class UIManager {
   closeModal(id) {
     const modal = document.getElementById(id);
     if (modal) modal.classList.remove('open');
+  }
+
+  openShareModal(song) {
+    if (!song) return;
+    const modal = document.getElementById('modal-share');
+    if (!modal) return;
+    const art = document.getElementById('share-card-art');
+    const titleEl = document.getElementById('share-card-title');
+    const artistEl = document.getElementById('share-card-artist');
+    const urlEl = document.getElementById('share-card-url');
+    const btnCopyLink = document.getElementById('btn-share-copy-link');
+    const btnCopyInfo = document.getElementById('btn-share-copy-info');
+    const btnWa = document.getElementById('btn-share-whatsapp');
+    const btnX = document.getElementById('btn-share-x');
+    const btnNative = document.getElementById('btn-share-native');
+
+    const baseOrigin = window.location.origin.startsWith('http') ? window.location.origin : 'https://mirave-music.vercel.app';
+    const shareUrl = `${baseOrigin}/?q=${encodeURIComponent(`${song.artist || ''} ${song.title || ''}`.trim())}`;
+    const tr = window.i18n?.tr ? window.i18n.tr : (id) => id;
+    const shareText = `${song.title || 'Unknown'} — ${song.artist || 'Unknown'} • ${tr('Dengarkan di Mirave', 'Listen on Mirave')}`;
+
+    if (art) art.src = song.thumbnail || 'icons/cover-placeholder.svg';
+    if (titleEl) titleEl.textContent = song.title || '-';
+    if (artistEl) artistEl.textContent = song.artist || '-';
+    if (urlEl) urlEl.textContent = shareUrl;
+
+    if (btnWa) btnWa.href = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+    if (btnX) btnX.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+
+    if (btnCopyLink) {
+      btnCopyLink.onclick = () => {
+        navigator.clipboard?.writeText(shareUrl)
+          .then(() => this.showToast('Link lagu disalin ke clipboard!', 'success'))
+          .catch(() => this.showToast(shareUrl));
+      };
+    }
+    if (btnCopyInfo) {
+      btnCopyInfo.onclick = () => {
+        navigator.clipboard?.writeText(`${shareText}\n${shareUrl}`)
+          .then(() => this.showToast('Info lagu disalin ke clipboard!', 'success'))
+          .catch(() => this.showToast(shareText));
+      };
+    }
+    if (btnNative) {
+      if (navigator.share) {
+        btnNative.style.display = 'inline-flex';
+        btnNative.onclick = () => {
+          navigator.share({ title: song.title, text: shareText, url: shareUrl }).catch(() => {});
+        };
+      } else {
+        btnNative.style.display = 'none';
+      }
+    }
+    document.getElementById('btn-close-share-modal')?.addEventListener('click', () => this.closeModal('modal-share'), { once: true });
+    this.openModal('modal-share');
   }
 
   // --- Toast Notification ---

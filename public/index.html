@@ -17,12 +17,12 @@
   <link rel="icon" type="image/svg+xml" href="icons/mirave-logo.svg?v=9.8.2">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=9.8.2">
   <link rel="shortcut icon" href="icons/icon-192.png?v=9.8.2">
-  <link rel="stylesheet" href="css/style.css?v=2.0.4">
+  <link rel="stylesheet" href="css/style.css?v=2.0.5">
   <link rel="stylesheet" href="css/responsive.css?v=2.0.0">
   <link rel="stylesheet" href="css/motion.css?v=2.0.1">
   <link rel="stylesheet" href="css/sidebar.css?v=2.0.0">
   <link rel="stylesheet" href="css/smooth.css?v=2.0.1">
-  <link rel="stylesheet" href="css/premium.css?v=6">
+  <link rel="stylesheet" href="css/premium.css?v=7">
 </head>
 <body>
   <div id="app" class="spotify-layout">
@@ -1333,8 +1333,33 @@
           <button type="button" class="modal-playlist-item-btn" id="tm-add-playlist">Tambahkan ke Playlist</button>
           <button type="button" class="modal-playlist-item-btn" id="tm-open-artist">Lihat Halaman Artis</button>
           <button type="button" class="modal-playlist-item-btn" id="tm-download">Unduh Audio (.m4a)</button>
-          <button type="button" class="modal-playlist-item-btn" id="tm-share">Salin Info Lagu</button>
+          <button type="button" class="modal-playlist-item-btn" id="tm-share">Bagikan Lagu</button>
           <button type="button" class="modal-playlist-item-btn" id="tm-open-fx">Audio FX &amp; Equalizer</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Share Track Modal -->
+    <div class="modal-backdrop" id="modal-share">
+      <div class="modal-box share-modal-box">
+        <button class="modal-close-btn" id="btn-close-share-modal" title="Tutup"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+        <div class="share-card-preview">
+          <img id="share-card-art" src="icons/cover-placeholder.svg" alt="Cover" class="share-card-art">
+          <div class="share-card-meta">
+            <span class="share-card-badge">MIRAVE AUDIO</span>
+            <h3 id="share-card-title">-</h3>
+            <p id="share-card-artist">-</p>
+          </div>
+        </div>
+        <div class="share-url-row">
+          <span id="share-card-url">https://mirave-music.vercel.app</span>
+          <button type="button" class="btn-copy-url" id="btn-share-copy-link">Salin Link</button>
+        </div>
+        <div class="share-actions-grid">
+          <button type="button" class="share-action-pill" id="btn-share-copy-info">Salin Info</button>
+          <a class="share-action-pill" id="btn-share-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a class="share-action-pill" id="btn-share-x" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+          <button type="button" class="share-action-pill share-action-primary" id="btn-share-native" style="display:none;">Bagikan</button>
         </div>
       </div>
     </div>
@@ -1397,10 +1422,10 @@
   <script src="js/config.js?v=2.0.0"></script>
   <script src="js/pwa.js?v=2.0.0"></script>
   <script src="js/library.js?v=2.0.0"></script>
-  <script src="js/i18n.js?v=2.0.0"></script>
-  <script src="js/ui.js?v=2.0.2"></script>
-  <script src="js/lyrics.js?v=2.0.2"></script>
-  <script src="js/player.js?v=20261224vis4"></script>
+  <script src="js/i18n.js?v=2.0.1"></script>
+  <script src="js/ui.js?v=2.0.3"></script>
+  <script src="js/lyrics.js?v=2.0.3"></script>
+  <script src="js/player.js?v=20261224vis5"></script>
   <script src="js/search.js?v=2.0.0"></script>
   <script src="js/app.js?v=2.0.0"></script>
   <script src="js/sidebar.js?v=2.0.0"></script>

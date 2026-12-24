@@ -2990,17 +2990,10 @@ class AudioPlayer {
     if (btnShare) {
       btnShare.addEventListener('click', () => {
         const cur = this.currentSong;
-        if (cur) {
-          const text = `${cur.title} - ${cur.artist} • Dengarkan di Mirave`;
-          if (navigator.clipboard) {
-            navigator.clipboard.writeText(text).then(() => {
-              if (window.ui) window.ui.showToast('Info lagu disalin ke clipboard!');
-            }).catch(() => {
-              if (window.ui) window.ui.showToast(text);
-            });
-          } else {
-            if (window.ui) window.ui.showToast(text);
-          }
+        if (cur && window.ui?.openShareModal) {
+          window.ui.openShareModal(cur);
+        } else if (window.ui) {
+          window.ui.showToast('Putar lagu terlebih dahulu.');
         }
       });
     }

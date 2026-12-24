@@ -255,6 +255,49 @@
     'Lihat Halaman Artis': 'View Artist Page',
     'Unduh Audio (.m4a)': 'Save Offline / Download',
     'Salin Info Lagu': 'Copy Track Info',
+    'Bagikan Lagu': 'Share Track',
+    'Salin Link': 'Copy Link',
+    'Salin Info': 'Copy Info',
+    'Link lagu disalin ke clipboard!': 'Track link copied to clipboard!',
+    'Coba Muat Ulang Lirik': 'Retry Lyrics',
+    'Loop dimatikan': 'Loop off',
+    'Loop semua antrean aktif': 'Loop all queue enabled',
+    'Loop 1 lagu aktif': 'Loop 1 track enabled',
+    'Acak lagu (Shuffle) aktif': 'Shuffle enabled',
+    'Acak lagu dimatikan': 'Shuffle disabled',
+    'Info lagu disalin ke clipboard!': 'Track info copied to clipboard!',
+    'Gagal memutar audio. Coba lagu lain.': 'Failed to play audio. Try another track.',
+    'Lagu ini sedang diputar.': 'This track is already playing.',
+    'Pengatur waktu tidur dinonaktifkan.': 'Sleep timer disabled.',
+    'Musik akan berhenti setelah lagu ini selesai.': 'Music will stop after this track.',
+    'Waktu tidur aktif: musik berhenti setelah lagu selesai.': 'Sleep timer active: music stopped after track ended.',
+    'Belum ada lagu yang disukai.': 'No liked songs yet.',
+    'Daftar lagu masih kosong.': 'Track list is still empty.',
+    'Ditambahkan ke Lagu yang Disukai': 'Added to Liked Songs',
+    'Dihapus dari Lagu yang Disukai': 'Removed from Liked Songs',
+    'Playlist ini masih kosong.': 'This playlist is empty.',
+    'Playlist dihapus.': 'Playlist deleted.',
+    'Foto playlist direset ke default.': 'Playlist cover reset to default.',
+    'Alamat URL disalin ke clipboard!': 'URL copied to clipboard!',
+    'Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.': 'Custom Wallpaper is only available on PC/Desktop.',
+    'Fitur Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.': 'Custom Wallpaper is only available on PC/Desktop.',
+    'Speed & Pitch terhubung (Mode Vinyl).': 'Speed & Pitch linked (Vinyl Mode).',
+    'Speed & Pitch terpisah.': 'Speed & Pitch unlinked.',
+    'Normalisasi volume aktif.': 'Volume normalization enabled.',
+    'Normalisasi volume dimatikan.': 'Volume normalization disabled.',
+    'Auto-Skip bagian hening aktif.': 'Auto-skip silence enabled.',
+    'Auto-Skip bagian hening dimatikan.': 'Auto-skip silence disabled.',
+    'Equalizer 5-Band direset ke 0 dB.': '5-Band Equalizer reset to 0 dB.',
+    'Crossfade dimatikan.': 'Crossfade disabled.',
+    'Lagu dihapus dari playlist.': 'Track removed from playlist.',
+    'Masukkan URL gambar atau video terlebih dahulu.': 'Please enter an image or video URL first.',
+    'Wallpaper URL berhasil dipasang!': 'Wallpaper URL applied!',
+    'Wallpaper dihapus.': 'Wallpaper removed.',
+    'Pengaturan tema custom direset.': 'Custom theme settings reset.',
+    'Wallpaper diterapkan (sesi aktif).': 'Wallpaper applied (current session).',
+    'Beranda diperbarui dengan lagu trending terbaru!': 'Home updated with latest trending tracks!',
+    'Gagal menyimpan lagu offline. Periksa koneksi internet.': 'Failed to save offline track. Check your internet connection.',
+    'Gagal mengimpor file. Format tidak valid.': 'Failed to import file. Invalid format.',
     'Pasang Aplikasi Mirave': 'Install Mirave App',
     'Layar kunci, tanpa iklan & selalu siap putar': 'Lockscreen controls, ad-free & always ready',
     'Pasang Mirave di iPhone / iPad': 'Install Mirave on iPhone / iPad',
@@ -402,6 +445,49 @@
     'Sukai': 'Like',
     'Opsi': 'Options',
     'Salin Info Lagu': 'Copy Track Info',
+    'Bagikan Lagu': 'Share Track',
+    'Salin Link': 'Copy Link',
+    'Salin Info': 'Copy Info',
+    'Link lagu disalin ke clipboard!': 'Track link copied to clipboard!',
+    'Coba Muat Ulang Lirik': 'Retry Lyrics',
+    'Loop dimatikan': 'Loop off',
+    'Loop semua antrean aktif': 'Loop all queue enabled',
+    'Loop 1 lagu aktif': 'Loop 1 track enabled',
+    'Acak lagu (Shuffle) aktif': 'Shuffle enabled',
+    'Acak lagu dimatikan': 'Shuffle disabled',
+    'Info lagu disalin ke clipboard!': 'Track info copied to clipboard!',
+    'Gagal memutar audio. Coba lagu lain.': 'Failed to play audio. Try another track.',
+    'Lagu ini sedang diputar.': 'This track is already playing.',
+    'Pengatur waktu tidur dinonaktifkan.': 'Sleep timer disabled.',
+    'Musik akan berhenti setelah lagu ini selesai.': 'Music will stop after this track.',
+    'Waktu tidur aktif: musik berhenti setelah lagu selesai.': 'Sleep timer active: music stopped after track ended.',
+    'Belum ada lagu yang disukai.': 'No liked songs yet.',
+    'Daftar lagu masih kosong.': 'Track list is still empty.',
+    'Ditambahkan ke Lagu yang Disukai': 'Added to Liked Songs',
+    'Dihapus dari Lagu yang Disukai': 'Removed from Liked Songs',
+    'Playlist ini masih kosong.': 'This playlist is empty.',
+    'Playlist dihapus.': 'Playlist deleted.',
+    'Foto playlist direset ke default.': 'Playlist cover reset to default.',
+    'Alamat URL disalin ke clipboard!': 'URL copied to clipboard!',
+    'Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.': 'Custom Wallpaper is only available on PC/Desktop.',
+    'Fitur Custom Wallpaper hanya tersedia untuk perangkat PC/Desktop.': 'Custom Wallpaper is only available on PC/Desktop.',
+    'Speed & Pitch terhubung (Mode Vinyl).': 'Speed & Pitch linked (Vinyl Mode).',
+    'Speed & Pitch terpisah.': 'Speed & Pitch unlinked.',
+    'Normalisasi volume aktif.': 'Volume normalization enabled.',
+    'Normalisasi volume dimatikan.': 'Volume normalization disabled.',
+    'Auto-Skip bagian hening aktif.': 'Auto-skip silence enabled.',
+    'Auto-Skip bagian hening dimatikan.': 'Auto-skip silence disabled.',
+    'Equalizer 5-Band direset ke 0 dB.': '5-Band Equalizer reset to 0 dB.',
+    'Crossfade dimatikan.': 'Crossfade disabled.',
+    'Lagu dihapus dari playlist.': 'Track removed from playlist.',
+    'Masukkan URL gambar atau video terlebih dahulu.': 'Please enter an image or video URL first.',
+    'Wallpaper URL berhasil dipasang!': 'Wallpaper URL applied!',
+    'Wallpaper dihapus.': 'Wallpaper removed.',
+    'Pengaturan tema custom direset.': 'Custom theme settings reset.',
+    'Wallpaper diterapkan (sesi aktif).': 'Wallpaper applied (current session).',
+    'Beranda diperbarui dengan lagu trending terbaru!': 'Home updated with latest trending tracks!',
+    'Gagal menyimpan lagu offline. Periksa koneksi internet.': 'Failed to save offline track. Check your internet connection.',
+    'Gagal mengimpor file. Format tidak valid.': 'Failed to import file. Invalid format.',
     'Buka Lirik': 'Open Lyrics',
     'Ganti Mode Visualizer': 'Switch Visualizer Mode',
     'Putar Sekarang': 'Play Now',
@@ -551,6 +637,50 @@
     }
     if (/^Backup berhasil dipulihkan(.*)$/.test(trimmed)) {
       return trimmed.replace(/^Backup berhasil dipulihkan(.*)$/, 'Backup restored$1');
+    }
+    if (/^Akan diputar berikutnya: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Akan diputar berikutnya: (.+)$/, 'Up next: $1');
+    }
+    if (/^"(.+)" dihapus dari antrean\.$/.test(trimmed)) {
+      return trimmed.replace(/^"(.+)" dihapus dari antrean\.$/, '"$1" removed from queue.');
+    }
+    if (/^Visualizer: (.+)$/.test(trimmed)) {
+      const visMap = {
+        'Mode Gelombang': 'Wave Mode',
+        'Mode Spektrum Bar': 'Spectrum Bar Mode',
+        'Mode Kuantum': 'Quantum Mode'
+      };
+      return trimmed.replace(/^Visualizer: (.+)$/, (_, v) => `Visualizer: ${visMap[v] || v}`);
+    }
+    if (/^Preset Equalizer: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Preset Equalizer: (.+)$/, 'Equalizer Preset: $1');
+    }
+    if (/^Engine diubah ke: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Engine diubah ke: (.+)$/, 'Engine switched to: $1');
+    }
+    if (/^Crossfade diatur ke (\d+) detik\.$/.test(trimmed)) {
+      return trimmed.replace(/^Crossfade diatur ke (\d+) detik\.$/, 'Crossfade set to $1s.');
+    }
+    if (/^Menyimpan "(.+)" untuk putar offline\.\.\.$/.test(trimmed)) {
+      return trimmed.replace(/^Menyimpan "(.+)" untuk putar offline\.\.\.$/, 'Saving "$1" for offline playback...');
+    }
+    if (/^"(.+)" siap diputar offline & masuk playlist!$/.test(trimmed)) {
+      return trimmed.replace(/^"(.+)" siap diputar offline & masuk playlist!$/, '"$1" ready offline & added to playlist!');
+    }
+    if (/^Mengekspor file offline: (.+)$/.test(trimmed)) {
+      return trimmed.replace(/^Mengekspor file offline: (.+)$/, 'Exporting offline file: $1');
+    }
+    if (/^Ditambahkan ke playlist "(.+)"$/.test(trimmed)) {
+      return trimmed.replace(/^Ditambahkan ke playlist "(.+)"$/, 'Added to playlist "$1"');
+    }
+    if (/^Lagu sudah ada di "(.+)"$/.test(trimmed)) {
+      return trimmed.replace(/^Lagu sudah ada di "(.+)"$/, 'Track is already in "$1"');
+    }
+    if (/^Nama playlist diubah menjadi "(.+)"\.$/.test(trimmed)) {
+      return trimmed.replace(/^Nama playlist diubah menjadi "(.+)"\.$/, 'Playlist renamed to "$1".');
+    }
+    if (/^Wallpaper (Live Video|Gambar) diterapkan!$/.test(trimmed)) {
+      return trimmed.replace(/^Wallpaper (Live Video|Gambar) diterapkan!$/, (_, t) => `${t === 'Live Video' ? 'Live Video' : 'Image'} wallpaper applied!`);
     }
     return trimmed;
   }
