@@ -2536,14 +2536,8 @@ class AudioPlayer {
       }
 
       const actuallyPlaying = this.isAudioActuallyPlaying();
-      if (actuallyPlaying) {
-        if (this.analyser && !this._useYtFallback) {
-          this.analyser.getByteFrequencyData(dataArray);
-        } else if (this._useYtFallback) {
-          this.fillIdleSpectrum(dataArray);
-        } else {
-          dataArray.fill(0);
-        }
+      if (actuallyPlaying && this.analyser && !this._useYtFallback) {
+        this.analyser.getByteFrequencyData(dataArray);
       } else {
         dataArray.fill(0);
       }
@@ -2787,16 +2781,10 @@ class AudioPlayer {
       }
       const actuallyPlaying = this.isAudioActuallyPlaying();
       if (this.ambientDataArray) {
-        if (actuallyPlaying) {
-          if (this.analyser && !this._useYtFallback) {
-            this.analyser.getByteFrequencyData(this.ambientDataArray);
-          } else if (this._useYtFallback) {
-            this.fillIdleSpectrum(this.ambientDataArray);
-          } else {
-            this.ambientDataArray.fill(0);
-          }
+        if (actuallyPlaying && this.analyser && !this._useYtFallback) {
+          this.analyser.getByteFrequencyData(this.ambientDataArray);
         } else {
-          // Smoothly decay spectrum values toward 0 when paused or buffering
+          // Smoothly decay spectrum values toward 0 when paused, buffering, or on cross-origin YT fallback
           for (let k = 0; k < this.ambientDataArray.length; k++) {
             this.ambientDataArray[k] = Math.floor((this.ambientDataArray[k] || 0) * 0.72);
           }
