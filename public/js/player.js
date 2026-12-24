@@ -1375,10 +1375,9 @@ class AudioPlayer {
       if (!rect.width) return;
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const dur = this.audio.duration || this.currentSong?.durationSec || 0;
+      const dur = this.getEffectiveDuration();
       if (dur > 0) {
-        this.audio.currentTime = pos * dur;
-        this.onTimeUpdate(true);
+        this.seek(pos * dur);
       }
     };
 

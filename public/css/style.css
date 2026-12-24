@@ -3161,6 +3161,18 @@ body.theme-apple-music .btn-copy-url {
   color: #ffffff;
 }
 
+#yt-fallback-host {
+  position: fixed !important;
+  width: 200px !important;
+  height: 200px !important;
+  opacity: 0.001 !important;
+  pointer-events: none !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  z-index: -1 !important;
+  border: 0 !important;
+}
+
 .qr-tip {
   font-size: 0.78rem !important;
   color: var(--text-muted) !important;
