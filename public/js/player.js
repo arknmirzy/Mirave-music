@@ -3080,7 +3080,7 @@ class AudioPlayer {
       if (!host) {
         host = document.createElement('div');
         host.id = 'yt-fallback-host';
-        host.style.cssText = 'position:fixed;width:200px;height:200px;opacity:0.001;pointer-events:none;bottom:0;right:0;z-index:-1;';
+        host.style.cssText = 'position:fixed;width:200px;height:200px;opacity:0.001;pointer-events:none;left:-9999px;top:-9999px;z-index:-1;';
         document.body.appendChild(host);
       }
 

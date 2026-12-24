@@ -3167,8 +3167,8 @@ body.theme-apple-music .btn-copy-url {
   height: 200px !important;
   opacity: 0.001 !important;
   pointer-events: none !important;
-  bottom: 0 !important;
-  right: 0 !important;
+  left: -9999px !important;
+  top: -9999px !important;
   z-index: -1 !important;
   border: 0 !important;
 }
