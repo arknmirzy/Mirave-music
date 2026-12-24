@@ -1320,6 +1320,9 @@ class AudioPlayer {
         clearTimeout(this._streamStallTimer);
         this._streamStallTimer = null;
       }
+      if (this.audioCtx?.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
       this.prefetchNextStream();
     });
 
@@ -1685,7 +1688,7 @@ class AudioPlayer {
     if (!this._playingOffline && !String(song.id).startsWith('sc_')) {
       const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
       this._streamStallTimer = setTimeout(() => {
-        if (this.currentSong?.id === song.id && !this._useYtFallback && !this._nativeBgActive && this.audio.readyState < 2 && this.streamRetryCount === 0) {
+        if (this.currentSong?.id === song.id && !this._useYtFallback && !this._nativeBgActive && this.audio.readyState < 2 && this.audio.currentTime === 0 && this.streamRetryCount === 0) {
           this.streamRetryCount = isCloudWeb ? 2 : 1;
           if (isCloudWeb) {
             this.startYtFallback(song);
@@ -1693,7 +1696,7 @@ class AudioPlayer {
             this.tryInvidiousFallback(song);
           }
         }
-      }, 6500);
+      }, 12000);
     }
 
     try {
