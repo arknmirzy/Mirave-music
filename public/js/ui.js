@@ -2331,6 +2331,7 @@ class UIManager {
         document.querySelectorAll('.eq-pill').forEach(p => p.classList.toggle('active', p.dataset.preset === preset));
         if (window.player) {
           window.player.setEqualizerPreset(preset);
+          syncFXUI();
           this.showToast(`Preset Equalizer: ${preset.toUpperCase()}`);
         }
       });

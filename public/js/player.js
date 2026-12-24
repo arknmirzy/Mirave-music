@@ -511,55 +511,29 @@ class AudioPlayer {
     }
     if (!this.lowFilter || !this.midFilter || !this.highFilter) return;
 
-    if (!fromInit) {
-      // Clear manual custom 5-band EQ & manual FX/Speed/Pitch overrides so Sound Tuning presets take full effect
-      this.customEqBands = [0, 0, 0, 0, 0];
-      if (this.eqBandFilters && this.audioCtx) {
-        this.eqBandFilters.forEach(f => f.gain.setTargetAtTime(0, this.audioCtx.currentTime, 0.02));
-      }
-      if (window.library) window.library.updateSettings({ eqBands: [0, 0, 0, 0, 0] });
-    }
+    const presetBandsMap = {
+      bass: [8, 5, -1, 1, 2],
+      vocal: [-2, 1, 5, 4, 2],
+      rock: [5, 2, -1, 3, 5],
+      electronic: [7, 3, 0, 4, 6],
+      acoustic: [3, 2, 2, 3, 2],
+      treble: [-1, 0, 2, 5, 7],
+      flat: [0, 0, 0, 0, 0]
+    };
+    const bands = [...(presetBandsMap[preset] || presetBandsMap.flat)];
+    this.customEqBands = bands;
 
-    switch (preset) {
-      case 'bass':
-        this.lowFilter.gain.value = 10;
-        this.midFilter.gain.value = -2;
-        this.highFilter.gain.value = 2.5;
-        break;
-      case 'vocal':
-        this.lowFilter.gain.value = -2;
-        this.midFilter.gain.value = 6;
-        this.highFilter.gain.value = 3;
-        break;
-      case 'rock':
-        this.lowFilter.gain.value = 6;
-        this.midFilter.gain.value = -1;
-        this.highFilter.gain.value = 6;
-        break;
-      case 'electronic':
-        this.lowFilter.gain.value = 8;
-        this.midFilter.gain.value = 0;
-        this.highFilter.gain.value = 7;
-        break;
-      case 'acoustic':
-        this.lowFilter.gain.value = 4;
-        this.midFilter.gain.value = 3;
-        this.highFilter.gain.value = 2;
-        break;
-      case 'treble':
-        this.lowFilter.gain.value = -1;
-        this.midFilter.gain.value = 1;
-        this.highFilter.gain.value = 7;
-        break;
-      case 'flat':
-      default:
-        this.lowFilter.gain.value = 0;
-        this.midFilter.gain.value = 0;
-        this.highFilter.gain.value = 0;
-        break;
+    // Apply preset cleanly via the 5-band EQ filters (avoid double-boosting 3-band + 5-band)
+    this.lowFilter.gain.value = 0;
+    this.midFilter.gain.value = 0;
+    this.highFilter.gain.value = 0;
+    if (this.eqBandFilters && this.audioCtx) {
+      this.eqBandFilters.forEach((f, idx) => {
+        f.gain.setTargetAtTime(bands[idx] || 0, this.audioCtx.currentTime, 0.02);
+      });
     }
     if (window.library) {
-      window.library.updateSettings({ eqPreset: preset });
+      window.library.updateSettings({ eqPreset: preset, eqBands: bands });
     }
     if (!fromInit) {
       this.setAudioFX({
@@ -576,6 +550,7 @@ class AudioPlayer {
     } else {
       this.updateWebAudioRouting();
       this.updateFXIndicator();
+      window.ui?.syncFXControls?.();
     }
   }
 

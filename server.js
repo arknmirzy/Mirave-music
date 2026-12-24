@@ -365,7 +365,9 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
     const m = range.match(/bytes=(\d*)-(\d*)/);
     if (m) {
       const start = m[1] ? parseInt(m[1], 10) : 0;
-      const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+      const maxVercelChunk = process.env.VERCEL === '1' ? 2 * 1024 * 1024 : total;
+      const rawEnd = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+      const end = m[2] ? rawEnd : Math.min(rawEnd, start + maxVercelChunk - 1);
       if (start >= total || start > end) {
         res.setHeader('Content-Range', `bytes */${total}`);
         return res.status(416).end();
@@ -496,9 +498,19 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     if (!scoredHits.length) return null;
     for (const hit of scoredHits.slice(0, 4)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
-      if (resolved) return resolved;
+      if (!resolved) continue;
+      if (resolved.isHls) {
+        const entry = await fetchHlsBuffer(videoId, resolved.url, resolved.mimeType);
+        if (!entry) continue;
+      }
+      return resolved;
     }
-    return await resolveSoundCloudStreamInfo(scoredHits[0].id, false, true);
+    const lastResort = await resolveSoundCloudStreamInfo(scoredHits[0].id, false, true);
+    if (lastResort?.isHls) {
+      const entry = await fetchHlsBuffer(videoId, lastResort.url, lastResort.mimeType);
+      if (!entry) return null;
+    }
+    return lastResort;
   } catch {
     return null;
   }
