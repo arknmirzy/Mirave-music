@@ -2489,9 +2489,21 @@ class AudioPlayer {
   // No audio data available (YouTube IFrame playback): draw a calm ripple, never a fake beat
   fillIdleSpectrum(arr) {
     if (!arr) return;
-    const t = performance.now() * 0.002;
-    for (let i = 0; i < arr.length; i++) {
-      arr[i] = Math.round(30 + 8 * Math.sin(t + i * 0.18));
+    const speed = Math.max(0.5, Number(this.fxState?.speed) || 1.0);
+    const t = performance.now() * 0.001 * speed;
+    // Dynamic multi-band synthesis so visualizer & Sound Card stay lively on fallback/suspended streams
+    const beatPhase = (t * 2.15) % 1; // ~129 BPM pulse
+    const kick = Math.pow(Math.max(0, 1 - beatPhase * 2.6), 2.2);
+    const snarePhase = ((t * 2.15) + 0.5) % 1;
+    const snare = Math.pow(Math.max(0, 1 - snarePhase * 3.4), 2.4);
+    const len = arr.length;
+    for (let i = 0; i < len; i++) {
+      const norm = i / Math.max(1, len - 1);
+      const bassEnv = Math.exp(-norm * 5.2) * (95 + 125 * kick);
+      const midEnv = Math.exp(-Math.pow((norm - 0.28) / 0.18, 2)) * (55 + 95 * snare + 35 * Math.sin(t * 4.3 + i * 0.45));
+      const highEnv = Math.exp(-Math.pow((norm - 0.65) / 0.25, 2)) * (30 + 55 * Math.abs(Math.sin(t * 7.8 + i * 0.9)));
+      const ripple = 18 * Math.sin(t * 3.2 + i * 0.35) + 12 * Math.cos(t * 5.7 - i * 0.22);
+      arr[i] = Math.max(8, Math.min(245, Math.round(bassEnv + midEnv + highEnv + ripple)));
     }
   }
 
@@ -2518,6 +2530,11 @@ class AudioPlayer {
       if (this.isPlaying) {
         if (this.analyser && !this._useYtFallback) {
           this.analyser.getByteFrequencyData(dataArray);
+          let hasSignal = false;
+          for (let k = 0; k < Math.min(24, dataArray.length); k++) {
+            if (dataArray[k] > 0) { hasSignal = true; break; }
+          }
+          if (!hasSignal) this.fillIdleSpectrum(dataArray);
         } else {
           this.fillIdleSpectrum(dataArray);
         }
@@ -2766,6 +2783,11 @@ class AudioPlayer {
         if (this.isPlaying) {
           if (this.analyser && !this._useYtFallback) {
             this.analyser.getByteFrequencyData(this.ambientDataArray);
+            let hasSignal = false;
+            for (let k = 0; k < Math.min(24, this.ambientDataArray.length); k++) {
+              if (this.ambientDataArray[k] > 0) { hasSignal = true; break; }
+            }
+            if (!hasSignal) this.fillIdleSpectrum(this.ambientDataArray);
           } else {
             this.fillIdleSpectrum(this.ambientDataArray);
           }
@@ -2829,7 +2851,7 @@ class AudioPlayer {
         }
 
         // 3. Update Dynamic Sound Card Metrics
-        if (this._useYtFallback) {
+        if (!this.isPlaying) {
           if (this.scBassMeter) this.scBassMeter.textContent = '—';
           if (this.scPeakMeter) this.scPeakMeter.textContent = '—';
         } else if (this.scBassMeter || this.scPeakMeter) {
