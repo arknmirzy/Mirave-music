@@ -184,10 +184,7 @@ public class MediaPlaybackService extends Service {
                     try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
                 }
                 isPlaying = true;
-                try {
-                    int dur = player.getDuration();
-                    if (dur > 0) currentDurationMs = dur;
-                } catch (Exception ignored) {}
+                if (dur > 0) currentDurationMs = dur;
                 updateLocks();
                 updateSessionState();
                 startForegroundCompat(buildNotification());
