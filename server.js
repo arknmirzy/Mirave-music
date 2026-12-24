@@ -2032,6 +2032,31 @@ app.get('/healthz', (req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/api/stream-diag', async (req, res) => {
+  const id = String(req.query.id || 'EkrEEEJzTs0');
+  const out = {};
+  for (const clientName of ['visionos', 'web_embedded', 'tv', 'mweb', 'web_music']) {
+    const t0 = Date.now();
+    try {
+      const c = new Ytdl({ clients: [clientName] });
+      const info = await Promise.race([
+        c.getInfo(id),
+        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))
+      ]);
+      const fmt = info.formats.find(f => f.itag === 140 && f.url) || info.formats.find(f => f.hasAudio && f.url);
+      let probeStatus = null;
+      if (fmt?.url) {
+        const pr = await fetch(fmt.url, { headers: { Range: 'bytes=0-255' }, signal: AbortSignal.timeout(2500) }).catch(e => ({ status: e.message }));
+        probeStatus = pr.status;
+      }
+      out[clientName] = { ms: Date.now() - t0, formats: info.formats.length, hasAudio: Boolean(fmt?.url), probeStatus };
+    } catch (e) {
+      out[clientName] = { ms: Date.now() - t0, error: e.message };
+    }
+  }
+  res.json(out);
+});
+
 // Global error handler (prevent stack trace leaks)
 app.use((err, _req, res, _next) => {
   console.error('Server error:', err.message);
