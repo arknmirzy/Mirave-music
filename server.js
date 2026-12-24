@@ -217,9 +217,9 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false, allowSnip
   const transcodings = track?.media?.transcodings || [];
   const progressive = transcodings.find(t => t?.format?.protocol === 'progressive' && t.url && !t.snipped)
     || (allowSnipped ? transcodings.find(t => t?.format?.protocol === 'progressive' && t.url) : null);
-  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
   const hlsMp3 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mpeg') && t.url && !t.snipped);
-  const chosen = progressive || hlsMp4 || hlsMp3 || transcodings.find(t => t?.url && !t.snipped) || (allowSnipped ? transcodings.find(t => t?.url) : null);
+  const hlsMp4 = transcodings.find(t => t?.format?.protocol === 'hls' && (t?.format?.mime_type || '').includes('mp4') && t.url && !t.snipped);
+  const chosen = progressive || hlsMp3 || hlsMp4 || transcodings.find(t => t?.url && !t.snipped) || (allowSnipped ? transcodings.find(t => t?.url) : null);
   if (!chosen) return null;
 
   const sep = chosen.url.includes('?') ? '&' : '?';
@@ -611,7 +611,23 @@ app.get('/api/stream', async (req, res) => {
     }
 
     if (cached.isHls) {
-      return await streamHlsToResponse(videoId, cached.url, cached.mimeType, req, res, false);
+      const hlsEntry = await fetchHlsBuffer(videoId, cached.url, cached.mimeType);
+      if (hlsEntry) {
+        return await streamHlsToResponse(videoId, cached.url, cached.mimeType, req, res, false);
+      }
+      // HLS failed (e.g. DRM-encrypted segments) — fall back to ytdl/Piped before returning 502
+      streamUrlCache.delete(`${videoId}:${quality}`);
+      const alt = await firstTruthy([
+        resolveViaYtdl(videoId, quality, 2500),
+        resolveViaPiped(videoId),
+      ]);
+      if (!alt) {
+        return res.status(502).json({ error: 'Upstream HLS audio failed' });
+      }
+      cached = alt;
+      if (cached.isHls) {
+        return await streamHlsToResponse(videoId, cached.url, cached.mimeType, req, res, false);
+      }
     }
 
     // Stream proxy with Range support for seeking (kept proxied so WebAudio EQ/visualizer never mutes cross-origin redirects)
