@@ -1810,21 +1810,31 @@ class AudioPlayer {
   }
 
   seek(seconds) {
+    let targetSec = seconds;
+    let effDur = 0;
     if (this._useYtFallback && this._ytPlayer?.seekTo) {
-      const dur = (this._ytPlayer.getDuration && this._ytPlayer.getDuration()) || this.currentSong?.durationSec || 999999;
-      const target = Math.max(0, Math.min(seconds, dur));
-      this._ytPlayer.seekTo(target, true);
+      effDur = (this._ytPlayer.getDuration && this._ytPlayer.getDuration()) || this.currentSong?.durationSec || 999999;
+      targetSec = Math.max(0, Math.min(seconds, effDur));
+      this._ytPlayer.seekTo(targetSec, true);
       this.onTimeUpdate(true);
-      if (window.lyricsManager) window.lyricsManager.updateTime(target);
-      return;
-    }
-    if (this.audio) {
-      const dur = this.audio.duration || this.currentSong?.durationSec || 999999;
-      this.audio.currentTime = Math.max(0, Math.min(seconds, dur));
+      if (window.lyricsManager) window.lyricsManager.updateTime(targetSec);
+    } else if (this.audio) {
+      effDur = this.audio.duration || this.currentSong?.durationSec || 999999;
+      targetSec = Math.max(0, Math.min(seconds, effDur));
+      this.audio.currentTime = targetSec;
       this.onTimeUpdate();
       if (window.lyricsManager) {
         window.lyricsManager.updateTime(this.audio.currentTime);
       }
+    }
+    if (window.MiraveMediaBridge?.updateProgress && effDur > 0 && effDur < 999999) {
+      try {
+        window.MiraveMediaBridge.updateProgress(
+          Math.floor(targetSec * 1000),
+          Math.floor(effDur * 1000),
+          Number(this.audio?.playbackRate) || 1.0
+        );
+      } catch {}
     }
   }
 
@@ -1903,17 +1913,31 @@ class AudioPlayer {
 
     this._checkSilenceSkip(cur, dur);
 
-    // Update MediaSession lockscreen position state
-    if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession && dur > 0) {
-      if (!this._lastMediaPosUpdate || Date.now() - this._lastMediaPosUpdate > 2000) {
-        this._lastMediaPosUpdate = Date.now();
-        try {
-          navigator.mediaSession.setPositionState({
-            duration: dur,
-            playbackRate: this.audio.playbackRate || 1,
-            position: Math.min(cur, dur)
-          });
-        } catch (e) {}
+    // Update MediaSession & Android Dynamic Island lockscreen position state
+    if (dur > 0) {
+      const nowMs = Date.now();
+      if (!this._lastMediaPosUpdate || nowMs - this._lastMediaPosUpdate > 1000) {
+        this._lastMediaPosUpdate = nowMs;
+        const rate = Number(this.audio?.playbackRate) || 1;
+        const pos = Math.max(0, Math.min(cur, dur));
+        if ('mediaSession' in navigator && 'setPositionState' in navigator.mediaSession) {
+          try {
+            navigator.mediaSession.setPositionState({
+              duration: dur,
+              playbackRate: rate,
+              position: pos
+            });
+          } catch (e) {}
+        }
+        if (window.MiraveMediaBridge?.updateProgress) {
+          try {
+            window.MiraveMediaBridge.updateProgress(
+              Math.floor(pos * 1000),
+              Math.floor(dur * 1000),
+              rate
+            );
+          } catch {}
+        }
       }
     }
   }

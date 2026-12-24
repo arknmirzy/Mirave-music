@@ -1675,10 +1675,19 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
     const nArtist = normStr(it.artistName || '');
     let score = 0;
 
-    // Title relevance
-    if (nTrack === nTargetTrack) score += 60;
-    else if (nTrack.includes(nTargetTrack) || nTargetTrack.includes(nTrack)) score += 35;
-    else score += Math.round(wordOverlapRatio(nTrack, nTargetTrack) * 40);
+    // Title relevance (required so artist+duration alone never picks a wrong track)
+    let titleScore = 0;
+    if (nTrack === nTargetTrack) titleScore = 65;
+    else if (nTargetTrack && (nTrack.includes(nTargetTrack) || nTargetTrack.includes(nTrack))) titleScore = 38;
+    else titleScore = Math.round(wordOverlapRatio(nTrack, nTargetTrack) * 45);
+    if (nTargetTrack && titleScore < 18) continue;
+    score += titleScore;
+
+    // Penalize mismatched edition/variant tags (live, remix, sped up, slowed, karaoke, acoustic)
+    const variantRe = /\b(live|acoustic|remix|cover|karaoke|instrumental|sped\s*up|speed\s*up|slowed|nightcore|8d)\b/i;
+    const targetHasVar = variantRe.test(targetTrack || '');
+    const candHasVar = variantRe.test(it.trackName || it.name || '');
+    if (targetHasVar !== candHasVar) score -= 22;
 
     // Artist relevance
     if (nTargetArtist) {

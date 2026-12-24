@@ -211,24 +211,58 @@ class LyricsManager {
         }
       }
 
-      // Client-side direct LRCLIB fallback if server returned empty
+      // Client-side direct LRCLIB fallback ONLY with strict title/artist/duration validation
       if (!data.syncedLyrics && !data.plainLyrics) {
         try {
-          const cleanQ = `${song.title || ''} ${song.artist || ''}`
+          const cleanTitle = (song.title || '')
             .replace(/\[[^\]]*\]|\([^\)]*\)/g, ' ')
-            .replace(/\b(official|video|audio|lyrics?|mv|hd|4k)\b/gi, ' ')
+            .replace(/\b(official(\s*music)?\s*video|official\s*audio|lyrics?|visualizer|mv|hd|4k)\b/gi, ' ')
             .replace(/\s+/g, ' ')
             .trim();
-          if (cleanQ) {
+          const cleanArtist = (song.artist || '')
+            .replace(/\s*-\s*topic\b/gi, '')
+            .replace(/\b(vevo|official)\b/gi, '')
+            .trim();
+          const cleanQ = `${cleanTitle} ${cleanArtist}`.trim();
+          if (cleanTitle && cleanQ) {
             const lrcRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(cleanQ)}`, { signal: AbortSignal.timeout(6000) });
             if (lrcRes.ok) {
               const items = await lrcRes.json();
               if (this.currentSongId !== song.id) return;
-              const hit = Array.isArray(items) ? (items.find(i => i.syncedLyrics) || items.find(i => i.plainLyrics)) : null;
-              if (hit) {
-                data.syncedLyrics = hit.syncedLyrics || null;
-                data.plainLyrics = hit.plainLyrics || null;
-                data.lrcDuration = hit.duration || null;
+              const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+              const tTarget = norm(cleanTitle);
+              const aTarget = norm(cleanArtist);
+              const tWords = new Set(tTarget.split(' ').filter(Boolean));
+              let best = null;
+              let bestScore = -Infinity;
+              for (const it of (Array.isArray(items) ? items : [])) {
+                if (!it?.syncedLyrics?.trim() && !it?.plainLyrics?.trim()) continue;
+                const nt = norm(it.trackName || it.name || '');
+                const na = norm(it.artistName || '');
+                const candWords = new Set(nt.split(' ').filter(Boolean));
+                let overlap = 0;
+                for (const w of tWords) if (candWords.has(w)) overlap++;
+                const ratio = tWords.size ? overlap / Math.max(tWords.size, candWords.size || 1) : 0;
+                const titleOk = nt === tTarget || (tTarget.length >= 3 && (nt.includes(tTarget) || tTarget.includes(nt))) || ratio >= 0.6;
+                if (!titleOk) continue;
+                let sc = (nt === tTarget ? 60 : Math.round(ratio * 45));
+                if (aTarget) {
+                  if (na === aTarget || na.includes(aTarget) || aTarget.includes(na)) sc += 45;
+                  else sc -= 35;
+                }
+                if (knownDuration > 0 && it.duration > 0) {
+                  const diff = Math.abs(it.duration - knownDuration);
+                  if (diff <= 4) sc += 50;
+                  else if (diff <= 15) sc += 15;
+                  else if (diff > 25) continue;
+                }
+                if (it.syncedLyrics?.trim()) sc += 30;
+                if (sc > bestScore) { bestScore = sc; best = it; }
+              }
+              if (best && bestScore >= 45) {
+                data.syncedLyrics = best.syncedLyrics || null;
+                data.plainLyrics = best.plainLyrics || null;
+                data.lrcDuration = best.duration || null;
               }
             }
           }

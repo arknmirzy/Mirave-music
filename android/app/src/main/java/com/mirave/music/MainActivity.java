@@ -42,6 +42,18 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void updateProgress(long positionMs, long durationMs, float playbackRate) {
+            Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
+            i.setAction(MediaPlaybackService.ACTION_UPDATE_PROGRESS);
+            i.putExtra("positionMs", positionMs);
+            i.putExtra("durationMs", durationMs);
+            i.putExtra("playbackRate", playbackRate);
+            try {
+                startService(i);
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
         public void startNativeBackground(String streamUrl, String title, String artist, String artUrl, int positionMs) {
             Intent i = new Intent(MainActivity.this, MediaPlaybackService.class);
             i.setAction(MediaPlaybackService.ACTION_PLAY_NATIVE);
@@ -97,6 +109,19 @@ public class MainActivity extends BridgeActivity {
             public void onReceive(Context context, Intent intent) {
                 String cmd = intent.getStringExtra("cmd");
                 if (cmd == null || getBridge() == null || getBridge().getWebView() == null) return;
+                if (MediaPlaybackService.CMD_SEEK_TO.equals(cmd)) {
+                    long seekMs = intent.getLongExtra("seekMs", -1L);
+                    if (seekMs >= 0) {
+                        double seekSec = seekMs / 1000.0;
+                        getBridge().getWebView().post(() ->
+                            getBridge().getWebView().evaluateJavascript(
+                                "(function(){ if(window.player && window.player.seek) window.player.seek(" + seekSec + "); })()",
+                                null
+                            )
+                        );
+                    }
+                    return;
+                }
                 if (!MediaPlaybackService.CMD_PLAY_PAUSE.equals(cmd)
                     && !MediaPlaybackService.CMD_NEXT.equals(cmd)
                     && !MediaPlaybackService.CMD_PREV.equals(cmd)

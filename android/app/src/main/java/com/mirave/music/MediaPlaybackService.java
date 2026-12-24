@@ -34,6 +34,7 @@ public class MediaPlaybackService extends Service {
 
     public static final String ACTION_UPDATE = "com.mirave.music.ACTION_UPDATE";
     public static final String ACTION_SET_STATE = "com.mirave.music.ACTION_SET_STATE";
+    public static final String ACTION_UPDATE_PROGRESS = "com.mirave.music.ACTION_UPDATE_PROGRESS";
     public static final String ACTION_PLAY_NATIVE = "com.mirave.music.ACTION_PLAY_NATIVE";
     public static final String ACTION_STOP_NATIVE = "com.mirave.music.ACTION_STOP_NATIVE";
     public static final String ACTION_MEDIA_EVENT = "com.mirave.music.MEDIA_EVENT";
@@ -41,6 +42,7 @@ public class MediaPlaybackService extends Service {
     public static final String CMD_PLAY_PAUSE = "togglePlayPause";
     public static final String CMD_NEXT = "playNext";
     public static final String CMD_PREV = "playPrev";
+    public static final String CMD_SEEK_TO = "seekFromNative";
     public static final String EVT_NATIVE_STARTED = "onNativeStarted";
     public static final String EVT_NATIVE_ENDED = "onNativeTrackEnded";
     public static final String EVT_NATIVE_ERROR = "onNativePlaybackError";
@@ -63,6 +65,9 @@ public class MediaPlaybackService extends Service {
     private String currentArtUrl = "";
     private Bitmap currentArtBitmap = null;
     private boolean isPlaying = false;
+    private long currentPositionMs = 0;
+    private long currentDurationMs = 0;
+    private float currentPlaybackRate = 1.0f;
 
     @Override
     public void onCreate() {
@@ -79,6 +84,8 @@ public class MediaPlaybackService extends Service {
             public void onSkipToNext() { dispatchToWeb(CMD_NEXT); }
             @Override
             public void onSkipToPrevious() { dispatchToWeb(CMD_PREV); }
+            @Override
+            public void onSeekTo(long pos) { handleSeekToCommand(pos); }
         });
         mediaSession.setActive(true);
 
@@ -120,6 +127,28 @@ public class MediaPlaybackService extends Service {
         dispatchToWeb(CMD_PLAY_PAUSE);
     }
 
+    private void handleSeekToCommand(long posMs) {
+        long clamped = Math.max(0L, posMs);
+        if (currentDurationMs > 0 && clamped > currentDurationMs) {
+            clamped = currentDurationMs;
+        }
+        currentPositionMs = clamped;
+        if (nativeActive && nativePlayer != null && nativePrepared) {
+            try {
+                nativePlayer.seekTo((int) clamped);
+                lastNativePositionMs = clamped;
+                updateSessionState();
+                return;
+            } catch (Exception ignored) {}
+        }
+        updateSessionState();
+        Intent b = new Intent(ACTION_MEDIA_EVENT);
+        b.setPackage(getPackageName());
+        b.putExtra("cmd", CMD_SEEK_TO);
+        b.putExtra("seekMs", clamped);
+        sendBroadcast(b);
+    }
+
     private void startNativeMediaPlayer(String streamUrl, int seekMs) {
         releaseNativePlayer(false);
         if (streamUrl == null || !streamUrl.startsWith("http")) {
@@ -155,6 +184,10 @@ public class MediaPlaybackService extends Service {
                     try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
                 }
                 isPlaying = true;
+                try {
+                    int dur = player.getDuration();
+                    if (dur > 0) currentDurationMs = dur;
+                } catch (Exception ignored) {}
                 updateLocks();
                 updateSessionState();
                 startForegroundCompat(buildNotification());
@@ -208,7 +241,13 @@ public class MediaPlaybackService extends Service {
                 String a = intent.getStringExtra("artist");
                 String art = intent.getStringExtra("artUrl");
                 isPlaying = intent.getBooleanExtra("playing", isPlaying);
-                if (t != null && !t.isEmpty()) currentTitle = t;
+                if (t != null && !t.isEmpty()) {
+                    if (!t.equals(currentTitle)) {
+                        currentPositionMs = 0;
+                        currentDurationMs = 0;
+                    }
+                    currentTitle = t;
+                }
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null && !art.equals(currentArtUrl)) {
                     currentArtUrl = art;
@@ -219,13 +258,28 @@ public class MediaPlaybackService extends Service {
                 if (!nativeActive) {
                     isPlaying = intent.getBooleanExtra("playing", false);
                 }
+            } else if (ACTION_UPDATE_PROGRESS.equals(action)) {
+                long posMs = intent.getLongExtra("positionMs", -1L);
+                long durMs = intent.getLongExtra("durationMs", -1L);
+                float rate = intent.getFloatExtra("playbackRate", 1.0f);
+                if (posMs >= 0) currentPositionMs = posMs;
+                if (durMs > 0) currentDurationMs = durMs;
+                if (rate > 0.1f) currentPlaybackRate = rate;
+                updateSessionState();
+                return START_NOT_STICKY;
             } else if (ACTION_PLAY_NATIVE.equals(action)) {
                 String t = intent.getStringExtra("title");
                 String a = intent.getStringExtra("artist");
                 String art = intent.getStringExtra("artUrl");
                 String streamUrl = intent.getStringExtra("streamUrl");
                 int posMs = intent.getIntExtra("positionMs", 0);
-                if (t != null && !t.isEmpty()) currentTitle = t;
+                if (t != null && !t.isEmpty()) {
+                    if (!t.equals(currentTitle)) {
+                        currentPositionMs = 0;
+                        currentDurationMs = 0;
+                    }
+                    currentTitle = t;
+                }
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null && !art.equals(currentArtUrl)) {
                     currentArtUrl = art;
@@ -274,16 +328,25 @@ public class MediaPlaybackService extends Service {
             | PlaybackState.ACTION_PAUSE
             | PlaybackState.ACTION_PLAY_PAUSE
             | PlaybackState.ACTION_SKIP_TO_NEXT
-            | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+            | PlaybackState.ACTION_SEEK_TO;
 
         long pos = (nativeActive && nativePlayer != null && nativePrepared)
             ? nativePlayer.getCurrentPosition()
-            : PlaybackState.PLAYBACK_POSITION_UNKNOWN;
+            : currentPositionMs;
+        long dur = currentDurationMs;
+        if (nativeActive && nativePlayer != null && nativePrepared) {
+            try {
+                int nd = nativePlayer.getDuration();
+                if (nd > 0) dur = nd;
+            } catch (Exception ignored) {}
+        }
 
+        float speed = isPlaying ? Math.max(0.25f, currentPlaybackRate) : 0.0f;
         PlaybackState state = new PlaybackState.Builder()
             .setActions(actions)
             .setState(isPlaying ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
-                pos, 1.0f)
+                Math.max(0L, pos), speed)
             .build();
         mediaSession.setPlaybackState(state);
 
@@ -291,6 +354,9 @@ public class MediaPlaybackService extends Service {
             .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, currentArtist)
             .putString(MediaMetadata.METADATA_KEY_ALBUM, "Mirave Music");
+        if (dur > 0) {
+            meta.putLong(MediaMetadata.METADATA_KEY_DURATION, dur);
+        }
         if (currentArtBitmap != null) {
             meta.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, currentArtBitmap);
         }

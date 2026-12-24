@@ -9,7 +9,35 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Semua hanya untuk desktop; tampilan HP tidak diubah */
+/* GPU-composited smooth layer for Mobile & APK */
+@media (max-width: 768px) {
+  .view-content.active { animation: m-mobile-view-in 0.26s var(--ease-out-expo); }
+  @keyframes m-mobile-view-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+  .right-drawer .drawer-body.active { animation: m-mobile-view-in 0.24s var(--ease-out-expo); }
+  .toast { animation: m-toast-in 0.34s var(--ease-spring); }
+  #btn-play-pause svg, #mini-play-pause svg, #fs-play-pause svg, #zoom-play-pause svg {
+    animation: m-icon-in 0.24s var(--ease-spring);
+  }
+  .btn-like.liked svg, .mini-btn-like.liked svg, .btn-fs-like.liked svg {
+    animation: m-pop 0.42s var(--ease-out-expo);
+  }
+  .modal-backdrop {
+    transition: opacity 0.22s var(--ease-out-expo);
+  }
+  .modal-backdrop .modal-box {
+    transition: transform 0.32s var(--ease-sheet), opacity 0.24s ease;
+    will-change: transform, opacity;
+  }
+  .music-card, .chart-row, .track-row, .genre-card {
+    transition: transform 0.2s var(--ease-out-expo), background-color 0.2s ease;
+  }
+  .music-card:active, .chart-row:active, .track-row:active, .genre-card:active {
+    transform: scale(0.975) translateZ(0);
+  }
+}
+
+/* Semua hanya untuk desktop; tampilan HP sudah punya GPU layer di atas */
 @media (min-width: 769px) {
   /* 1. Pindah halaman: fade + naik halus */
   .view-content.active { animation: m-view-in 0.32s var(--ease-out-expo); }
