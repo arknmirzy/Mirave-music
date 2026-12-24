@@ -556,12 +556,16 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
   if (cached && cached.expiresAt >= now) return cached;
 
   if (process.env.VERCEL === '1') {
-    // Race ytdl, Piped, and SoundCloud in parallel so Vercel responds in ~1-2.5s
-    cached = await firstTruthy([
-      resolveViaYtdl(videoId, quality, 2500),
-      resolveViaPiped(videoId),
-      resolveViaSoundCloudFallback(videoId, hint),
-    ]);
+    // Vercel datacenter IPs are frequently blocked (403) by GoogleVideo ytdl URLs,
+    // so resolve via SoundCloud first for reliable WebAudio-compatible streaming,
+    // then fall back to ytdl/Piped if no SoundCloud match exists.
+    cached = await resolveViaSoundCloudFallback(videoId, hint);
+    if (!cached) {
+      cached = await firstTruthy([
+        resolveViaYtdl(videoId, quality, 2500),
+        resolveViaPiped(videoId),
+      ]);
+    }
   } else {
     cached = await resolveViaYtdl(videoId, quality, 6000);
     if (!cached) {
@@ -1865,11 +1869,23 @@ app.get('/api/image-proxy', async (req, res) => {
 // ----------------------------------------------------
 app.get('/api/network-info', async (req, res) => {
   const remoteIp = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
-  if (process.env.VERCEL || !['127.0.0.1', '::1', 'localhost'].includes(remoteIp)) {
+  let mobileUrl;
+  let localIp;
+  let port = PORT;
+
+  if (process.env.VERCEL) {
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const safeHost = /^[a-zA-Z0-9.-]+(?::\d+)?$/.test(rawHost) ? rawHost : 'mirave-music.vercel.app';
+    mobileUrl = `https://${safeHost}`;
+    localIp = safeHost;
+    port = 443;
+  } else if (!['127.0.0.1', '::1', 'localhost'].includes(remoteIp)) {
     return res.status(403).json({ error: 'Network info is only available locally' });
+  } else {
+    localIp = getLocalNetworkIp();
+    mobileUrl = `http://${localIp}:${PORT}`;
   }
-  const ip = getLocalNetworkIp();
-  const mobileUrl = `http://${ip}:${PORT}`;
+
   try {
     const qrCodeDataUrl = await QRCode.toDataURL(mobileUrl, {
       margin: 2,
@@ -1882,10 +1898,11 @@ app.get('/api/network-info', async (req, res) => {
     });
 
     res.json({
-      port: PORT,
-      localIp: ip,
-      mobileUrl: mobileUrl,
-      qrCodeDataUrl: qrCodeDataUrl
+      port,
+      localIp,
+      mobileUrl,
+      qrCodeDataUrl,
+      isCloud: Boolean(process.env.VERCEL)
     });
   } catch (err) {
     res.status(500).json({ error: 'Failed to generate QR' });

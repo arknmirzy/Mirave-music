@@ -1710,7 +1710,7 @@ class AudioPlayer {
           this.streamRetryCount = 1;
           this.tryInvidiousFallback(song);
         }
-      }, 1800);
+      }, 6500);
     }
 
     try {

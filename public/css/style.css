@@ -3147,13 +3147,18 @@ body.theme-comic .genre-card-sub {
 
 .btn-copy-url {
   background: var(--accent-gradient);
-  color: #ffffff;
+  color: #09090b;
   border: none;
   border-radius: var(--radius-full);
   padding: 4px 12px;
   font-size: 0.72rem;
   font-weight: 800;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+body.theme-apple-music .btn-copy-url {
+  color: #ffffff;
 }
 
 .qr-tip {
