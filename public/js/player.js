@@ -1330,6 +1330,8 @@ class AudioPlayer {
       console.warn('Audio playback stream error:', errCode, errMsg, e);
       if (!this.currentSong || (this._loadingSongId && this._loadingSongId !== this.currentSong.id)) return;
       if (!this.streamRetryCount) this.streamRetryCount = 0;
+      this.isPlaying = false;
+      this.updatePlayPauseUI(false);
 
       // Try CORS-enabled Piped/Invidious <audio> first so EQ, Speed/Pitch & real beat visualizer work on mobile;
       // fall back to YouTube IFrame only if all direct audio streams fail.
@@ -1727,6 +1729,10 @@ class AudioPlayer {
       this.audioCtx.resume().catch(() => {});
     }
     if (this.audio.paused) {
+      if (this.audio.error && this.currentSong && !this._playingOffline) {
+        this.playSong(this.currentSong, null, true);
+        return;
+      }
       this._userPaused = false;
       this.audio.play().catch(e => console.warn(e));
     } else {
@@ -3128,7 +3134,7 @@ class AudioPlayer {
           height: '2',
           width: '2',
           videoId,
-          playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0 },
+          playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
           events: {
             onReady: (ev) => {
               if (this._useYtFallback && this.currentSong?.id === song.id) {

@@ -535,6 +535,22 @@ async function resolveViaYtdl(videoId, quality = 'standard', timeoutMs = 6000) {
       format = info.formats.find(f => f.hasAudio && f.url);
     }
     if (format && format.url) {
+      if (process.env.VERCEL === '1') {
+        try {
+          const probe = await fetch(format.url, {
+            headers: {
+              'Range': 'bytes=0-511',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+            },
+            signal: AbortSignal.timeout(1800)
+          });
+          if (!probe.ok && probe.status !== 206) {
+            return null;
+          }
+        } catch {
+          return null;
+        }
+      }
       return {
         url: format.url,
         mimeType: format.mimeType?.split(';')[0] || 'audio/mp4',
@@ -568,16 +584,13 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
   if (cached && cached.expiresAt >= now) return cached;
 
   if (process.env.VERCEL === '1') {
-    // Vercel datacenter IPs are frequently blocked (403) by GoogleVideo ytdl URLs,
-    // so resolve via SoundCloud first for reliable WebAudio-compatible streaming,
-    // then fall back to ytdl/Piped if no SoundCloud match exists.
-    cached = await resolveViaSoundCloudFallback(videoId, hint);
-    if (!cached) {
-      cached = await firstTruthy([
-        resolveViaYtdl(videoId, quality, 2500),
-        resolveViaPiped(videoId),
-      ]);
-    }
+    // Race verified ytdl (full-length) and SoundCloud fallback in parallel so Vercel
+    // resolves reliably even if one provider is blocked or DRM-encrypted.
+    cached = await firstTruthy([
+      resolveViaYtdl(videoId, quality, 5500),
+      resolveViaSoundCloudFallback(videoId, hint),
+      resolveViaPiped(videoId),
+    ]);
   } else {
     cached = await resolveViaYtdl(videoId, quality, 6000);
     if (!cached) {
