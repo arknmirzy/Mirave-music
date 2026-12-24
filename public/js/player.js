@@ -1339,7 +1339,7 @@ class AudioPlayer {
       if (this.streamRetryCount === 0) {
         this.streamRetryCount = isCloudWeb ? 2 : 1;
         if (isCloudWeb || String(this.currentSong.id).startsWith('sc_')) {
-          this.startYtFallback(this.currentSong);
+          this.startYtFallback(this.currentSong, { trySoundCloud: true });
         } else {
           this.tryInvidiousFallback(this.currentSong);
         }
@@ -3103,9 +3103,10 @@ class AudioPlayer {
     }
   }
 
-  async startYtFallback(song) {
+  // trySoundCloud hanya true kalau server benar-benar gagal, bukan sekadar lambat
+  async startYtFallback(song, { trySoundCloud = false } = {}) {
     if (!song || this.currentSong?.id !== song.id) return;
-    if (await this.trySoundCloudSwitch(song)) return;
+    if (trySoundCloud && await this.trySoundCloudSwitch(song)) return;
     if (this.currentSong?.id !== song.id) return;
     try {
       let videoId = String(song.id);
