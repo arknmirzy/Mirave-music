@@ -1336,6 +1336,13 @@ class AudioPlayer {
       // Try CORS-enabled Piped/Invidious <audio> first when running locally;
       // on cloud hosts (e.g. Vercel) skip dead public Piped/Invidious and go straight to YouTube IFrame fallback.
       const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
+      // Di web (Vercel) kegagalan sering hanya sesaat: minta ulang sekali ke server sebelum pindah ke pemutar YouTube
+      if (isCloudWeb && !this._playingOffline && this.streamRetryCount === 0 && this._retriedStreamId !== this.currentSong.id && this._resolvedStreamUrl) {
+        this._retriedStreamId = this.currentSong.id;
+        this.audio.src = `${this._resolvedStreamUrl}&refresh=1`;
+        this.audio.play().catch(() => {});
+        return;
+      }
       if (this.streamRetryCount === 0) {
         this.streamRetryCount = isCloudWeb ? 2 : 1;
         if (isCloudWeb || String(this.currentSong.id).startsWith('sc_')) {
@@ -1628,6 +1635,7 @@ class AudioPlayer {
       this._streamStallTimer = null;
     }
     this._resolvedStreamUrl = '';
+    this._retriedStreamId = null;
     this._hasDirectAudioUrl = false;
     // Matikan pemutar native lama supaya dua lagu tidak bertumpuk
     if (this._nativeBgActive) {
@@ -1692,7 +1700,7 @@ class AudioPlayer {
             this.tryInvidiousFallback(song);
           }
         }
-      }, 6500);
+      }, isCloudWeb ? 15000 : 6500);
     }
 
     try {
