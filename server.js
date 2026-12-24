@@ -611,6 +611,17 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
   return cached;
 }
 
+// Batas waktu hanya sampai header diterima; isi audio boleh mengalir selama apa pun
+async function fetchWithHeaderTimeout(url, options, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('upstream header timeout')), ms);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 app.get('/api/stream', async (req, res) => {
   const videoId = req.query.id;
   const quality = req.query.quality === 'lossless' ? 'lossless' : 'standard';
@@ -668,10 +679,9 @@ app.get('/api/stream', async (req, res) => {
       fetchHeaders['Range'] = rangeHeader;
     }
 
-    let streamResponse = await fetch(cached.url, {
+    let streamResponse = await fetchWithHeaderTimeout(cached.url, {
       headers: fetchHeaders,
-      signal: AbortSignal.timeout(4000),
-    });
+    }, 4000);
 
     // If cached URL expired or blocked (e.g. 403 from Vercel IP), fall back to SoundCloud
     if (!streamResponse.ok && streamResponse.status !== 206) {
@@ -682,10 +692,9 @@ app.get('/api/stream', async (req, res) => {
           return await streamHlsToResponse(videoId, scFallback.url, scFallback.mimeType, req, res, false);
         }
         cached = scFallback;
-        streamResponse = await fetch(cached.url, {
+        streamResponse = await fetchWithHeaderTimeout(cached.url, {
           headers: fetchHeaders,
-          signal: AbortSignal.timeout(4000),
-        });
+        }, 4000);
       }
     }
 
