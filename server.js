@@ -13,7 +13,9 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const ytdlClient = new Ytdl();
+const ytdlClient = new Ytdl(
+  process.env.YT_COOKIE ? { cookie: process.env.YT_COOKIE } : undefined
+);
 
 // In-memory bounded caches for maximum speed and 0 lag
 const streamUrlCache = new Map(); // id -> { url, mimeType, contentLength, expiresAt }
@@ -2030,61 +2032,6 @@ function formatViews(num) {
 
 app.get('/healthz', (req, res) => {
   res.json({ ok: true });
-});
-
-app.get('/api/stream-diag', async (req, res) => {
-  const id = String(req.query.id || 'EkrEEEJzTs0');
-  const out = {};
-  for (const clientName of ['visionos', 'web_embedded', 'tv', 'mweb', 'web_music']) {
-    const t0 = Date.now();
-    try {
-      const c = new Ytdl({ clients: [clientName] });
-      const info = await Promise.race([
-        c.getInfo(id),
-        new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 5000))
-      ]);
-      const fmt = info.formats.find(f => f.itag === 140 && f.url) || info.formats.find(f => f.hasAudio && f.url);
-      let probeStatus = null;
-      if (fmt?.url) {
-        const pr = await fetch(fmt.url, { headers: { Range: 'bytes=0-255' }, signal: AbortSignal.timeout(2500) }).catch(e => ({ status: e.message }));
-        probeStatus = pr.status;
-      }
-      out[clientName] = { ms: Date.now() - t0, formats: info.formats.length, hasAudio: Boolean(fmt?.url), probeStatus };
-    } catch (e) {
-      out[clientName] = { ms: Date.now() - t0, error: e.message };
-    }
-  }
-  try {
-    const t0 = Date.now();
-    const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)'
-      },
-      body: JSON.stringify({
-        videoId: id,
-        context: {
-          client: { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82' }
-        }
-      }),
-      signal: AbortSignal.timeout(5000)
-    });
-    const d = await r.json();
-    const fmts = (d?.streamingData?.adaptiveFormats || []).filter(f => f.mimeType?.startsWith('audio/') && f.url);
-    let probeStatus = null;
-    if (fmts[0]?.url) {
-      const pr = await fetch(fmts[0].url, {
-        headers: { Range: 'bytes=0-255', 'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)' },
-        signal: AbortSignal.timeout(2500)
-      }).catch(e => ({ status: e.message }));
-      probeStatus = pr.status;
-    }
-    out.ios = { ms: Date.now() - t0, status: d?.playabilityStatus?.status, reason: d?.playabilityStatus?.reason, audioFmts: fmts.length, probeStatus };
-  } catch (e) {
-    out.ios = { error: e.message };
-  }
-  res.json(out);
 });
 
 // Global error handler (prevent stack trace leaks)
