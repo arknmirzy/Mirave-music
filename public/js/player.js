@@ -1628,6 +1628,7 @@ class AudioPlayer {
       this._streamStallTimer = null;
     }
     this._resolvedStreamUrl = '';
+    this._scTriedId = null;
     this._hasDirectAudioUrl = false;
     // Matikan pemutar native lama supaya dua lagu tidak bertumpuk
     if (this._nativeBgActive) {
@@ -3058,8 +3059,54 @@ class AudioPlayer {
     } catch {}
   }
 
+  // Di web (Vercel) sebagian lagu YouTube tidak bisa diambil server: putar versi SoundCloud-nya
+  // supaya visualizer, bass, dan EQ tetap jalan. Hanya kalau judulnya benar-benar cocok.
+  async trySoundCloudSwitch(song) {
+    if (['localhost', '127.0.0.1'].includes(window.location.hostname)) return false;
+    if (this._playingOffline || String(song.id).startsWith('sc_') || this._scTriedId === song.id) return false;
+    this._scTriedId = song.id;
+
+    const words = (t) => String(t || '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').match(/[\p{L}\p{N}]+/gu) || [];
+    const variants = (t) => (String(t || '').toLowerCase().match(/slowed|sped\s*up|speed\s*up|nightcore|reverb|remix|cover|instrumental|karaoke|8d|bass\s*boost/g) || [])
+      .map((v) => v.replace(/\s+/g, '')).sort().join();
+
+    const title = words(song.title);
+    if (!title.length) return false;
+    // Judul "Artis - Lagu" sudah memuat artisnya; selain itu nama artis juga harus cocok
+    const wanted = /\s[-–—]\s/.test(song.title) ? title : title.concat(words(song.artist));
+
+    try {
+      const apiBase = window.API_BASE || '';
+      const q = encodeURIComponent(wanted.join(' '));
+      const res = await fetch(`${apiBase}/api/search?engine=soundcloud&q=${q}`, { signal: AbortSignal.timeout(8000) });
+      const { songs = [] } = await res.json();
+      const matches = songs.filter((hit) => {
+        const have = new Set(words(`${hit.title} ${hit.artist}`));
+        return String(hit.id).startsWith('sc_') && wanted.every((w) => have.has(w));
+      });
+      const want = variants(song.title);
+      const match = matches.find((hit) => variants(hit.title) === want)
+        || (want ? matches[0] : null);
+      if (!match || this.currentSong?.id !== song.id) return false;
+
+      const meta = `&title=${encodeURIComponent(match.title || '')}&artist=${encodeURIComponent(match.artist || '')}`;
+      this._resolvedStreamUrl = `${apiBase}/api/stream?id=${encodeURIComponent(match.id)}${meta}`;
+      this.streamRetryCount = 0; // kalau SoundCloud juga gagal, baru pindah ke pemutar YouTube
+      this.audio.src = this._resolvedStreamUrl;
+      if (this.scEngineLabel) this.scEngineLabel.textContent = 'SoundCloud';
+      window.ui?.showToast?.('Diputar dari SoundCloud');
+      await this.audio.play().catch(() => {});
+      return true;
+    } catch (err) {
+      console.warn('SoundCloud switch failed:', err);
+      return false;
+    }
+  }
+
   async startYtFallback(song) {
     if (!song || this.currentSong?.id !== song.id) return;
+    if (await this.trySoundCloudSwitch(song)) return;
+    if (this.currentSong?.id !== song.id) return;
     try {
       let videoId = String(song.id);
       if (videoId.startsWith('sc_')) {
