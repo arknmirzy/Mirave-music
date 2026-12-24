@@ -1333,11 +1333,12 @@ class AudioPlayer {
       this.isPlaying = false;
       this.updatePlayPauseUI(false);
 
-      // Try CORS-enabled Piped/Invidious <audio> first so EQ, Speed/Pitch & real beat visualizer work on mobile;
-      // fall back to YouTube IFrame only if all direct audio streams fail.
+      // Try CORS-enabled Piped/Invidious <audio> first when running locally;
+      // on cloud hosts (e.g. Vercel) skip dead public Piped/Invidious and go straight to YouTube IFrame fallback.
+      const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
       if (this.streamRetryCount === 0) {
-        this.streamRetryCount = 1;
-        if (String(this.currentSong.id).startsWith('sc_')) {
+        this.streamRetryCount = isCloudWeb ? 2 : 1;
+        if (isCloudWeb || String(this.currentSong.id).startsWith('sc_')) {
           this.startYtFallback(this.currentSong);
         } else {
           this.tryInvidiousFallback(this.currentSong);
@@ -1682,10 +1683,15 @@ class AudioPlayer {
     }
 
     if (!this._playingOffline && !String(song.id).startsWith('sc_')) {
+      const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
       this._streamStallTimer = setTimeout(() => {
         if (this.currentSong?.id === song.id && !this._useYtFallback && !this._nativeBgActive && this.audio.readyState < 2 && this.streamRetryCount === 0) {
-          this.streamRetryCount = 1;
-          this.tryInvidiousFallback(song);
+          this.streamRetryCount = isCloudWeb ? 2 : 1;
+          if (isCloudWeb) {
+            this.startYtFallback(song);
+          } else {
+            this.tryInvidiousFallback(song);
+          }
         }
       }, 6500);
     }
@@ -1714,9 +1720,13 @@ class AudioPlayer {
 
     if (this._useYtFallback && this._ytPlayer?.getPlayerState) {
       const state = this._ytPlayer.getPlayerState();
-      if (state === 1) {
+      if (state === 1 || (this.isPlaying && state === 3)) {
         this._userPaused = true;
         this._ytPlayer.pauseVideo();
+        this.isPlaying = false;
+        document.body.classList.remove('music-playing');
+        this.updatePlayPauseUI(false);
+        this.stopLyricsSync();
       } else {
         this._userPaused = false;
         this._ytPlayer.playVideo();
@@ -3071,7 +3081,7 @@ class AudioPlayer {
       if (!host) {
         host = document.createElement('div');
         host.id = 'yt-fallback-host';
-        host.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.001;pointer-events:none;bottom:0;right:0;z-index:-1;';
+        host.style.cssText = 'position:fixed;width:200px;height:200px;opacity:0.001;pointer-events:none;bottom:0;right:0;z-index:-1;';
         document.body.appendChild(host);
       }
 
@@ -3127,12 +3137,24 @@ class AudioPlayer {
       };
 
       this._ytStateHandler = handleState;
-      if (this._ytPlayer?.loadVideoById) {
+      const existingIframe = this._ytPlayer?.getIframe?.();
+      if (this._ytPlayer?.loadVideoById && existingIframe?.src) {
         this._ytPlayer.loadVideoById(videoId);
       } else {
+        if (this._ytPlayer?.destroy) {
+          try { this._ytPlayer.destroy(); } catch {}
+          this._ytPlayer = null;
+        }
+        let hostEl = document.getElementById('yt-fallback-host');
+        if (!hostEl) {
+          hostEl = document.createElement('div');
+          hostEl.id = 'yt-fallback-host';
+          hostEl.style.cssText = 'position:fixed;width:200px;height:200px;opacity:0.001;pointer-events:none;bottom:0;right:0;z-index:-1;';
+          document.body.appendChild(hostEl);
+        }
         this._ytPlayer = new window.YT.Player('yt-fallback-host', {
-          height: '2',
-          width: '2',
+          height: '200',
+          width: '200',
           videoId,
           playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
           events: {

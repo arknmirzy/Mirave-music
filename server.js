@@ -496,7 +496,7 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
       .map(x => x.hit);
 
     if (!scoredHits.length) return null;
-    for (const hit of scoredHits.slice(0, 4)) {
+    for (const hit of scoredHits.slice(0, 5)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (!resolved) continue;
       if (resolved.isHls) {
@@ -505,12 +505,16 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
       }
       return resolved;
     }
-    const lastResort = await resolveSoundCloudStreamInfo(scoredHits[0].id, false, true);
-    if (lastResort?.isHls) {
-      const entry = await fetchHlsBuffer(videoId, lastResort.url, lastResort.mimeType);
-      if (!entry) return null;
+    for (const hit of scoredHits.slice(0, 3)) {
+      const fallback = await resolveSoundCloudStreamInfo(hit.id, false, true);
+      if (!fallback) continue;
+      if (fallback.isHls) {
+        const entry = await fetchHlsBuffer(videoId, fallback.url, fallback.mimeType);
+        if (!entry) continue;
+      }
+      return fallback;
     }
-    return lastResort;
+    return null;
   } catch {
     return null;
   }
