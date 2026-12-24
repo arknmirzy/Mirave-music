@@ -2054,6 +2054,36 @@ app.get('/api/stream-diag', async (req, res) => {
       out[clientName] = { ms: Date.now() - t0, error: e.message };
     }
   }
+  try {
+    const t0 = Date.now();
+    const r = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)'
+      },
+      body: JSON.stringify({
+        videoId: id,
+        context: {
+          client: { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82' }
+        }
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+    const d = await r.json();
+    const fmts = (d?.streamingData?.adaptiveFormats || []).filter(f => f.mimeType?.startsWith('audio/') && f.url);
+    let probeStatus = null;
+    if (fmts[0]?.url) {
+      const pr = await fetch(fmts[0].url, {
+        headers: { Range: 'bytes=0-255', 'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)' },
+        signal: AbortSignal.timeout(2500)
+      }).catch(e => ({ status: e.message }));
+      probeStatus = pr.status;
+    }
+    out.ios = { ms: Date.now() - t0, status: d?.playabilityStatus?.status, reason: d?.playabilityStatus?.reason, audioFmts: fmts.length, probeStatus };
+  } catch (e) {
+    out.ios = { error: e.message };
+  }
   res.json(out);
 });
 
