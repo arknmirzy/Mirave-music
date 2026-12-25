@@ -478,14 +478,16 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const normalHits = scHits.filter(h => !h.durationSec || h.durationSec <= 900);
     const basePool = normalHits.length ? normalHits : scHits;
     const reqLower = `${rawTitle} ${rawArtist}`.toLowerCase();
-    const wantVariant = /\b(remix|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|live|instrumental|karaoke|8d)\b/i.test(reqLower);
+    const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic)\b/i;
+    const wantVariant = variantRe.test(reqLower);
     const titleTokens = cleanTitle.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+    const artistTokens = cleanArtist.toLowerCase().split(/\s+/).filter(w => w.length >= 2);
 
     const scoredHits = basePool
       .map(hit => {
         const ht = `${hit.title || ''} ${hit.artist || ''}`.toLowerCase();
         const titleOnly = (hit.title || '').toLowerCase();
-        const isVariant = /\b(remix|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d)\b/i.test(ht);
+        const isVariant = variantRe.test(ht);
         let score = 0;
         let titleMatches = 0;
         for (const tok of titleTokens) {
@@ -497,11 +499,14 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
             score += 1;
           }
         }
-        if (cleanArtist && ht.includes(cleanArtist.toLowerCase().split(/\s+/)[0])) score += 2;
-        if (!wantVariant && isVariant) score -= 6;
-        return { hit, score, titleMatches };
+        const artistMatch = artistTokens.length > 0 && artistTokens.some(at => ht.includes(at));
+        if (artistMatch) score += 3;
+        return { hit, score, titleMatches, isVariant, artistMatch };
       })
       .filter(x => {
+        // Never substitute a remix/cover/slowed/DJ edit when the original track was requested
+        if (!wantVariant && x.isVariant) return false;
+        if (artistTokens.length > 0 && !x.artistMatch && x.titleMatches < titleTokens.length) return false;
         if (titleTokens.length === 0) return x.score > 0;
         const minRequired = titleTokens.length === 1 ? 1 : Math.max(2, Math.ceil(titleTokens.length * 0.65));
         return x.titleMatches >= Math.min(titleTokens.length, minRequired) && x.score >= 3;
@@ -553,21 +558,19 @@ async function resolveViaYtdl(videoId, quality = 'standard', timeoutMs = 6000) {
       format = info.formats.find(f => f.hasAudio && f.url);
     }
     if (format && format.url) {
-      if (process.env.VERCEL === '1') {
-        try {
-          const probe = await fetch(format.url, {
-            headers: {
-              'Range': 'bytes=0-511',
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
-            },
-            signal: AbortSignal.timeout(1800)
-          });
-          if (!probe.ok && probe.status !== 206) {
-            return null;
-          }
-        } catch {
+      try {
+        const probe = await fetch(format.url, {
+          headers: {
+            'Range': 'bytes=0-255',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+          },
+          signal: AbortSignal.timeout(2000)
+        });
+        if (!probe.ok && probe.status !== 206) {
           return null;
         }
+      } catch {
+        return null;
       }
       return {
         url: format.url,
@@ -611,8 +614,10 @@ async function resolveSoundCloudPlayable(scId, forceRefresh, quality, hint) {
   if (!videoId) {
     const title = normStr(hint.title || '');
     if (!title) return null;
+    const varRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d|live|acoustic)\b/i;
+    const wantVar = varRe.test(hint.title || '');
     const hits = await searchYouTubeMusic(`${hint.title} ${hint.artist || ''}`.trim()).catch(() => []);
-    const match = (hits || []).find((h) => h?.id && !h.id.startsWith('sc_') && wordOverlapRatio(title, normStr(h.title)) >= 0.5);
+    const match = (hits || []).find((h) => h?.id && !h.id.startsWith('sc_') && wordOverlapRatio(title, normStr(h.title)) >= 0.5 && (wantVar || !varRe.test(h.title || '')));
     if (!match) return null;
     videoId = match.id;
     setBoundedCache(scToYouTube, scId, videoId, 500);
@@ -1202,7 +1207,11 @@ async function fetchLiveChartSection(country, count, fallbackQuery) {
           entries.map(async (entry) => {
             const q = `${entry.artistName} ${entry.name}`;
             const hits = await searchYouTubeMusic(q);
-            const clean = hits.find(isCleanSingleTrack) || hits[0];
+            const varRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d)\b/i;
+            const entryIsVar = varRe.test(entry.name || '');
+            const clean = hits.find(h => isCleanSingleTrack(h) && (entryIsVar || !varRe.test(h.title || '')))
+              || hits.find(isCleanSingleTrack)
+              || hits[0];
             if (!clean) return null;
             return {
               ...clean,
