@@ -441,6 +441,7 @@ class LyricsManager {
     this.currentLyrics = [];
     this.activeIndex = -1;
     this.isPlainMode = false;
+    this.lyricsContainer.classList.remove('is-plain');
 
     const fragment = document.createDocumentFragment();
 
@@ -492,6 +493,7 @@ class LyricsManager {
     this.currentLyrics = [];
     this.activeIndex = -1;
     this.isPlainMode = true;
+    this.lyricsContainer.classList.add('is-plain');
 
     const lines = plainText.split('\n');
     const fragment = document.createDocumentFragment();
@@ -647,7 +649,11 @@ class LyricsManager {
     const cRect = scrollEl.getBoundingClientRect();
     const eRect = activeEl.getBoundingClientRect();
     const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
-    const rawTarget = scrollEl.scrollTop + (eRect.top - cRect.top) - (scrollEl.clientHeight / 2) + (eRect.height / 2);
+    // anchorRatio: posisi baris aktif dari atas (null = di tengah)
+    const anchor = this.anchorRatio != null
+      ? scrollEl.clientHeight * this.anchorRatio
+      : (scrollEl.clientHeight - eRect.height) / 2;
+    const rawTarget = scrollEl.scrollTop + (eRect.top - cRect.top) - anchor;
     const targetTop = Math.max(0, Math.min(maxScroll, rawTarget));
 
     const startTop = scrollEl.scrollTop;
