@@ -1369,9 +1369,9 @@ class AudioPlayer {
       this.isPlaying = false;
       this.updatePlayPauseUI(false);
 
-      // Try CORS-enabled Piped/Invidious <audio> first when running locally;
-      // on cloud hosts (e.g. Vercel) skip dead public Piped/Invidious and go straight to YouTube IFrame fallback.
-      const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
+      // Try CORS-enabled Piped/Invidious <audio> first when running on local Node server;
+      // on cloud hosts / APK skip dead public Piped/Invidious and go straight to SoundCloud/YT fallback.
+      const isCloudWeb = Boolean(window.API_BASE) || !['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.port === '';
       if (this.streamRetryCount === 0) {
         this.streamRetryCount = isCloudWeb ? 2 : 1;
         if (isCloudWeb || String(this.currentSong.id).startsWith('sc_')) {
@@ -1719,7 +1719,7 @@ class AudioPlayer {
     }
 
     if (!this._playingOffline && !String(song.id).startsWith('sc_')) {
-      const isCloudWeb = !['localhost', '127.0.0.1'].includes(window.location.hostname);
+      const isCloudWeb = Boolean(window.API_BASE) || !['localhost', '127.0.0.1'].includes(window.location.hostname) || window.location.port === '';
       this._streamStallTimer = setTimeout(() => {
         if (this.currentSong?.id === song.id && !this._useYtFallback && !this._nativeBgActive && this.audio.readyState < 2 && this.audio.currentTime === 0 && this.streamRetryCount === 0) {
           this.streamRetryCount = isCloudWeb ? 2 : 1;
@@ -3134,7 +3134,7 @@ class AudioPlayer {
   // Di web (Vercel) sebagian lagu YouTube tidak bisa diambil server: putar versi SoundCloud-nya
   // supaya visualizer, bass, dan EQ tetap jalan. Hanya kalau judulnya benar-benar cocok.
   async trySoundCloudSwitch(song) {
-    if (['localhost', '127.0.0.1'].includes(window.location.hostname)) return false;
+    if (!window.API_BASE && ['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '') return false;
     if (this._playingOffline || String(song.id).startsWith('sc_') || this._scTriedId === song.id) return false;
     this._scTriedId = song.id;
 
