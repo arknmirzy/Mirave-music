@@ -108,7 +108,7 @@ function rateLimit(maxReqs, windowMs) {
     let bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
       bucket = { count: 0, resetAt: now + windowMs };
-      rateBuckets.set(key, bucket);
+      setBoundedCache(rateBuckets, key, bucket, 5000);
     }
     bucket.count += 1;
     if (bucket.count > maxReqs) {
@@ -844,17 +844,19 @@ app.get('/api/download', async (req, res) => {
     const fetchHeaders = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
     };
-    let streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+    let streamResponse = await fetchWithHeaderTimeout(cached.url, { headers: fetchHeaders }, 8000);
     if (!streamResponse.ok) {
       cached = await resolveAudioStreamInfo(videoId, true, quality);
       if (!cached) return res.status(502).json({ error: 'Audio stream unavailable' });
-      streamResponse = await fetch(cached.url, { headers: fetchHeaders });
+      streamResponse = await fetchWithHeaderTimeout(cached.url, { headers: fetchHeaders }, 8000);
     }
     if (!streamResponse.ok) {
       return res.status(502).json({ error: 'Failed to fetch audio for download' });
     }
     const ext = cached.mimeType.includes('mpeg') ? 'mp3' : (cached.mimeType.includes('webm') ? 'webm' : 'm4a');
     res.setHeader('Content-Type', cached.mimeType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}.${ext}"`);
     if (streamResponse.headers.has('content-length')) {
       res.setHeader('Content-Length', streamResponse.headers.get('content-length'));
@@ -1423,15 +1425,27 @@ async function getYouTubeMusicRadio(videoId) {
 
 app.post('/api/recommendations', async (req, res) => {
   try {
-    const artists = Array.isArray(req.body?.artists) ? req.body.artists.slice(0, 5) : [];
-    const genres = Array.isArray(req.body?.genres) ? req.body.genres.slice(0, 3) : [];
-    const seedTracks = Array.isArray(req.body?.seedTracks) ? req.body.seedTracks.slice(0, 4) : [];
-    const currentSong = req.body?.currentSong || null;
-    const excludeSet = new Set(Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []);
+    const artists = Array.isArray(req.body?.artists)
+      ? req.body.artists.filter(a => typeof a === 'string').slice(0, 5)
+      : [];
+    const genres = Array.isArray(req.body?.genres)
+      ? req.body.genres.filter(g => typeof g === 'string').slice(0, 3)
+      : [];
+    const seedTracks = Array.isArray(req.body?.seedTracks)
+      ? req.body.seedTracks.filter(st => st && typeof st.id === 'string' && TRACK_ID_RE.test(st.id)).slice(0, 4)
+      : [];
+    const rawCur = req.body?.currentSong;
+    const currentSong = (rawCur && typeof rawCur === 'object' && typeof rawCur.id === 'string' && TRACK_ID_RE.test(rawCur.id))
+      ? rawCur
+      : null;
+    const excludeSet = new Set(
+      (Array.isArray(req.body?.excludeIds) ? req.body.excludeIds : []).filter(id => typeof id === 'string')
+    );
     if (currentSong?.id) excludeSet.add(currentSong.id);
 
     const excludedBaseTitles = new Set(
       (Array.isArray(req.body?.excludeTitles) ? req.body.excludeTitles : [])
+        .filter(t => typeof t === 'string')
         .map(normalizeBaseTitle)
         .filter(Boolean)
     );
@@ -1565,16 +1579,26 @@ app.post('/api/recommendations', async (req, res) => {
 // 3c. IMPORT PLAYLIST FROM SPOTIFY & YOUTUBE
 // ----------------------------------------------------
 app.post('/api/import-playlist', async (req, res) => {
-  const rawUrl = (req.body?.url || '').trim();
-  if (!rawUrl) {
+  const rawUrl = (typeof req.body?.url === 'string' ? req.body.url : '').trim();
+  if (!rawUrl || rawUrl.length > 512) {
     return res.status(400).json({ error: 'Masukkan link playlist Spotify atau YouTube.' });
   }
 
+  let parsedImportUrl;
+  try {
+    parsedImportUrl = new URL(rawUrl);
+  } catch {
+    return res.status(400).json({ error: 'Format URL playlist tidak valid.' });
+  }
+  const importHost = parsedImportUrl.hostname.toLowerCase();
+  const isYtHost = importHost === 'youtube.com' || importHost === 'www.youtube.com' || importHost === 'music.youtube.com' || importHost === 'm.youtube.com' || importHost === 'youtu.be';
+  const isSpotifyHost = importHost === 'open.spotify.com';
+
   try {
     // 1. YouTube / YouTube Music Playlist
-    const ytListMatch = rawUrl.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-    if (ytListMatch && (/youtube\.com|youtu\.be/i.test(rawUrl))) {
-      const listId = ytListMatch[1];
+    const ytListMatch = parsedImportUrl.searchParams.get('list');
+    if (isYtHost && ytListMatch && /^[a-zA-Z0-9_-]{8,128}$/.test(ytListMatch)) {
+      const listId = ytListMatch;
 
       // Fetch playlist via YouTube Data-less scrape (yt-search handles up to ~200)
       const pl = await ytSearch({ listId });
@@ -1599,7 +1623,9 @@ app.post('/api/import-playlist', async (req, res) => {
     }
 
     // 2. Spotify Playlist or Album (via public embed metadata)
-    const spMatch = rawUrl.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album)\/([a-zA-Z0-9]+)/i);
+    const spMatch = isSpotifyHost
+      ? parsedImportUrl.pathname.match(/^\/(?:intl-[a-z-]+\/)?(playlist|album)\/([a-zA-Z0-9]{10,64})/i)
+      : null;
     if (spMatch) {
       const spType = spMatch[1].toLowerCase();
       const spId = spMatch[2];

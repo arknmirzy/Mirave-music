@@ -98,6 +98,10 @@ public class MainActivity extends BridgeActivity {
             WebView wv = getBridge().getWebView();
             WebSettings settings = wv.getSettings();
             settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setAllowFileAccess(false);
+            settings.setAllowContentAccess(false);
+            settings.setAllowFileAccessFromFileURLs(false);
+            settings.setAllowUniversalAccessFromFileURLs(false);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
             }
@@ -111,14 +115,16 @@ public class MainActivity extends BridgeActivity {
                 if (cmd == null || getBridge() == null || getBridge().getWebView() == null) return;
                 if (MediaPlaybackService.CMD_SEEK_TO.equals(cmd)) {
                     long seekMs = intent.getLongExtra("seekMs", -1L);
-                    if (seekMs >= 0) {
+                    if (seekMs >= 0 && seekMs <= 86_400_000L) {
                         double seekSec = seekMs / 1000.0;
-                        getBridge().getWebView().post(() ->
-                            getBridge().getWebView().evaluateJavascript(
-                                "(function(){ if(window.player && window.player.seek) window.player.seek(" + seekSec + "); })()",
-                                null
-                            )
-                        );
+                        if (Double.isFinite(seekSec)) {
+                            getBridge().getWebView().post(() ->
+                                getBridge().getWebView().evaluateJavascript(
+                                    "(function(){ if(window.player && window.player.seek) window.player.seek(" + seekSec + "); })()",
+                                    null
+                                )
+                            );
+                        }
                     }
                     return;
                 }

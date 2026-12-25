@@ -151,7 +151,7 @@ public class MediaPlaybackService extends Service {
 
     private void startNativeMediaPlayer(String streamUrl, int seekMs) {
         releaseNativePlayer(false);
-        if (streamUrl == null || !streamUrl.startsWith("http")) {
+        if (streamUrl == null || !streamUrl.startsWith("https://")) {
             dispatchToWeb(EVT_NATIVE_ERROR);
             return;
         }
@@ -411,7 +411,7 @@ public class MediaPlaybackService extends Service {
     }
 
     private void loadArtworkAsync(final String urlStr) {
-        if (urlStr == null || !urlStr.startsWith("http")) return;
+        if (urlStr == null || !urlStr.startsWith("https://")) return;
         executor.execute(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
