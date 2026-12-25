@@ -565,19 +565,21 @@ async function resolveViaYtdl(videoId, quality = 'standard', timeoutMs = 6000) {
       format = info.formats.find(f => f.hasAudio && f.url);
     }
     if (format && format.url) {
-      try {
-        const probe = await fetch(format.url, {
-          headers: {
-            'Range': 'bytes=0-255',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
-          },
-          signal: AbortSignal.timeout(2000)
-        });
-        if (!probe.ok && probe.status !== 206) {
+      if (process.env.VERCEL === '1') {
+        try {
+          const probe = await fetch(format.url, {
+            headers: {
+              'Range': 'bytes=0-255',
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+            },
+            signal: AbortSignal.timeout(2000)
+          });
+          if (!probe.ok && probe.status !== 206) {
+            return null;
+          }
+        } catch {
           return null;
         }
-      } catch {
-        return null;
       }
       return {
         url: format.url,
@@ -1062,23 +1064,15 @@ async function searchYouTubeMusic(query, userQuery = '') {
       }
     }
 
-    const qNorm = normStr(userQuery || query || '');
-    const qTokens = qNorm.split(' ').filter(w => w.length >= 2);
     const editRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|but\s+the\s+intro|intro\s+is|fan\s*edit|aura\s*farming)\b/i;
     const wantEdit = editRe.test(userQuery || query || '');
 
-    if (songs.length > 1 && qTokens.length > 0) {
-      songs.sort((a, b) => {
-        const rank = (s) => {
-          let sc = s._isSongType ? 40 : 0;
-          const full = normStr(`${s.title} ${s.artist}`);
-          const matched = qTokens.filter(t => full.includes(t)).length;
-          sc += Math.round((matched / qTokens.length) * 35);
-          if (!wantEdit && editRe.test(s.title || '')) sc -= 60;
-          return sc;
-        };
-        return rank(b) - rank(a);
-      });
+    if (!wantEdit && songs.length > 1) {
+      // Keep YouTube Music's exact relevance order; only move obvious fan-edits/remixes below clean tracks
+      const cleanList = songs.filter(s => !editRe.test(s.title || ''));
+      const editList = songs.filter(s => editRe.test(s.title || ''));
+      const ordered = [...cleanList, ...editList];
+      return ordered.map(({ _isSongType, ...rest }) => rest);
     }
 
     return songs.map(({ _isSongType, ...rest }) => rest);
