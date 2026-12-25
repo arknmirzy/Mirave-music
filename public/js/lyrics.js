@@ -350,7 +350,7 @@ class LyricsManager {
     document.getElementById('btn-retry-lyrics')?.addEventListener('click', () => {
       const cur = window.player?.currentSong;
       if (cur) {
-        this.cache.delete(cur.id);
+        this.currentSongId = null;
         this.loadLyrics(cur);
       }
     });
@@ -542,10 +542,7 @@ class LyricsManager {
         this.tempoScale = ratio;
         return;
       }
-      if (!isSpedUp && !isSlowed && ratio >= 0.60 && ratio <= 1.55 && (ratio < 0.86 || ratio > 1.16)) {
-        this.tempoScale = ratio;
-        return;
-      }
+      // Lagu biasa tidak diregangkan: intro/outro video musik yang panjang bukan beda tempo
     }
     // Fallback when LRCLIB duration is absent: estimate from last lyric timestamp or title keywords
     const lastLineTime = this.currentLyrics?.[this.currentLyrics.length - 1]?.time || 0;

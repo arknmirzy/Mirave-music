@@ -6,6 +6,8 @@
  */
 (function initApiBase() {
   const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
+  // Penanda untuk gaya khusus aplikasi Android
+  if (isCapacitor) document.documentElement.classList.add('is-apk');
   const saved = (localStorage.getItem('mirave_api_base') || '').trim().replace(/\/+$/, '');
   const defaultCloudUrl = 'https://mirave-music.vercel.app';
   if (saved) {

@@ -1711,8 +1711,9 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
       else {
         if (strictDuration) continue;
         score -= 65;
-        if (diff > 25) allowSynced = false;
       }
+      // Lagu biasa: beda lebih dari 7 detik berarti waktunya pasti meleset (versi sped up/slowed diskalakan di aplikasi)
+      if (diff > 7 && !/\b(sped\s*up|speed\s*up|nightcore|slowed)\b/i.test(targetTrack)) allowSynced = false;
     }
 
     // Strongly prefer synced lyrics over plain-only lyrics (only when duration is compatible)
@@ -1795,7 +1796,7 @@ app.get('/api/lyrics', async (req, res) => {
         // If duration is known and differs by > 4s on a non-duration URL, save as fallback and let /api/search find a closer match;
         // if > 25s off, don't fall back to mismatched synced timestamps.
         if (durNum > 0 && data.duration > 0 && Math.abs(data.duration - durNum) > 4) {
-          const allowSyncedFallback = Math.abs(data.duration - durNum) <= 25;
+          const allowSyncedFallback = Math.abs(data.duration - durNum) <= 7;
           plainFallback = plainFallback || { syncedLyrics: allowSyncedFallback ? data.syncedLyrics : null, plainLyrics: data.plainLyrics || null, lrcDuration: data.duration };
           continue;
         }
