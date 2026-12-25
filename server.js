@@ -458,14 +458,19 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     }
 
     const cleanArtist = cleanMusicQuery(rawArtist).replace(/\b(vevo|official)\b/gi, '').trim();
-    const cleanTitle = cleanMusicQuery(rawTitle);
-    const coreTitle = cleanTitle.replace(/\s*[-–—]\s*.*$/, '').trim();
+    let cleanTitle = cleanMusicQuery(rawTitle);
+    // If rawTitle is "Artist - Track", strip the artist prefix instead of stripping the track name!
+    const dashParts = cleanTitle.split(/\s+[-–—]\s+/);
+    if (dashParts.length >= 2 && cleanArtist && normStr(dashParts[0]).includes(normStr(cleanArtist).split(' ')[0])) {
+      cleanTitle = dashParts.slice(1).join(' ').trim();
+    }
+    const coreTitle = cleanTitle.replace(/\s*[-–—]\s*.*$/, '').trim() || cleanTitle;
 
     const candidates = [
       `${cleanArtist} ${cleanTitle}`.trim(),
       `${cleanArtist} ${coreTitle}`.trim(),
-      coreTitle,
       cleanTitle,
+      coreTitle,
     ].filter((q, idx, arr) => q.length >= 2 && arr.indexOf(q) === idx);
 
     let scHits = [];
@@ -481,8 +486,11 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const targetDur = Number(hint.durationSec) || 0;
     const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic)\b/i;
     const wantVariant = variantRe.test(reqLower);
-    const titleTokens = cleanTitle.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
     const artistTokens = cleanArtist.toLowerCase().split(/\s+/).filter(w => w.length >= 2);
+    const artistSet = new Set(artistTokens);
+    const rawTitleTokens = cleanTitle.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
+    const nonArtistTitleTokens = rawTitleTokens.filter(w => !artistSet.has(w));
+    const titleTokens = nonArtistTitleTokens.length ? nonArtistTitleTokens : rawTitleTokens;
 
     const scoredHits = basePool
       .map(hit => {
@@ -515,8 +523,8 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
         if (!x.durOk) return false;
         if (artistTokens.length > 0 && !x.artistMatch && x.titleMatches < titleTokens.length) return false;
         if (titleTokens.length === 0) return x.score > 0;
-        const minRequired = titleTokens.length === 1 ? 1 : Math.max(2, Math.ceil(titleTokens.length * 0.65));
-        return x.titleMatches >= Math.min(titleTokens.length, minRequired) && x.score >= 3;
+        const minRequired = titleTokens.length <= 2 ? titleTokens.length : Math.max(2, Math.ceil(titleTokens.length * 0.65));
+        return x.titleMatches >= minRequired && x.score >= 3;
       })
       .sort((a, b) => b.score - a.score)
       .map(x => x.hit);
@@ -1066,13 +1074,27 @@ async function searchYouTubeMusic(query, userQuery = '') {
 
     const editRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|but\s+the\s+intro|intro\s+is|fan\s*edit|aura\s*farming)\b/i;
     const wantEdit = editRe.test(userQuery || query || '');
+    const qWords = normStr(userQuery || query || '').split(' ').filter(w => w.length >= 2);
+    const qCompact = qWords.join('');
 
-    if (!wantEdit && songs.length > 1) {
-      // Keep YouTube Music's exact relevance order; only move obvious fan-edits/remixes below clean tracks
-      const cleanList = songs.filter(s => !editRe.test(s.title || ''));
-      const editList = songs.filter(s => editRe.test(s.title || ''));
-      const ordered = [...cleanList, ...editList];
-      return ordered.map(({ _isSongType, ...rest }) => rest);
+    if (songs.length > 1) {
+      // Keep YT Music order, but prioritize tracks whose title matches the searched song name (e.g. "Ultraviolence" over album track "Florida Kilos") and demote edits/remixes
+      const tierOf = (s) => {
+        if (!wantEdit && editRe.test(s.title || '')) return 2;
+        const tNorm = normStr(s.title || '');
+        const tCompact = tNorm.replace(/\s+/g, '');
+        const titleHit = qWords.some(w => tNorm.includes(w) && !normStr(s.artist || '').includes(w))
+          || (tCompact.length >= 5 && qCompact.includes(tCompact));
+        return titleHit ? 0 : 1;
+      };
+      const t0 = [], t1 = [], t2 = [];
+      for (const s of songs) {
+        const tier = tierOf(s);
+        if (tier === 0) t0.push(s);
+        else if (tier === 1) t1.push(s);
+        else t2.push(s);
+      }
+      return [...t0, ...t1, ...t2].map(({ _isSongType, ...rest }) => rest);
     }
 
     return songs.map(({ _isSongType, ...rest }) => rest);
