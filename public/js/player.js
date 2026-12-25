@@ -1342,6 +1342,26 @@ class AudioPlayer {
     });
 
     this.audio.addEventListener('ended', () => {
+      const dur = (this.audio.duration && isFinite(this.audio.duration)) ? this.audio.duration : 0;
+      const cur = this.audio.currentTime || 0;
+      // Guard against premature EOF when upstream stream drops mid-song (e.g. at 0:40 or 1:30 of a 2:00 track)
+      if (!this._playingOffline && !this._useYtFallback && this.currentSong && dur > 25 && cur > 2 && cur < dur - 8 && !this._prematureEndRetried) {
+        this._prematureEndRetried = true;
+        const resumeAt = cur;
+        const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
+        const song = this.currentSong;
+        const qParam = this.fxState.lossless ? '&quality=lossless' : '';
+        const meta = `&title=${encodeURIComponent(song.title || '')}&artist=${encodeURIComponent(song.artist || '')}${song.durationSec ? `&dur=${Math.round(song.durationSec)}` : ''}`;
+        this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(song.id)}${qParam}&refresh=1${meta}`;
+        this.audio.addEventListener('loadedmetadata', () => {
+          if (this.currentSong?.id === song.id) {
+            try { this.audio.currentTime = resumeAt; } catch {}
+            this.audio.play().catch(() => {});
+          }
+        }, { once: true });
+        return;
+      }
+      this._prematureEndRetried = false;
       this.stopAmbientVisualizer();
       this.stopLyricsSync();
       this.onTrackEnded();
@@ -1695,6 +1715,7 @@ class AudioPlayer {
     }
     this._loadingSongId = song.id;
     this._userPaused = false;
+    this._prematureEndRetried = false;
     this.updateQualityBadge(song);
     this.saveSessionState(0);
 

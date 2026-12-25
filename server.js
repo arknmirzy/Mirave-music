@@ -735,13 +735,26 @@ app.get('/api/stream', async (req, res) => {
       }
     }
 
-    // Stream proxy with Range support for seeking (kept proxied so WebAudio EQ/visualizer never mutes cross-origin redirects)
+    // Stream proxy with chunked Range support (prevents GoogleVideo/CDN premature mid-song disconnects)
     const rangeHeader = req.headers.range;
     const fetchHeaders = {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
     };
+    const CHUNK_SIZE = 1024 * 1024; // 1 MB per range chunk
     if (rangeHeader) {
-      fetchHeaders['Range'] = rangeHeader;
+      const rm = rangeHeader.match(/bytes=(\d+)-(\d*)/);
+      if (rm && !rm[2]) {
+        const start = parseInt(rm[1], 10);
+        const knownTotal = Number(cached.contentLength) || 0;
+        const end = knownTotal > 0 ? Math.min(start + CHUNK_SIZE - 1, knownTotal - 1) : (start + CHUNK_SIZE - 1);
+        if (end >= start) {
+          fetchHeaders['Range'] = `bytes=${start}-${end}`;
+        } else {
+          fetchHeaders['Range'] = rangeHeader;
+        }
+      } else {
+        fetchHeaders['Range'] = rangeHeader;
+      }
     }
 
     let streamResponse = await fetchWithHeaderTimeout(cached.url, {
