@@ -340,17 +340,15 @@ class LyricsManager {
 
   renderNoLyrics(id, en) {
     const msg = window.i18n?.tr ? window.i18n.tr(id, en) : id;
-    const badge = window.i18n?.tr ? window.i18n.tr('INSTRUMENTAL', 'INSTRUMENTAL') : 'INSTRUMENTAL';
     const title = window.i18n?.tr ? window.i18n.tr('Nikmati Alunan Musiknya', 'Let the Music Speak') : 'Nikmati Alunan Musiknya';
     const retryLabel = window.i18n?.tr ? window.i18n.tr('Coba Muat Ulang Lirik', 'Retry Lyrics') : 'Coba Muat Ulang Lirik';
     this.lyricsContainer.innerHTML = `
       <div class="lyrics-editorial-empty" role="status">
         <div class="lyrics-duo-stage" aria-hidden="true">
           <div class="lyrics-duo-glow"></div>
-          <img src="icons/no-lyrics-duo.webp" alt="" class="lyrics-duo-gif" decoding="async">
+          <img src="icons/no-lyrics-duo.webp?v=2" alt="" class="lyrics-duo-gif" decoding="async">
         </div>
         <div class="lyrics-empty-copy">
-          <span class="lyrics-editorial-badge"><i class="badge-pulse"></i>${badge}</span>
           <h4>${title}</h4>
           <p>${msg}</p>
           <button type="button" class="lyrics-retry-pill" id="btn-retry-lyrics">${retryLabel}</button>
