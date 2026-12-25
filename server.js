@@ -475,9 +475,10 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     }
     if (!scHits.length) return null;
 
-    const normalHits = scHits.filter(h => !h.durationSec || h.durationSec <= 900);
+    const normalHits = scHits.filter(h => !h.durationSec || (h.durationSec > 45 && h.durationSec <= 900));
     const basePool = normalHits.length ? normalHits : scHits;
     const reqLower = `${rawTitle} ${rawArtist}`.toLowerCase();
+    const targetDur = Number(hint.durationSec) || 0;
     const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic)\b/i;
     const wantVariant = variantRe.test(reqLower);
     const titleTokens = cleanTitle.toLowerCase().split(/\s+/).filter(w => w.length >= 3);
@@ -501,11 +502,17 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
         }
         const artistMatch = artistTokens.length > 0 && artistTokens.some(at => ht.includes(at));
         if (artistMatch) score += 3;
-        return { hit, score, titleMatches, isVariant, artistMatch };
+        if (targetDur > 45 && hit.durationSec > 0) {
+          const dDiff = Math.abs(hit.durationSec - targetDur);
+          if (dDiff <= 6) score += 4;
+          else if (dDiff > 20) score -= 8;
+        }
+        return { hit, score, titleMatches, isVariant, artistMatch, durOk: !(targetDur > 45 && hit.durationSec > 0 && Math.abs(hit.durationSec - targetDur) > 25) };
       })
       .filter(x => {
-        // Never substitute a remix/cover/slowed/DJ edit when the original track was requested
+        // Never substitute a remix/cover/slowed/DJ edit or wildly mismatched duration when original was requested
         if (!wantVariant && x.isVariant) return false;
+        if (!x.durOk) return false;
         if (artistTokens.length > 0 && !x.artistMatch && x.titleMatches < titleTokens.length) return false;
         if (titleTokens.length === 0) return x.score > 0;
         const minRequired = titleTokens.length === 1 ? 1 : Math.max(2, Math.ceil(titleTokens.length * 0.65));
@@ -675,6 +682,7 @@ app.get('/api/stream', async (req, res) => {
   const hint = {
     title: typeof req.query.title === 'string' ? req.query.title.slice(0, 120) : '',
     artist: typeof req.query.artist === 'string' ? req.query.artist.slice(0, 120) : '',
+    durationSec: Number(req.query.dur) || 0,
   };
   if (!videoId || typeof videoId !== 'string' || !TRACK_ID_RE.test(videoId)) {
     return res.status(400).json({ error: 'Missing or invalid video ID' });
