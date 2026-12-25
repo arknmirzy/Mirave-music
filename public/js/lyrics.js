@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Balanced +40ms alignment so highlight lands right on vocal onset (neither early nor late)
-    this.syncLeadOffset = 0.04;
+    // Neutral 0ms base offset; dynamically compensates WebAudio outputLatency so highlight matches audible vocals
+    this.syncLeadOffset = 0;
     this.userOffset = 0;
     this.tempoScale = 1;
     this.savedOffsets = this.loadSavedOffsets();
@@ -284,12 +284,16 @@ class LyricsManager {
                 artist: song.artist,
                 duration: realDur
               });
-              const retryRes = await fetch(`${window.API_BASE || ''}/api/lyrics?${retryParams.toString()}`);
+              const retryRes = await fetch(`${apiBase}/api/lyrics?${retryParams.toString()}`);
               const retryData = await retryRes.json();
               if (this.currentSongId !== songIdAtFetch) return;
               if (retryData.syncedLyrics) {
-                this.updateTempoScale(retryData.lrcDuration, realDur);
+                this._lastLrcDuration = retryData.lrcDuration || 0;
+                this._lastSongTitle = song.title || '';
                 this.renderSyncedLyrics(retryData.syncedLyrics);
+                this.updateTempoScale(this._lastLrcDuration, realDur, song.title);
+                const cur = window.player?.getEffectiveCurrentTime ? window.player.getEffectiveCurrentTime() : (audioEl.currentTime || 0);
+                this.updateTime(cur);
               } else if (retryData.plainLyrics && !data.syncedLyrics) {
                 this.renderPlainLyrics(retryData.plainLyrics);
               }
@@ -592,9 +596,14 @@ class LyricsManager {
         );
       }
     } else {
-      // Scale currentTime if audio is a slowed+reverb / sped-up version relative to LRC duration
-      const scaledTime = currentTime / (this.tempoScale || 1);
-      // Apply vocal onset lead compensation + per-song user offset
+      // Compensate WebAudio output/buffer latency so lyrics match what the user actually hears
+      const ctx = window.player && !window.player._useYtFallback ? window.player.audioCtx : null;
+      const rawLatency = ctx ? (Number(ctx.outputLatency) || Number(ctx.baseLatency) || 0) : 0;
+      const audioLatency = Math.max(0, Math.min(0.25, rawLatency));
+      const audibleTime = Math.max(0, currentTime - audioLatency);
+      // Scale audibleTime if audio is a slowed+reverb / sped-up version relative to LRC duration
+      const scaledTime = audibleTime / (this.tempoScale || 1);
+      // Apply base alignment + per-song user offset
       const targetTime = scaledTime + this.syncLeadOffset + (this.userOffset || 0);
 
       // Binary search for the latest line at or before targetTime
