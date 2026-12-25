@@ -3168,6 +3168,13 @@ class AudioPlayer {
       if (this.scEngineLabel) this.scEngineLabel.textContent = 'SoundCloud';
       window.ui?.showToast?.('Diputar dari SoundCloud');
       await this.audio.play().catch(() => {});
+      if (window.lyricsManager && this.currentSong?.id === song.id) {
+        this.audio.addEventListener('loadedmetadata', () => {
+          if (this.currentSong?.id === song.id && isFinite(this.audio.duration) && this.audio.duration > 0) {
+            window.lyricsManager.loadLyrics({ ...song, durationSec: Math.round(this.audio.duration) });
+          }
+        }, { once: true });
+      }
       return true;
     } catch (err) {
       console.warn('SoundCloud switch failed:', err);

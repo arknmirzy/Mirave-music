@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Subtle -50ms alignment so highlight lands right on vocal onset without jumping early or lagging
-    this.syncLeadOffset = -0.05;
+    // Subtle +160ms vocal lead so highlight & scroll transition land right on vocal onset
+    this.syncLeadOffset = 0.16;
     this.userOffset = 0;
     this.tempoScale = 1;
     this.savedOffsets = this.loadSavedOffsets();
@@ -193,10 +193,10 @@ class LyricsManager {
       // Guard against stale async responses if the user skipped to another song
       if (this.currentSongId !== song.id) return;
 
-      // If audio metadata arrived later and duration differs significantly (> 6s) from what we fetched, re-query once
-      if (!knownDuration && audioEl?.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
+      // If audio metadata arrived later and actual duration differs (> 4s) from what we fetched, re-query once
+      if (audioEl?.duration && isFinite(audioEl.duration) && audioEl.duration > 0) {
         const realDur = Math.round(audioEl.duration);
-        if (!data.lrcDuration || Math.abs(data.lrcDuration - realDur) > 6) {
+        if (!data.lrcDuration || Math.abs(data.lrcDuration - realDur) > 4) {
           const retryParams = new URLSearchParams({
             track: song.title,
             artist: song.artist,
@@ -269,15 +269,15 @@ class LyricsManager {
         } catch {}
       }
 
-      // If audio metadata still hasn't arrived when lyrics returned, re-query once loadedmetadata fires
-      if (!knownDuration && audioEl && (!audioEl.duration || !isFinite(audioEl.duration))) {
+      // Re-check once audio duration metadata arrives if LRC duration differs by > 4s
+      if (audioEl && (!audioEl.duration || !isFinite(audioEl.duration))) {
         const songIdAtFetch = song.id;
         const lrcDurAtFetch = data.lrcDuration || 0;
         const onMetaLate = async () => {
           if (this.currentSongId !== songIdAtFetch) return;
           if (!audioEl.duration || !isFinite(audioEl.duration) || audioEl.duration <= 0) return;
           const realDur = Math.round(audioEl.duration);
-          if (!lrcDurAtFetch || Math.abs(lrcDurAtFetch - realDur) > 6) {
+          if (!lrcDurAtFetch || Math.abs(lrcDurAtFetch - realDur) > 4) {
             try {
               const retryParams = new URLSearchParams({
                 track: song.title,
