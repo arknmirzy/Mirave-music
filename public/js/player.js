@@ -1035,6 +1035,37 @@ class AudioPlayer {
   }
 
   // Warna cover untuk tema Liquid Glass: hue asli, dicerahkan supaya tetap terlihat di kaca gelap
+  // Cover diburamkan sekali di canvas kecil, lalu dipakai sebagai latar kaca di HP.
+  // Jauh lebih ringan daripada filter: blur() pada gambar seukuran layar.
+  applyBlurCover(img) {
+    const size = 48;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, size, size);
+    const image = ctx.getImageData(0, 0, size, size);
+    const px = image.data;
+    for (let pass = 0; pass < 6; pass++) {
+      const step = pass % 2 ? size * 4 : 4; // bergantian mendatar dan tegak
+      const src = px.slice();
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = (y * size + x) * 4;
+          const pos = pass % 2 ? y : x;
+          for (let c = 0; c < 3; c++) {
+            let total = 0;
+            for (let d = -4; d <= 4; d++) {
+              total += src[i + (Math.min(size - 1, Math.max(0, pos + d)) - pos) * step + c];
+            }
+            px[i + c] = total / 9;
+          }
+        }
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    document.documentElement.style.setProperty('--album-cover-blur', `url("${canvas.toDataURL('image/jpeg', 0.9)}")`);
+  }
+
   applyTrueCoverColors(data) {
     const px = [];
     for (let i = 0; i < data.length; i += 4) {
@@ -1091,6 +1122,7 @@ class AudioPlayer {
       root.style.removeProperty('--album-rgb-2');
       root.style.removeProperty('--album-accent-rgb');
       [1, 2, 3].forEach((n) => root.style.removeProperty(`--album-true-${n}`));
+      root.style.removeProperty('--album-cover-blur');
       document.body.classList.remove('album-cover-light');
       this.albumColors = { c1: [255, 255, 255], c2: [200, 200, 215], accent: [255, 255, 255] };
       this._hasValidAlbumColors = false;
@@ -1165,6 +1197,7 @@ class AudioPlayer {
       }
 
       this.applyTrueCoverColors(data);
+      this.applyBlurCover(img);
 
       const clampColor = (entry) => {
         let r = Math.round(entry.r / entry.count);

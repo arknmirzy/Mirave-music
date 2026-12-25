@@ -30,6 +30,10 @@
     </div>
     <div class="al-stage"></div>
     <div class="al-foot">
+      <div class="al-float">
+        <button type="button" class="al-round al-tool" data-act="shuffle" aria-label="Acak">${icon('M17 3l4 4-4 4V8h-2l-7 9H3v-2h4l7-9h3zM3 7h5l2 2.5-1.3 1.6L7 9H3zm12 8h2v-2l4 4-4 4v-3h-3l-2-2.5 1.3-1.6z')}</button>
+        <button type="button" class="al-round al-tool" data-act="repeat" aria-label="Ulangi">${icon('M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z')}</button>
+      </div>
       <input class="al-seek" type="range" min="0" max="1000" value="0" aria-label="Posisi lagu">
       <div class="al-times"><span>0:00</span><em></em><span>-0:00</span></div>
       <div class="al-ctrl">
@@ -43,8 +47,8 @@
         ${icon('M3 9v6h4l5 5V4L7 9zm13.500 3A4.500 4.5 0 0 0 14 8v8a4.500 4.5 0 0 0 2.5-4zM14 3.2v2.100a7 7 0 0 1 0 13.4v2.100a9 9 0 0 0 0-17.6z')}
       </div>
       <div class="al-row">
-        <button type="button" class="al-tool" data-act="shuffle" aria-label="Acak">${icon('M17 3l4 4-4 4V8h-2l-7 9H3v-2h4l7-9h3zM3 7h5l2 2.5-1.3 1.6L7 9H3zm12 8h2v-2l4 4-4 4v-3h-3l-2-2.5 1.3-1.6z')}</button>
-        <button type="button" class="al-tool" data-act="repeat" aria-label="Ulangi">${icon('M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z')}</button>
+        <button type="button" class="al-tool on" data-act="close" aria-label="Tutup lirik">${icon('M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm3 5v3h2c0 1-.7 1.6-2 1.8V15c2.5-.3 3.7-1.7 3.7-4V9zm6.3 0v3h2c0 1-.7 1.6-2 1.8V15c2.500-.3 3.700-1.7 3.700-4V9z')}</button>
+        <button type="button" class="al-tool" data-act="sound" aria-label="Equalizer">${icon('M5 10h3v10H5zm5.500-6h3v16h-3zM16 13h3v7h-3z')}</button>
         <button type="button" class="al-tool" data-act="queue" aria-label="Antrean">${icon('M3 5h2v2H3zm5 0h13v2H8zM3 11h2v2H3zm5 0h13v2H8zM3 17h2v2H3zm5 0h13v2H8z')}</button>
       </div>
     </div>`;
@@ -147,6 +151,9 @@
     else if (act === 'queue') {
       if (drawer.classList.contains('apple-zoom')) document.getElementById('btn-apple-zoom-close')?.click();
       window.openAppDrawer?.('queue');
+    } else if (act === 'sound') {
+      closeView();
+      document.getElementById('btn-equalizer-modal')?.click();
     } else if (act === 'more') {
       closeView();
       document.getElementById('zoom-more-btn')?.click();
