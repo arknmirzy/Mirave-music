@@ -2,6 +2,10 @@
 
 Ad-free, high-performance music streaming web application and Android APK with multi-engine search, synchronized lyrics, Web Audio equalizer, and adaptive themes.
 
+> [!NOTE]
+> **Recommended: Install the App or Run Locally**
+> For the best experience, we strongly recommend installing the Android APK / desktop release package or running Mirave Music locally (`start.bat` on Windows / `./start.sh` on Linux/macOS). The hosted web version is not as optimal as running locally due to serverless/network limitations (such as stream resolution speed, Web Audio equalizer/visualizer behavior, and playback stability).
+
 ## Features
 
 - Multi-Engine Search: Search tracks across YouTube Music, YouTube Standard, and SoundCloud with instant fallback.
