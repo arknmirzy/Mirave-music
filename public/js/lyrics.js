@@ -247,8 +247,8 @@ class LyricsManager {
                 if (!titleOk) continue;
                 let sc = (nt === tTarget ? 60 : Math.round(ratio * 45));
                 if (aTarget) {
-                  if (na === aTarget || na.includes(aTarget) || aTarget.includes(na)) sc += 45;
-                  else sc -= 35;
+                  if (na === aTarget || na.includes(aTarget) || aTarget.includes(na)) sc += 55;
+                  else sc -= 65;
                 }
                 if (knownDuration > 0 && it.duration > 0) {
                   const diff = Math.abs(it.duration - knownDuration);
@@ -259,7 +259,7 @@ class LyricsManager {
                 if (it.syncedLyrics?.trim()) sc += 30;
                 if (sc > bestScore) { bestScore = sc; best = it; }
               }
-              if (best && bestScore >= 45) {
+              if (best && bestScore >= 65) {
                 data.syncedLyrics = best.syncedLyrics || null;
                 data.plainLyrics = best.plainLyrics || null;
                 data.lrcDuration = best.duration || null;

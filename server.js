@@ -1713,10 +1713,11 @@ app.post('/api/import-playlist', async (req, res) => {
 function cleanLyricsText(str = '') {
   return str
     .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/\((official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|terjemahan|remaster(ed)?|live|explicit|visualizer|album version|mv|hd|4k|slowed|reverb|sped\s*up|speed\s*up|nightcore|cover)[^)]*\)/gi, ' ')
+    .replace(/\((official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|terjemahan|sub\s*indo|remaster(ed)?|live|explicit|visualizer|album version|mv|hd|hq|4k|slowed|reverb|sped\s*up|speed\s*up|nightcore|cover)[^)]*\)/gi, ' ')
+    .replace(/\|+/g, ' ')
     .replace(/\b(feat\.?|ft\.?|prod\.?\s*by)\s+[^-\(\]\[]+/gi, ' ')
-    .replace(/[-–—]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|mv|hd|4k)\b.*/gi, '')
-    .replace(/\|.*$/g, '')
+    .replace(/[-–—]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyrics?|lirik|mv|hd|hq|4k)\b.*/gi, '')
+    .replace(/\b(official\s*(music\s*)?video|official\s*audio|lyric\s*video|lyrics?|lirik|terjemahan|sub\s*indo|visualizer|hd|hq|4k)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -1770,26 +1771,27 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
 
     // Title relevance (required so artist+duration alone never picks a wrong track)
     let titleScore = 0;
+    const tRatio = wordOverlapRatio(nTrack, nTargetTrack);
     if (nTrack === nTargetTrack) titleScore = 65;
-    else if (nTargetTrack && (nTrack.includes(nTargetTrack) || nTargetTrack.includes(nTrack))) titleScore = 38;
-    else titleScore = Math.round(wordOverlapRatio(nTrack, nTargetTrack) * 45);
-    if (nTargetTrack && titleScore < 18) continue;
+    else if (nTargetTrack && (nTrack.includes(nTargetTrack) || nTargetTrack.includes(nTrack))) titleScore = 42;
+    else titleScore = Math.round(tRatio * 48);
+    if (nTargetTrack && titleScore < 25) continue;
     score += titleScore;
 
     // Penalize mismatched edition/variant tags (live, remix, sped up, slowed, karaoke, acoustic)
     const variantRe = /\b(live|acoustic|remix|cover|karaoke|instrumental|sped\s*up|speed\s*up|slowed|nightcore|8d)\b/i;
     const targetHasVar = variantRe.test(targetTrack || '');
     const candHasVar = variantRe.test(it.trackName || it.name || '');
-    if (targetHasVar !== candHasVar) score -= 22;
+    if (targetHasVar !== candHasVar) score -= 24;
 
-    // Artist relevance
+    // Artist relevance (strictly penalize wrong artists so common titles never match unrelated songs)
     if (nTargetArtist) {
       if (nArtist === nTargetArtist) score += 60;
       else if (nArtist.includes(nTargetArtist) || nTargetArtist.includes(nArtist)) score += 45;
       else {
         const aRatio = wordOverlapRatio(nArtist, nTargetArtist);
-        if (aRatio > 0) score += Math.round(aRatio * 35);
-        else score -= 45;
+        if (aRatio >= 0.4) score += Math.round(aRatio * 35);
+        else score -= 70;
       }
     }
 
@@ -1819,7 +1821,7 @@ function pickBestLyricMatch(items, targetTrack, targetArtist, targetDuration, st
   }
 
   // Reject weak/mismatched ("ngaco") results
-  if (!best || bestScore < 30) return null;
+  if (!best || bestScore < 55) return null;
 
   return {
     syncedLyrics: best.syncedLyrics || null,
@@ -1849,13 +1851,21 @@ app.get('/api/lyrics', async (req, res) => {
   const primaryArtist = cleanArtist.split(/[,&\/]|\bx\b/i)[0].trim();
   const durNum = duration && !isNaN(duration) && Number(duration) > 0 ? Math.round(Number(duration)) : 0;
 
-  // Detect "Artist - Title" pattern inside YouTube video titles
+  // Detect "Artist - Title" or "Title - Artist" pattern inside YouTube video titles
   let splitArtist = '';
   let splitTitle = '';
   const dashMatch = cleanTrack.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   if (dashMatch) {
-    splitArtist = cleanArtistName(dashMatch[1]);
-    splitTitle = cleanLyricsText(dashMatch[2]);
+    const p1 = cleanArtistName(dashMatch[1]);
+    const p2 = cleanArtistName(dashMatch[2]);
+    const nArt = normStr(primaryArtist);
+    if (nArt && normStr(p2).includes(nArt)) {
+      splitTitle = cleanLyricsText(dashMatch[1]);
+      splitArtist = p2;
+    } else {
+      splitArtist = p1;
+      splitTitle = cleanLyricsText(dashMatch[2]);
+    }
   }
 
   const durBucket = durNum > 0 ? Math.round(durNum / 5) : 0;
@@ -1914,7 +1924,7 @@ app.get('/api/lyrics', async (req, res) => {
         });
         searchPlans.push({
           url: `https://lrclib.net/api/search?q=${encodeURIComponent(splitTitle)}`,
-          t: splitTitle, a: '', strictDur: true
+          t: splitTitle, a: splitArtist || primaryArtist, strictDur: true
         });
       }
       if (primaryArtist) {
@@ -1927,14 +1937,14 @@ app.get('/api/lyrics', async (req, res) => {
           t: cleanTrack, a: primaryArtist, strictDur: false
         });
       }
-      // Track-only search with strict duration check, then relaxed duration fallback
+      // Track-only search with strict duration check, keeping artist validation active!
       searchPlans.push({
         url: `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`,
-        t: cleanTrack, a: '', strictDur: true
+        t: cleanTrack, a: primaryArtist, strictDur: true
       });
       searchPlans.push({
         url: `https://lrclib.net/api/search?q=${encodeURIComponent(cleanTrack)}`,
-        t: cleanTrack, a: '', strictDur: false
+        t: cleanTrack, a: primaryArtist, strictDur: false
       });
 
       for (const plan of searchPlans) {
