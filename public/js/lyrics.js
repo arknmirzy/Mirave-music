@@ -20,8 +20,8 @@ class LyricsManager {
     this.userScrollTimer = null;
     this._scrollRaf = null;
 
-    // Subtle +160ms vocal lead so highlight & scroll transition land right on vocal onset
-    this.syncLeadOffset = 0.16;
+    // Balanced +40ms alignment so highlight lands right on vocal onset (neither early nor late)
+    this.syncLeadOffset = 0.04;
     this.userOffset = 0;
     this.tempoScale = 1;
     this.savedOffsets = this.loadSavedOffsets();
@@ -341,6 +341,9 @@ class LyricsManager {
     const retryLabel = window.i18n?.tr ? window.i18n.tr('Coba Muat Ulang Lirik', 'Retry Lyrics') : 'Coba Muat Ulang Lirik';
     this.lyricsContainer.innerHTML = `
       <div class="lyrics-editorial-empty" role="status">
+        <div class="lyrics-duo-wrap" aria-hidden="true">
+          <img src="icons/no-lyrics-duo.png" alt="" class="lyrics-duo-gif" decoding="async">
+        </div>
         <span class="lyrics-editorial-badge">${badge}</span>
         <h4>${title}</h4>
         <p>${msg}</p>
@@ -665,7 +668,7 @@ class LyricsManager {
       this._scrollRaf = null;
     }
 
-    const duration = 380;
+    const duration = 280;
     const startTime = performance.now();
     // Smooth easeOutQuart curve at native 60fps+ display refresh rate
     const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
