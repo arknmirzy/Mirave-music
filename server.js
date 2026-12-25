@@ -1044,7 +1044,8 @@ async function searchYouTubeMusic(query, userQuery = '') {
           duration: duration.includes(':') ? duration : '',
           durationSec: parseDuration(duration),
           thumbnail: bestThumb,
-          engine: 'ytmusic'
+          engine: 'ytmusic',
+          _isSongType: rawTypes.includes('song') || shelfTitle === 'songs' || Boolean(cardShelf),
         };
 
         if (isMusicContent(candidate, { query: userQuery || query })) {
@@ -1052,7 +1053,27 @@ async function searchYouTubeMusic(query, userQuery = '') {
         }
       }
     }
-    return songs;
+
+    const qNorm = normStr(userQuery || query || '');
+    const qTokens = qNorm.split(' ').filter(w => w.length >= 2);
+    const editRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|but\s+the\s+intro|intro\s+is|fan\s*edit|aura\s*farming)\b/i;
+    const wantEdit = editRe.test(userQuery || query || '');
+
+    if (songs.length > 1 && qTokens.length > 0) {
+      songs.sort((a, b) => {
+        const rank = (s) => {
+          let sc = s._isSongType ? 40 : 0;
+          const full = normStr(`${s.title} ${s.artist}`);
+          const matched = qTokens.filter(t => full.includes(t)).length;
+          sc += Math.round((matched / qTokens.length) * 35);
+          if (!wantEdit && editRe.test(s.title || '')) sc -= 60;
+          return sc;
+        };
+        return rank(b) - rank(a);
+      });
+    }
+
+    return songs.map(({ _isSongType, ...rest }) => rest);
   } catch (err) {
     console.error('YTMusic error:', err.message);
     return [];
