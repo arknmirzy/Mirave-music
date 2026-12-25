@@ -184,7 +184,7 @@ public class MediaPlaybackService extends Service {
                     try { player.seekTo(pendingSeekMs); } catch (Exception ignored) {}
                 }
                 isPlaying = true;
-                if (dur > 0) currentDurationMs = dur;
+                if (dur > 0 && dur >= currentDurationMs - 5000) currentDurationMs = dur;
                 updateLocks();
                 updateSessionState();
                 startForegroundCompat(buildNotification());
@@ -310,11 +310,11 @@ public class MediaPlaybackService extends Service {
     private void updateLocks() {
         try {
             if (isPlaying) {
-                if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
+                if (wakeLock != null) wakeLock.acquire(); // membatalkan batas 60 detik
                 if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
             } else {
-                if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-                if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+                // Jeda antar lagu: tahan CPU 60 detik supaya lagu berikutnya sempat dimuat saat layar mati
+                if (wakeLock != null && wakeLock.isHeld()) wakeLock.acquire(60_000L);
             }
         } catch (Exception ignored) {}
     }
@@ -335,7 +335,7 @@ public class MediaPlaybackService extends Service {
         if (nativeActive && nativePlayer != null && nativePrepared) {
             try {
                 int nd = nativePlayer.getDuration();
-                if (nd > 0) dur = nd;
+                if (nd > 0 && nd >= currentDurationMs - 5000) dur = nd;
             } catch (Exception ignored) {}
         }
 

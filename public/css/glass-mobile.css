@@ -1,0 +1,46 @@
+/* Liquid Glass di HP (web & APK). Tanpa backdrop-filter dan tanpa animasi latar supaya tidak patah-patah:
+   kaca dibuat dari gradasi transparan + garis pantulan, warnanya mengikuti cover lagu. */
+@media (max-width: 768px) {
+  body.theme-liquid-glass .glass-3d-orb { display: none !important; }
+
+  html body.theme-liquid-glass .spotify-layout {
+    background:
+      radial-gradient(95% 48% at 0% 0%, rgba(var(--album-rgb-1, 109, 77, 255), 0.62), transparent 72%),
+      radial-gradient(90% 45% at 100% 30%, rgba(var(--album-rgb-2, 14, 165, 233), 0.48), transparent 72%),
+      radial-gradient(100% 50% at 15% 82%, rgba(var(--album-accent-rgb, 236, 72, 153), 0.42), transparent 74%),
+      #080a14 !important;
+    animation: none !important;
+  }
+  html body.theme-liquid-glass .main-container,
+  html body.theme-liquid-glass .main-content { background: transparent !important; }
+
+  html body.theme-liquid-glass :is(.topbar, .mobile-mini-player, .mobile-bottom-nav, .music-card, .genre-card,
+    .chart-row, .track-row, .mobile-soundcard-widget, .soundcard-box, .modal-box) {
+    background:
+      linear-gradient(135deg, rgba(255,255,255,0.17) 0%, rgba(255,255,255,0.05) 38%, rgba(255,255,255,0.02) 66%, rgba(255,255,255,0.10) 100%),
+      rgba(18, 20, 36, 0.42) !important;
+    border: 1px solid rgba(255,255,255,0.16) !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), 0 6px 16px rgba(0,0,0,0.26) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* Bar yang menimpa konten dibuat lebih pekat agar tulisan di bawahnya tidak tembus */
+  html body.theme-liquid-glass :is(.topbar, .mobile-mini-player, .mobile-bottom-nav, .modal-box) {
+    background:
+      linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.10)),
+      rgba(16, 18, 32, 0.92) !important;
+  }
+  html body.theme-liquid-glass .fullscreen-ambient-bg { filter: none !important; animation: none !important;
+    background:
+      radial-gradient(90% 50% at 15% 5%, rgba(var(--album-rgb-1, 109, 77, 255), 0.72), transparent 72%),
+      radial-gradient(90% 50% at 100% 55%, rgba(var(--album-rgb-2, 14, 165, 233), 0.52), transparent 72%),
+      radial-gradient(100% 50% at 10% 100%, rgba(var(--album-accent-rgb, 236, 72, 153), 0.46), transparent 74%),
+      #080a14 !important;
+  }
+  html body.theme-liquid-glass .fs-artwork-img {
+    border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 18px 40px rgba(0,0,0,0.45) !important;
+  }
+  html body.theme-liquid-glass :is(.fs-ctrl-btn, .fs-play-btn, .fs-tool-btn) {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+}

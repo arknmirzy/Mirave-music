@@ -20,24 +20,28 @@ html.is-apk :is(.btn-apple-zoom-close, .apk-lyr-btn):active { transform: scale(0
 html.is-apk .right-drawer.apple-zoom.apk-lyrics .apk-lyr-bg {
   display: block; position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none;
 }
+/* Warna cover sebagai gradasi diam: tanpa filter blur, ringan di HP lemah */
 html.is-apk .apk-lyr-bg i {
-  position: absolute; inset: -25%; background-size: cover; background-position: center;
-  filter: blur(48px) saturate(1.6); opacity: 0.55; transform: translateZ(0);
-  animation: apkDrift 24s ease-in-out infinite alternate;
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(90% 55% at 10% 8%, rgba(var(--album-rgb-1, 109, 77, 255), 0.7), transparent 70%),
+    radial-gradient(85% 55% at 100% 42%, rgba(var(--album-rgb-2, 14, 165, 233), 0.5), transparent 70%),
+    radial-gradient(100% 55% at 20% 100%, rgba(var(--album-accent-rgb, 236, 72, 153), 0.45), transparent 72%),
+    #07080d;
 }
-html.is-apk .apk-lyr-bg::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.3) 40%, rgba(0,0,0,0.82));
-}
-@keyframes apkDrift { from { transform: scale(1) rotate(0deg); } to { transform: scale(1.18) rotate(8deg); } }
-
 html.is-apk .right-drawer.apple-zoom.apk-lyrics .apk-lyr-head {
   display: flex; align-items: center; gap: 12px; position: absolute; z-index: 30;
   left: 20px; right: 20px; top: calc(env(safe-area-inset-top, 0px) + 72px);
   animation: apkRise 0.5s var(--apk-ease) both;
 }
-.apk-lyr-head img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
-.apk-lyr-head div { min-width: 0; }
+.apk-lyr-head img { width: 68px; height: 68px; border-radius: 14px; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.apk-lyr-head div { min-width: 0; flex: 1; }
+.apk-lyr-head .apk-lyr-like { flex: none; width: 40px; height: 40px; background: rgba(255,255,255,0.12); }
+.apk-lyr-head .apk-lyr-like svg { width: 20px; height: 20px; }
+.apk-lyr-like.on { color: #ff4d6d; }
+.apk-lyr-mode svg { width: 22px; height: 22px; }
+.apk-lyr-mode { opacity: 0.45; }
+.apk-lyr-mode.on { opacity: 1; background: rgba(255,255,255,0.16); }
 .apk-lyr-head b, .apk-lyr-head span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
 .apk-lyr-head b { font-size: 17px; }
 .apk-lyr-head span { font-size: 13px; opacity: 0.65; }
@@ -49,14 +53,14 @@ html.is-apk .right-drawer.apple-zoom.apk-lyrics .apk-lyr-foot {
 }
 .apk-lyr-foot input { width: 100%; height: 22px; accent-color: #fff; }
 .apk-lyr-time { display: flex; justify-content: space-between; font-size: 11px; color: rgba(255,255,255,0.6); }
-.apk-lyr-ctrl { display: flex; justify-content: center; align-items: center; gap: 36px; margin-top: 8px; }
+.apk-lyr-ctrl { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 8px; }
 .apk-lyr-btn { border: 0; background: transparent; color: #fff; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; }
 .apk-lyr-btn svg { width: 30px; height: 30px; fill: currentColor; }
 .apk-lyr-play { background: #fff; color: #000; width: 62px; height: 62px; }
 
 html.is-apk body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apk-lyrics #drawer-lyrics-content {
   position: absolute; z-index: 10; left: 0; right: 0;
-  top: calc(env(safe-area-inset-top, 0px) + 142px);
+  top: calc(env(safe-area-inset-top, 0px) + 156px);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
   height: auto; max-height: none; min-height: 0; margin: 0; padding-top: 0; padding-bottom: 0;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 82%, transparent);
@@ -76,6 +80,10 @@ html.is-apk body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apk-lyric
 
 html.is-apk body #right-drawer.right-drawer.apple-zoom.apk-lyrics .lyrics-track-header { display: none !important; }
 
+/* Baris jauh sedikit buram seperti di PC (tanpa animasi blur); dimatikan di HP lemah */
+html.is-apk:not(.is-lite) body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apk-lyrics .lyric-line.mid { filter: blur(1px) !important; }
+html.is-apk:not(.is-lite) body.apple-zoom-open #right-drawer.right-drawer.apple-zoom.apk-lyrics .lyric-line.far { filter: blur(2px) !important; }
+
 @media (prefers-reduced-motion: reduce) {
-  html.is-apk .apk-lyr-bg i, html.is-apk .view-content.active { animation: none; }
+  html.is-apk .view-content.active { animation: none; }
 }

@@ -3372,6 +3372,8 @@ class AudioPlayer {
   }
 
   handoffToNativeBackground(overrideSec = null) {
+    // Audio langsung tetap di aplikasi: pemutar Android hanya membaca potongan pertama (~10 detik) stream ini
+    if (!this._useYtFallback) return;
     if (!window.MiraveMediaBridge?.startNativeBackground || !this.currentSong) return;
     if (this._playingOffline || this._nativeBgActive) return;
     if (!this._useYtFallback && this._nativeFailedId === this.currentSong.id) return;
@@ -3513,7 +3515,7 @@ document.addEventListener('visibilitychange', () => {
     p._bgKeepAlive = null;
   }
   if (document.hidden && p.isPlaying && !p._userPaused) {
-    if (window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
+    if (p._useYtFallback && window.MiraveMediaBridge?.startNativeBackground && !p._playingOffline) {
       p.handoffToNativeBackground();
     } else if (window.MiraveMediaBridge?.setPlaybackState) {
       try { window.MiraveMediaBridge.setPlaybackState(true); } catch {}
