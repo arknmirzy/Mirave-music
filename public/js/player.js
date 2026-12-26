@@ -874,17 +874,10 @@ class AudioPlayer {
   updateWebAudioRouting() {
     if (!this.audioSource || !this.lowFilter || !this.analyser) return;
     try {
-      this.audioSource.disconnect();
-      if (this.fxLowpassFilter && this.eqHeadroomGain && this.fxDryGain && this.fxConvolver) {
-        this.fxLowpassFilter.disconnect();
-        if (this.needsHeavyFx()) {
-          this.fxLowpassFilter.connect(this.fxDryGain);
-          this.fxLowpassFilter.connect(this.fxConvolver);
-        } else {
-          // Bypass Convolver, Pitch Shifter & StereoPanner when only EQ/Tone is active
-          this.fxLowpassFilter.connect(this.eqHeadroomGain);
-        }
-      }
+      const isDirect = Boolean(this.fxState?.lossless || this.isFxNeutral());
+      const isHeavy = !isDirect && this.needsHeavyFx();
+      const targetMode = isDirect ? 'direct' : (isHeavy ? 'fx-heavy' : 'fx-lite');
+
       if (this.eqHeadroomGain && this.audioCtx) {
         const maxBoost = Math.max(
           this.lowFilter?.gain?.value || 0,
@@ -897,7 +890,22 @@ class AudioPlayer {
         const targetGain = maxBoost > 10 ? Math.max(0.72, 1 / Math.pow(10, (maxBoost - 9) / 48)) : 0.96;
         this.eqHeadroomGain.gain.setTargetAtTime(targetGain, this.audioCtx.currentTime, 0.02);
       }
-      if (this.fxState?.lossless || this.isFxNeutral()) {
+
+      if (this._webAudioRoutingMode === targetMode) return;
+      this._webAudioRoutingMode = targetMode;
+
+      this.audioSource.disconnect();
+      if (this.fxLowpassFilter && this.eqHeadroomGain && this.fxDryGain && this.fxConvolver) {
+        this.fxLowpassFilter.disconnect();
+        if (isHeavy) {
+          this.fxLowpassFilter.connect(this.fxDryGain);
+          this.fxLowpassFilter.connect(this.fxConvolver);
+        } else {
+          // Bypass Convolver, Pitch Shifter & StereoPanner when only EQ/Tone is active
+          this.fxLowpassFilter.connect(this.eqHeadroomGain);
+        }
+      }
+      if (isDirect) {
         // Clean direct path when lossless or all FX/EQ are neutral (prevents mobile WebAudio crackle)
         this.audioSource.connect(this.analyser);
       } else {
@@ -2451,9 +2459,11 @@ class AudioPlayer {
       }
 
       const apiBase = window.API_BASE || ((window.location.hostname === 'localhost' && window.location.port === '') ? 'https://mirave-music.vercel.app' : '');
-      const meta = `&title=${encodeURIComponent(data.song.title || '')}&artist=${encodeURIComponent(data.song.artist || '')}`;
+      const qParam = this.fxState?.lossless ? '&quality=lossless' : '';
+      const meta = `&title=${encodeURIComponent(data.song.title || '')}&artist=${encodeURIComponent(data.song.artist || '')}${data.song.durationSec ? `&dur=${Math.round(data.song.durationSec)}` : ''}`;
       if (apiBase) this.audio.crossOrigin = 'anonymous';
-      this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(data.song.id)}${meta}`;
+      else this.audio.removeAttribute('crossorigin');
+      this.audio.src = `${apiBase}/api/stream?id=${encodeURIComponent(data.song.id)}${qParam}${meta}`;
 
       if (data.currentTime > 1) {
         const restoreSeek = () => {
@@ -2617,8 +2627,17 @@ class AudioPlayer {
       }
 
       const actuallyPlaying = this.isAudioActuallyPlaying();
-      if (actuallyPlaying && this.analyser && !this._useYtFallback) {
-        this.analyser.getByteFrequencyData(dataArray);
+      if (actuallyPlaying) {
+        if (this.analyser && !this._useYtFallback) {
+          this.analyser.getByteFrequencyData(dataArray);
+          let hasEnergy = false;
+          for (let k = 0; k < 48; k++) {
+            if (dataArray[k] > 1) { hasEnergy = true; break; }
+          }
+          if (!hasEnergy) this.fillIdleSpectrum(dataArray);
+        } else {
+          this.fillIdleSpectrum(dataArray);
+        }
       } else {
         dataArray.fill(0);
       }
@@ -2862,10 +2881,19 @@ class AudioPlayer {
       }
       const actuallyPlaying = this.isAudioActuallyPlaying();
       if (this.ambientDataArray) {
-        if (actuallyPlaying && this.analyser && !this._useYtFallback) {
-          this.analyser.getByteFrequencyData(this.ambientDataArray);
+        if (actuallyPlaying) {
+          if (this.analyser && !this._useYtFallback) {
+            this.analyser.getByteFrequencyData(this.ambientDataArray);
+            let hasEnergy = false;
+            for (let k = 0; k < 48; k++) {
+              if (this.ambientDataArray[k] > 1) { hasEnergy = true; break; }
+            }
+            if (!hasEnergy) this.fillIdleSpectrum(this.ambientDataArray);
+          } else {
+            this.fillIdleSpectrum(this.ambientDataArray);
+          }
         } else {
-          // Smoothly decay spectrum values toward 0 when paused, buffering, or on cross-origin YT fallback
+          // Smoothly decay spectrum values toward 0 when paused or buffering
           for (let k = 0; k < this.ambientDataArray.length; k++) {
             this.ambientDataArray[k] = Math.floor((this.ambientDataArray[k] || 0) * 0.72);
           }
@@ -3160,7 +3188,7 @@ class AudioPlayer {
     this._scTriedId = song.id;
 
     const words = (t) => String(t || '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').match(/[\p{L}\p{N}]+/gu) || [];
-    const variants = (t) => (String(t || '').toLowerCase().match(/slowed|sped\s*up|speed\s*up|nightcore|reverb|remix|cover|instrumental|karaoke|8d|bass\s*boost/g) || [])
+    const variants = (t) => (String(t || '').toLowerCase().match(/slowed|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|reverb|remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|instrumental|karaoke|8d|bass\s*boost|live|acoustic|edit|mix|tiktok|club|house|techno|phonk|hardstyle|amapiano|lofi|lo-fi|piano|guitar|extended|prod/g) || [])
       .map((v) => v.replace(/\s+/g, '')).sort().join();
 
     const title = words(song.title);
@@ -3182,7 +3210,9 @@ class AudioPlayer {
         || (want ? matches[0] : null);
       if (!match || this.currentSong?.id !== song.id) return false;
 
-      const meta = `&title=${encodeURIComponent(match.title || '')}&artist=${encodeURIComponent(match.artist || '')}`;
+      const meta = `&title=${encodeURIComponent(match.title || '')}&artist=${encodeURIComponent(match.artist || '')}${match.durationSec ? `&dur=${Math.round(match.durationSec)}` : ''}`;
+      if (apiBase) this.audio.crossOrigin = 'anonymous';
+      else this.audio.removeAttribute('crossorigin');
       this._resolvedStreamUrl = `${apiBase}/api/stream?id=${encodeURIComponent(match.id)}${meta}`;
       this.streamRetryCount = 0; // kalau SoundCloud juga gagal, baru pindah ke pemutar YouTube
       this.audio.src = this._resolvedStreamUrl;

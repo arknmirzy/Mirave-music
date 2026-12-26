@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mirave-v2.0.33';
+const CACHE_NAME = 'mirave-v2.0.34';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

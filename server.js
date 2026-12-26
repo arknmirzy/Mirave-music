@@ -484,7 +484,7 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const basePool = normalHits.length ? normalHits : scHits;
     const reqLower = `${rawTitle} ${rawArtist}`.toLowerCase();
     const targetDur = Number(hint.durationSec) || 0;
-    const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic)\b/i;
+    const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic|edit|mix|reprod|prod|tiktok|version|ver|club|extended|radio|dub|lofi|lo-fi|synth|guitar|piano|8\s*bit|orchestra|trap|drill|house|techno|amapiano|jersey|brazilian|afro|tribute|acapella|ringtone|loop)\b/i;
     const wantVariant = variantRe.test(reqLower);
     const artistTokens = cleanArtist.toLowerCase().split(/\s+/).filter(w => w.length >= 2);
     const artistSet = new Set(artistTokens);
@@ -530,7 +530,7 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
       .map(x => x.hit);
 
     if (!scoredHits.length) return null;
-    for (const hit of scoredHits.slice(0, 5)) {
+    for (const hit of scoredHits.slice(0, 4)) {
       const resolved = await resolveSoundCloudStreamInfo(hit.id, false, false);
       if (!resolved) continue;
       if (resolved.isHls) {
@@ -538,15 +538,6 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
         if (!entry) continue;
       }
       return resolved;
-    }
-    for (const hit of scoredHits.slice(0, 3)) {
-      const fallback = await resolveSoundCloudStreamInfo(hit.id, false, true);
-      if (!fallback) continue;
-      if (fallback.isHls) {
-        const entry = await fetchHlsBuffer(videoId, fallback.url, fallback.mimeType);
-        if (!entry) continue;
-      }
-      return fallback;
     }
     return null;
   } catch {
@@ -652,13 +643,15 @@ async function resolveAudioStreamInfo(videoId, forceRefresh = false, quality = '
   if (cached && cached.expiresAt >= now) return cached;
 
   if (process.env.VERCEL === '1') {
-    // Race verified ytdl (full-length) and SoundCloud fallback in parallel so Vercel
-    // resolves reliably even if one provider is blocked or DRM-encrypted.
+    // Prefer genuine YouTube/Piped audio first so SoundCloud never hijacks studio tracks;
+    // only fall back to SoundCloud if both YouTube and Piped fail.
     cached = await firstTruthy([
-      resolveViaYtdl(videoId, quality, 5500),
-      resolveViaSoundCloudFallback(videoId, hint),
+      resolveViaYtdl(videoId, quality, 4500),
       resolveViaPiped(videoId),
     ]);
+    if (!cached) {
+      cached = await resolveViaSoundCloudFallback(videoId, hint);
+    }
   } else {
     cached = await resolveViaYtdl(videoId, quality, 6000);
     if (!cached) {
@@ -1087,7 +1080,7 @@ async function searchYouTubeMusic(query, userQuery = '') {
       }
     }
 
-    const editRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|but\s+the\s+intro|intro\s+is|fan\s*edit|aura\s*farming)\b/i;
+    const editRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|live|acoustic|edit|mix|tiktok|club|version|ver\.?|deep\s*house|house|techno|phonk|hardstyle|amapiano|lofi|lo-fi|piano|guitar|but\s+the\s+intro|intro\s+is|fan\s*edit|aura\s*farming)\b/i;
     const wantEdit = editRe.test(userQuery || query || '');
     const qWords = normStr(userQuery || query || '').split(' ').filter(w => w.length >= 2);
     const qCompact = qWords.join('');
