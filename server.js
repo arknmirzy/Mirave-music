@@ -1,5 +1,6 @@
 import express from 'express';
 import os from 'os';
+import { isIP } from 'net';
 import path from 'path';
 import { exec } from 'child_process';
 import { Readable } from 'stream';
@@ -61,7 +62,8 @@ function isAllowedOrigin(origin) {
     const h = u.hostname;
     if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
     if (h === 'mirave-music.vercel.app' || /^mirave-music-[a-z0-9-]+\.vercel\.app$/i.test(h)) return true;
-    if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+    // Harus benar-benar alamat IP lokal, bukan domain seperti 10.contoh.com
+    if (isIP(h) === 4 && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
     const extra = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
     return extra.includes(origin);
   } catch {
@@ -103,7 +105,9 @@ function rateLimit(maxReqs, windowMs) {
   return (req, res, next) => {
     const fwd = process.env.VERCEL ? req.headers['x-forwarded-for']?.split(',')[0]?.trim() : '';
     const rawIp = (fwd || req.socket?.remoteAddress || '127.0.0.1').toString().replace(/^::ffff:/, '');
-    const key = `${rawIp}:${req.baseUrl}${req.path}`;
+    // Express tidak membedakan huruf besar atau garis miring di akhir, jadi kuncinya disamakan
+    const route = `${req.baseUrl}${req.path}`.toLowerCase().replace(/\/+$/, '');
+    const key = `${rawIp}:${route}`;
     const now = Date.now();
     let bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
