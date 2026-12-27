@@ -34,7 +34,7 @@ function setBoundedCache(map, key, value, maxSize = 500) {
 }
 
 app.disable('x-powered-by');
-app.disable('x-powered-by');
+app.set('query parser', 'simple');
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -53,7 +53,7 @@ app.use((req, res, next) => {
 });
 
 // Strict Origin / CORS & CSRF protection
-function isAllowedOrigin(origin) {
+function isAllowedOrigin(origin, req) {
   if (!origin) return true;
   if (origin === 'capacitor://localhost' || origin === 'ionic://localhost') return true;
   try {
@@ -61,7 +61,10 @@ function isAllowedOrigin(origin) {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
     const h = u.hostname;
     if (h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
-    if (h === 'mirave-music.vercel.app' || /^mirave-music-[a-z0-9-]+\.vercel\.app$/i.test(h)) return true;
+    if (h === 'mirave-music.vercel.app') return true;
+    // Deployment preview: origin harus sama dengan alamat yang sedang diakses
+    const reqHost = String((process.env.VERCEL && req.headers['x-forwarded-host']) || req.headers.host || '').toLowerCase();
+    if (u.host.toLowerCase() === reqHost) return true;
     // Harus benar-benar alamat IP lokal, bukan domain seperti 10.contoh.com
     if (isIP(h) === 4 && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
     const extra = (process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -73,7 +76,7 @@ function isAllowedOrigin(origin) {
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !isAllowedOrigin(origin)) {
+  if (origin && !isAllowedOrigin(origin, req)) {
     return res.status(403).json({ error: 'Origin not allowed' });
   }
   if (origin) {
@@ -101,13 +104,15 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
+let limiterCount = 0;
 function rateLimit(maxReqs, windowMs) {
+  const limiterId = ++limiterCount;
   return (req, res, next) => {
     const fwd = process.env.VERCEL ? req.headers['x-forwarded-for']?.split(',')[0]?.trim() : '';
     const rawIp = (fwd || req.socket?.remoteAddress || '127.0.0.1').toString().replace(/^::ffff:/, '');
     // Express tidak membedakan huruf besar atau garis miring di akhir, jadi kuncinya disamakan
     const route = `${req.baseUrl}${req.path}`.toLowerCase().replace(/\/+$/, '');
-    const key = `${rawIp}:${route}`;
+    const key = `${limiterId}:${rawIp}:${route}`;
     const now = Date.now();
     let bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
@@ -137,6 +142,31 @@ app.use(express.static(path.join(__dirname, 'public'), {
 }));
 app.use('/public', express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
 app.use('/api', rateLimit(180, 60_000));
+
+// Semua parameter URL harus teks biasa; parameter ganda membuat server error
+app.use('/api', (req, res, next) => {
+  if (Object.values(req.query).some((v) => typeof v !== 'string')) {
+    return res.status(400).json({ error: 'Invalid query parameter' });
+  }
+  next();
+});
+
+// Audio tidak boleh dipakai situs lain (menghabiskan kuota server)
+function blockForeignSites(req, res, next) {
+  const site = req.headers['sec-fetch-site'];
+  if (site === 'same-origin' || site === 'same-site') return next();
+  let source = req.headers.origin || '';
+  if (!source && req.headers.referer) {
+    try { source = new URL(req.headers.referer).origin; } catch {}
+  }
+  // Tanpa asal sama sekali: pemutar native Android atau alamat yang diketik langsung
+  const allowed = source ? isAllowedOrigin(source, req) : site !== 'cross-site';
+  if (!allowed) return res.status(403).json({ error: 'Origin not allowed' });
+  next();
+}
+app.use(['/api/stream', '/api/download'], blockForeignSites);
+app.use('/api/download', rateLimit(30, 60_000));
+app.use('/api/import-playlist', rateLimit(5, 60_000));
 
 // Helper: Get local network IP (prioritize real Wi-Fi/LAN over Docker/VPN/virtual adapters)
 function getLocalNetworkIp() {
@@ -267,6 +297,9 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false, allowSnip
 
 const hlsAudioCache = new Map(); // scId -> { buffer, mimeType, expiresAt }
 const hlsInFlight = new Map(); // scId -> Promise
+const MAX_HLS_SEGMENTS = 2000;
+const MAX_HLS_BYTES = 80 * 1024 * 1024;
+const MAX_HLS_CACHE_BYTES = 200 * 1024 * 1024;
 
 async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
   const now = Date.now();
@@ -295,7 +328,7 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
         segments.push(new URL(line, m3u8Url).toString());
       }
     }
-    if (segments.length === 0) return null;
+    if (segments.length === 0 || segments.length > MAX_HLS_SEGMENTS) return null;
 
     const fetchSeg = async (segUrl) => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -317,6 +350,7 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
       return null;
     }
     chunks[0] = firstBuf;
+    let totalBytes = firstBuf.length;
 
     const BATCH = 24;
     for (let i = 1; i < segments.length; i += BATCH) {
@@ -324,7 +358,9 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
       const results = await Promise.all(slice.map(fetchSeg));
       for (let j = 0; j < results.length; j++) {
         chunks[i + j] = results[j];
+        totalBytes += results[j].length;
       }
+      if (totalBytes > MAX_HLS_BYTES) return null;
     }
 
     const fullBuffer = Buffer.concat(chunks);
@@ -342,9 +378,12 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
       detectedMime = 'audio/mpeg';
     }
 
-    if (hlsAudioCache.size >= 15) {
-      const oldestKey = hlsAudioCache.keys().next().value;
-      if (oldestKey) hlsAudioCache.delete(oldestKey);
+    let cachedBytes = fullBuffer.length;
+    for (const item of hlsAudioCache.values()) cachedBytes += item.buffer.length;
+    for (const [oldKey, item] of hlsAudioCache) {
+      if (hlsAudioCache.size < 15 && cachedBytes <= MAX_HLS_CACHE_BYTES) break;
+      hlsAudioCache.delete(oldKey);
+      cachedBytes -= item.buffer.length;
     }
     const entry = { buffer: fullBuffer, mimeType: detectedMime, expiresAt: Date.now() + (15 * 60 * 1000) };
     hlsAudioCache.set(scId, entry);
@@ -403,6 +442,17 @@ async function streamHlsToResponse(scId, m3u8Url, mimeType, req, res, isDownload
   return res.send(entry.buffer);
 }
 
+// Server Piped dikelola pihak lain, jadi alamat yang mereka kirim tidak dipercaya begitu saja
+function isTrustedAudioUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:'
+      && /(^|\.)(googlevideo\.com|kavin\.rocks|adminforge\.de|private\.coffee)$/i.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 async function resolveViaPiped(videoId) {
   const pipedHosts = [
     'https://pipedapi.kavin.rocks',
@@ -417,13 +467,14 @@ async function resolveViaPiped(videoId) {
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
-      const streams = Array.isArray(d.audioStreams) ? d.audioStreams : [];
+      const streams = (Array.isArray(d.audioStreams) ? d.audioStreams : [])
+        .filter(s => s && isTrustedAudioUrl(s.url));
       streams.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
       const pick = streams.find(s => (s.mimeType || '').includes('mp4') && s.url) || streams.find(s => s.url);
       if (!pick?.url) throw new Error('No audio stream');
       return {
         url: pick.url,
-        mimeType: pick.mimeType?.split(';')[0] || 'audio/mp4',
+        mimeType: /^audio\/[\w.+-]+$/.test(String(pick.mimeType).split(';')[0]) ? pick.mimeType.split(';')[0] : 'audio/mp4',
         contentLength: pick.contentLength || null,
         bitrate: pick.bitrate || null,
         fromCdn: true,

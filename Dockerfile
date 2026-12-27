@@ -11,5 +11,6 @@ ENV NODE_ENV=production
 ENV NO_OPEN=1
 ENV PORT=7860
 EXPOSE 7860
+USER node
 
 CMD ["node", "server.js"]
