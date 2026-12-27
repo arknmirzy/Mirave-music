@@ -33,15 +33,23 @@ jobs:
           npm ci
           npx cap sync android
 
-      - name: Build Debug APK
+      # Rilis bertanda tangan dipakai kalau secret keystore sudah diisi; kalau belum, tetap debug
+      - name: Build APK
         working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Rename APK
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Mirave-Music.apk
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../Mirave-Music.apk
+          else
+            echo "::warning::Keystore belum diisi, APK yang dibuat masih versi debug"
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../Mirave-Music.apk
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
