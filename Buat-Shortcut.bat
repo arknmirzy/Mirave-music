@@ -23,7 +23,7 @@ if not exist node_modules (
 > "%~dp0launch-silent.vbs" (
   echo Set WshShell = CreateObject("WScript.Shell"^)
   echo WshShell.CurrentDirectory = "%~dp0"
-  echo WshShell.Run "cmd /c start """" ""http://localhost:3000"" && node server.js", 0, False
+  echo WshShell.Run "cmd /c start """" ""http://localhost:3000"" && node --max-old-space-size=64 server.js", 0, False
 )
 
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^

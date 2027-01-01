@@ -57,6 +57,6 @@ echo ======================================================
 echo.
 
 start "" "http://localhost:3000"
-node server.js
+node --max-old-space-size=64 server.js
 
 if errorlevel 1 pause

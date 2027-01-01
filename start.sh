@@ -45,4 +45,4 @@ echo "💡 Tekan Ctrl + C untuk mematikan server."
 echo "======================================================"
 echo ""
 
-node server.js
+node --max-old-space-size=64 server.js

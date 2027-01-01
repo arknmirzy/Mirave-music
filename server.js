@@ -24,12 +24,13 @@ const searchCache = new Map();    // queryKey -> { data, expiresAt }
 const lyricsCache = new Map();    // trackKey -> { syncedLyrics, plainLyrics }
 const trendingCache = { data: null, expiresAt: 0 };
 
-function setBoundedCache(map, key, value, maxSize = 500) {
+function setBoundedCache(map, key, value, maxSize = 120) {
   if (map.has(key)) map.delete(key);
   map.set(key, value);
-  if (map.size > maxSize) {
+  while (map.size > maxSize) {
     const oldestKey = map.keys().next().value;
     if (oldestKey !== undefined) map.delete(oldestKey);
+    else break;
   }
 }
 
@@ -101,6 +102,15 @@ setInterval(() => {
   const now = Date.now();
   for (const [k, b] of rateBuckets.entries()) {
     if (now > b.resetAt) rateBuckets.delete(k);
+  }
+  for (const [k, v] of streamUrlCache.entries()) {
+    if (v?.expiresAt && now > v.expiresAt) streamUrlCache.delete(k);
+  }
+  for (const [k, v] of searchCache.entries()) {
+    if (v?.expiresAt && now > v.expiresAt) searchCache.delete(k);
+  }
+  for (const [k, v] of hlsAudioCache.entries()) {
+    if (v?.expiresAt && now > v.expiresAt) hlsAudioCache.delete(k);
   }
 }, 60_000).unref();
 
@@ -297,9 +307,9 @@ async function resolveSoundCloudStreamInfo(scId, forceRefresh = false, allowSnip
 
 const hlsAudioCache = new Map(); // scId -> { buffer, mimeType, expiresAt }
 const hlsInFlight = new Map(); // scId -> Promise
-const MAX_HLS_SEGMENTS = 2000;
-const MAX_HLS_BYTES = 80 * 1024 * 1024;
-const MAX_HLS_CACHE_BYTES = 200 * 1024 * 1024;
+const MAX_HLS_SEGMENTS = 1200;
+const MAX_HLS_BYTES = 24 * 1024 * 1024;
+const MAX_HLS_CACHE_BYTES = 16 * 1024 * 1024;
 
 async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
   const now = Date.now();
@@ -381,11 +391,11 @@ async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
     let cachedBytes = fullBuffer.length;
     for (const item of hlsAudioCache.values()) cachedBytes += item.buffer.length;
     for (const [oldKey, item] of hlsAudioCache) {
-      if (hlsAudioCache.size < 15 && cachedBytes <= MAX_HLS_CACHE_BYTES) break;
+      if (hlsAudioCache.size < 2 && cachedBytes <= MAX_HLS_CACHE_BYTES) break;
       hlsAudioCache.delete(oldKey);
       cachedBytes -= item.buffer.length;
     }
-    const entry = { buffer: fullBuffer, mimeType: detectedMime, expiresAt: Date.now() + (15 * 60 * 1000) };
+    const entry = { buffer: fullBuffer, mimeType: detectedMime, expiresAt: Date.now() + (8 * 60 * 1000) };
     hlsAudioCache.set(scId, entry);
     return entry;
   })().finally(() => {
@@ -1050,8 +1060,8 @@ app.get('/api/search', async (req, res) => {
     if (songs && songs.length > 0) {
       setBoundedCache(searchCache, cacheKey, {
         data: songs,
-        expiresAt: now + (30 * 60 * 1000) // 30 min cache
-      }, 300);
+        expiresAt: now + (15 * 60 * 1000) // 15 min cache
+      }, 60);
     }
 
     res.json({ songs });
