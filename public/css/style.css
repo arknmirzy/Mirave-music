@@ -2049,6 +2049,7 @@ body.theme-comic .genre-card-sub {
   width: 0%;
   background: var(--accent-gradient);
   border-radius: var(--radius-full);
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
 }
 
 .progress-handle {
@@ -2061,8 +2062,27 @@ body.theme-comic .genre-card-sub {
   border-radius: 50%;
   background: #ffffff;
   opacity: 0;
-  transition: opacity var(--transition-fast);
+  transition: opacity var(--transition-fast), left 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.progress-bar-container.is-scrubbing .progress-bar-fill,
+.progress-bar-container.is-scrubbing .progress-handle,
+.fs-progress-container.is-scrubbing .fs-progress-fill,
+.fs-progress-container.is-scrubbing .fs-progress-thumb {
+  transition: none !important;
+}
+
+.progress-bar-container.seek-pulse .progress-handle,
+.fs-progress-container.seek-pulse .fs-progress-thumb {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.38);
+}
+
+.progress-bar-container.seek-pulse .progress-bar-fill,
+.fs-progress-container.seek-pulse .fs-progress-fill,
+.zoom-progress-bg.seek-pulse .zoom-progress-fill {
+  filter: brightness(1.25);
 }
 
 .progress-bar-container:hover .progress-handle {
@@ -7862,6 +7882,7 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .apple-zoom-scrubber 
   width: 0%;
   background: rgba(255, 255, 255, 0.88);
   border-radius: 999px;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
 }
 
 .zoom-time-row {

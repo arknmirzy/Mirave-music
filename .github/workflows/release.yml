@@ -19,7 +19,7 @@ jobs:
         run: |
           PKG_NAME="Mirave-Music-${GITHUB_REF_NAME}"
           mkdir -p "dist/${PKG_NAME}"
-          cp -r server.js package.json package-lock.json start.bat start.sh README.md public "dist/${PKG_NAME}/"
+          cp -r server.js package.json package-lock.json start.bat Buat-Shortcut.bat start.sh README.md public "dist/${PKG_NAME}/"
           cd dist
           zip -r "../${PKG_NAME}.zip" "${PKG_NAME}"
 

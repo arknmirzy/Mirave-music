@@ -295,7 +295,10 @@ public class MediaPlaybackService extends Service {
 
         updateLocks();
         updateSessionState();
-        startForegroundCompat(buildNotification());
+        Notification notif = buildNotification();
+        startForegroundCompat(notif);
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.notify(NOTIFICATION_ID, notif);
         return START_NOT_STICKY;
     }
 

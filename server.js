@@ -539,7 +539,7 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const basePool = normalHits.length ? normalHits : scHits;
     const reqLower = `${rawTitle} ${rawArtist}`.toLowerCase();
     const targetDur = Number(hint.durationSec) || 0;
-    const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic|edit|mix|reprod|prod|tiktok|version|ver|club|extended|radio|dub|lofi|lo-fi|synth|guitar|piano|8\s*bit|orchestra|trap|drill|house|techno|amapiano|jersey|brazilian|afro|tribute|acapella|ringtone|loop)\b/i;
+    const variantRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|slowed|reverb|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|instrumental|karaoke|8d|bass\s*boost(?:ed)?|hardstyle|phonk|live|acoustic|edit|mix|reprod|prod|tiktok|version|ver|club|extended|radio|dub|lofi|lo-fi|synth|guitar|piano|8\s*bit|orchestra|trap|drill|house|techno|amapiano|jersey|brazilian|afro|tribute|acapella|ringtone|loop|jedag|jedug|koplo|funkot|breakbeat|horeg|parody|remake)\b/i;
     const wantVariant = variantRe.test(reqLower);
     const artistTokens = cleanArtist.toLowerCase().split(/\s+/).filter(w => w.length >= 2);
     const artistSet = new Set(artistTokens);
@@ -550,8 +550,9 @@ async function resolveViaSoundCloudFallback(videoId, hint = {}) {
     const scoredHits = basePool
       .map(hit => {
         const ht = `${hit.title || ''} ${hit.artist || ''}`.toLowerCase();
+        const tagMeta = `${ht} ${hit._scTags || ''}`.toLowerCase();
         const titleOnly = (hit.title || '').toLowerCase();
-        const isVariant = variantRe.test(ht);
+        const isVariant = variantRe.test(tagMeta);
         let score = 0;
         let titleMatches = 0;
         for (const tok of titleTokens) {
@@ -1001,7 +1002,7 @@ app.get('/api/search', async (req, res) => {
     let songs = [];
 
     if (engine === 'soundcloud') {
-      songs = await searchSoundCloud(query.trim(), 25);
+      songs = (await searchSoundCloud(query.trim(), 25)).map(({ _scTags, ...rest }) => rest);
     } else if (engine === 'ytmusic') {
       songs = await searchYouTubeMusic(query.trim(), query.trim());
       // If YouTube Music returned fewer than 5 songs, supplement with clean music from yt-search
@@ -1023,7 +1024,7 @@ app.get('/api/search', async (req, res) => {
         songs = await searchYouTubeMusic(query.trim(), query.trim());
       }
       if (songs.length < 5) {
-        const scFallback = await searchSoundCloud(query.trim(), 15);
+        const scFallback = (await searchSoundCloud(query.trim(), 15)).map(({ _scTags, ...rest }) => rest);
         const existingIds = new Set(songs.map(s => s.id));
         for (const f of scFallback) {
           if (!existingIds.has(f.id)) {
@@ -1032,6 +1033,18 @@ app.get('/api/search', async (req, res) => {
           }
         }
       }
+    }
+
+    // Demote remixes/edits/covers below originals unless user explicitly searched for them
+    const searchEditRe = /\b(remix|remixed|rmx|dj|mashup|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|remake|instrumental|karaoke|8d|cover|live|acoustic|edit|mix|tiktok|club|phonk|hardstyle|koplo|jedag|jedug|funkot|breakbeat|horeg|lofi|lo-fi)\b/i;
+    if (songs.length > 1 && !searchEditRe.test(query)) {
+      const orig = [];
+      const variants = [];
+      for (const s of songs) {
+        if (searchEditRe.test(`${s.title || ''} ${s.artist || ''}`)) variants.push(s);
+        else orig.push(s);
+      }
+      songs = [...orig, ...variants];
     }
 
     if (songs && songs.length > 0) {
@@ -1212,7 +1225,8 @@ async function searchSoundCloud(query, limit = 25) {
           duration: formatDurationSec(durSec),
           durationSec: durSec,
           thumbnail: thumb,
-          engine: 'soundcloud'
+          engine: 'soundcloud',
+          _scTags: `${t.genre || ''} ${t.tag_list || ''}`.slice(0, 160)
         };
       });
   } catch (err) {
@@ -2045,7 +2059,13 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'i9.ytimg.com',
   'img.youtube.com',
   'yt3.ggpht.com',
+  'yt3.googleusercontent.com',
   'lh3.googleusercontent.com',
+  'lh3.ggpht.com',
+  'i.scdn.co',
+  'mosaic.scdn.co',
+  'image-cdn-ak.spotifycdn.com',
+  'image-cdn-fa.spotifycdn.com',
   'i1.sndcdn.com',
   'a1.sndcdn.com'
 ]);
@@ -2053,6 +2073,8 @@ const ALLOWED_IMAGE_HOSTS = new Set([
 function isAllowedImageHost(hostname = '') {
   const h = hostname.toLowerCase();
   if (ALLOWED_IMAGE_HOSTS.has(h)) return true;
+  if (/^i\d*\.ytimg\.com$/.test(h)) return true;
+  if (/^(?:lh|yt)\d+\.(?:googleusercontent|ggpht)\.com$/.test(h)) return true;
   if (/^is\d+-ssl\.mzstatic\.com$/.test(h)) return true;
   if (/^[a-z0-9-]+\.sndcdn\.com$/.test(h)) return true;
   return false;
@@ -2111,6 +2133,7 @@ app.get('/api/image-proxy', async (req, res) => {
       return res.status(413).json({ error: 'Image too large' });
     }
     res.setHeader('Content-Type', contentType);
+    res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Security-Policy', "default-src 'none'");
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -2204,32 +2227,46 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: 'Internal server error' });
 });
 
-// Start Server on all interfaces (0.0.0.0) when running standalone (skip on Vercel Serverless)
-if (!process.env.VERCEL) {
-  app.listen(PORT, '0.0.0.0', () => {
-    const localIp = getLocalNetworkIp();
-    console.log(`\n======================================================`);
-    console.log(`  MIRAVE - MODERN AD-FREE MUSIC (MOBILE & PC)         `);
-    console.log(`======================================================`);
-    console.log(`  Desktop (PC):  http://localhost:${PORT}`);
-    console.log(`  Mobile (HP):   http://${localIp}:${PORT}`);
-    console.log(`======================================================\n`);
+export function startMiraveServer(listenPort = PORT) {
+  return new Promise((resolve, reject) => {
+    const server = app.listen(listenPort, '0.0.0.0', () => {
+      const addr = server.address();
+      const activePort = typeof addr === 'object' && addr ? addr.port : listenPort;
+      const localIp = getLocalNetworkIp();
+      console.log(`\n======================================================`);
+      console.log(`  MIRAVE - MODERN AD-FREE MUSIC (MOBILE & PC)         `);
+      console.log(`======================================================`);
+      console.log(`  Desktop (PC):  http://localhost:${activePort}`);
+      console.log(`  Mobile (HP):   http://${localIp}:${activePort}`);
+      console.log(`======================================================\n`);
 
-    // Buka browser secara otomatis hanya di lingkungan desktop lokal
-    const isHeadless = Boolean(
-      process.env.RENDER ||
-      process.env.RAILWAY_ENVIRONMENT ||
-      process.env.KOYEB_APP_NAME ||
-      process.env.NO_OPEN ||
-      (process.env.PREFIX || '').includes('com.termux')
-    );
-    if (!isHeadless) {
-      const url = `http://localhost:${PORT}`;
-      const opener = process.platform === 'win32'
-        ? `start "" "${url}"`
-        : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
-      exec(opener, () => {});
-    }
+      // Buka browser secara otomatis hanya di lingkungan desktop lokal
+      const isHeadless = Boolean(
+        process.env.RENDER ||
+        process.env.RAILWAY_ENVIRONMENT ||
+        process.env.KOYEB_APP_NAME ||
+        process.env.NO_OPEN ||
+        process.env.MIRAVE_EMBEDDED ||
+        (process.env.PREFIX || '').includes('com.termux')
+      );
+      if (!isHeadless) {
+        const url = `http://localhost:${activePort}`;
+        const opener = process.platform === 'win32'
+          ? `start "" "${url}"`
+          : (process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`);
+        exec(opener, () => {});
+      }
+      resolve({ server, port: activePort });
+    });
+    server.on('error', (err) => reject(err));
+  });
+}
+
+// Start Server on all interfaces (0.0.0.0) when running standalone (skip on Vercel Serverless or embedded Electron)
+if (!process.env.VERCEL && !process.env.MIRAVE_EMBEDDED) {
+  startMiraveServer(PORT).catch((err) => {
+    console.error('Failed to start server:', err.message);
+    process.exit(1);
   });
 }
 

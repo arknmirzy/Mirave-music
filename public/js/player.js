@@ -264,8 +264,8 @@ class AudioPlayer {
 
       this.audioSource = this.audioCtx.createMediaElementSource(this.audio);
       this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 256;
-      this.analyser.smoothingTimeConstant = 0.8;
+      this.analyser.fftSize = 512;
+      this.analyser.smoothingTimeConstant = 0.72;
 
       // 3-Band Equalizer Filters (lowShelf centered at 95 Hz to avoid 250 Hz mud)
       this.lowFilter = this.audioCtx.createBiquadFilter();
@@ -1126,12 +1126,25 @@ class AudioPlayer {
       document.body.classList.toggle('album-ambient-active', !!this.fxState.ambientBg || isLiquidGlass());
     };
     const resetColors = () => {
+      root.style.removeProperty('--album-cover-blur');
+      document.body.classList.remove('album-cover-light');
+      if (isLiquidGlass()) {
+        const c1 = [72, 78, 92];
+        const c2 = [46, 52, 66];
+        const accent = [165, 178, 200];
+        root.style.setProperty('--album-rgb-1', c1.join(', '));
+        root.style.setProperty('--album-rgb-2', c2.join(', '));
+        root.style.setProperty('--album-accent-rgb', accent.join(', '));
+        [1, 2, 3].forEach((n) => root.style.setProperty(`--album-true-${n}`, (n === 1 ? c1 : n === 2 ? c2 : accent).join(', ')));
+        this.albumColors = { c1, c2, accent };
+        this._hasValidAlbumColors = false;
+        syncActiveClass();
+        return;
+      }
       root.style.removeProperty('--album-rgb-1');
       root.style.removeProperty('--album-rgb-2');
       root.style.removeProperty('--album-accent-rgb');
       [1, 2, 3].forEach((n) => root.style.removeProperty(`--album-true-${n}`));
-      root.style.removeProperty('--album-cover-blur');
-      document.body.classList.remove('album-cover-light');
       this.albumColors = { c1: [255, 255, 255], c2: [200, 200, 215], accent: [255, 255, 255] };
       this._hasValidAlbumColors = false;
       document.body.classList.remove('album-ambient-active');
@@ -1149,8 +1162,10 @@ class AudioPlayer {
     }
     this._lastAmbientThumb = thumbUrl;
     this._hasValidAlbumColors = false;
+    root.style.removeProperty('--album-cover-blur');
 
-    const proxyUrl = thumbUrl.startsWith('http')
+    const alreadyProxied = thumbUrl.includes('/api/image-proxy?');
+    const proxyUrl = (!alreadyProxied && thumbUrl.startsWith('http'))
       ? `${window.API_BASE || ''}/api/image-proxy?url=${encodeURIComponent(thumbUrl)}`
       : thumbUrl;
 
@@ -1295,6 +1310,7 @@ class AudioPlayer {
       this.isPlaying = true;
       document.body.classList.add('music-playing');
       this.updatePlayPauseUI(true);
+      if (this.currentSong) this.updateMediaSessionMetadata(this.currentSong);
 
       if ('mediaSession' in navigator && 'playbackState' in navigator.mediaSession) {
         navigator.mediaSession.playbackState = 'playing';
@@ -1375,6 +1391,19 @@ class AudioPlayer {
       this.onTrackEnded();
     });
 
+    this.audio.addEventListener('loadedmetadata', () => {
+      if (this._deferredSeekSec != null && isFinite(this._deferredSeekSec)) {
+        const target = this._deferredSeekSec;
+        this._deferredSeekSec = null;
+        try {
+          const dur = isFinite(this.audio.duration) ? this.audio.duration : target;
+          this.audio.currentTime = Math.max(0, Math.min(target, dur));
+        } catch {}
+      }
+      if (this.currentSong) this.updateMediaSessionMetadata(this.currentSong);
+      this.onTimeUpdate(true);
+    });
+
     this.audio.addEventListener('playing', () => {
       this.streamRetryCount = 0;
       if (this._streamStallTimer) {
@@ -1384,6 +1413,7 @@ class AudioPlayer {
       if (this.audioCtx?.state === 'suspended') {
         this.audioCtx.resume().catch(() => {});
       }
+      if (this.currentSong) this.updateMediaSessionMetadata(this.currentSong);
       this.prefetchNextStream();
     });
 
@@ -1448,6 +1478,7 @@ class AudioPlayer {
     container.addEventListener('mousedown', (e) => {
       isDragging = true;
       this._isScrubbing = true;
+      container.classList.add('is-scrubbing');
       handleSeek(e);
     });
     window.addEventListener('mousemove', (e) => {
@@ -1457,6 +1488,8 @@ class AudioPlayer {
       if (isDragging) {
         isDragging = false;
         this._isScrubbing = false;
+        container.classList.remove('is-scrubbing');
+        this.onTimeUpdate(true);
       }
     });
 
@@ -1464,6 +1497,7 @@ class AudioPlayer {
     container.addEventListener('touchstart', (e) => {
       isDragging = true;
       this._isScrubbing = true;
+      container.classList.add('is-scrubbing');
       handleSeek(e);
     }, { passive: true });
     window.addEventListener('touchmove', (e) => {
@@ -1473,6 +1507,8 @@ class AudioPlayer {
       if (isDragging) {
         isDragging = false;
         this._isScrubbing = false;
+        container.classList.remove('is-scrubbing');
+        this.onTimeUpdate(true);
       }
     });
   }
@@ -1871,22 +1907,53 @@ class AudioPlayer {
     }
   }
 
+  triggerSeekAnimation() {
+    const targets = [
+      this.dtProgressContainer,
+      this.fsProgressContainer,
+      document.getElementById('zoom-progress-bg')
+    ].filter(Boolean);
+    targets.forEach((el) => {
+      el.classList.remove('seek-pulse');
+      void el.offsetWidth;
+      el.classList.add('seek-pulse');
+    });
+    clearTimeout(this._seekAnimTimer);
+    this._seekAnimTimer = setTimeout(() => {
+      targets.forEach((el) => el.classList.remove('seek-pulse'));
+    }, 340);
+  }
+
   seek(seconds) {
-    let targetSec = seconds;
+    let targetSec = Number(seconds) || 0;
     let effDur = 0;
     if (this._useYtFallback && this._ytPlayer?.seekTo) {
       effDur = (this._ytPlayer.getDuration && this._ytPlayer.getDuration()) || this.currentSong?.durationSec || 999999;
-      targetSec = Math.max(0, Math.min(seconds, effDur));
+      targetSec = Math.max(0, Math.min(targetSec, effDur));
+      this._pendingSeekTarget = targetSec;
+      this._pendingSeekUntil = Date.now() + 1800;
       this._ytPlayer.seekTo(targetSec, true);
+      if (!this._isScrubbing) this.triggerSeekAnimation();
       this.onTimeUpdate(true);
       if (window.lyricsManager) window.lyricsManager.updateTime(targetSec);
     } else if (this.audio) {
-      effDur = this.audio.duration || this.currentSong?.durationSec || 999999;
-      targetSec = Math.max(0, Math.min(seconds, effDur));
-      this.audio.currentTime = targetSec;
-      this.onTimeUpdate();
+      const rawDur = (this.audio.duration && isFinite(this.audio.duration)) ? this.audio.duration : 0;
+      effDur = rawDur || this.currentSong?.durationSec || 999999;
+      targetSec = Math.max(0, Math.min(targetSec, effDur));
+      this._pendingSeekTarget = targetSec;
+      this._pendingSeekUntil = Date.now() + 1800;
+      if (this.audio.readyState === 0) {
+        this._deferredSeekSec = targetSec;
+      } else {
+        this._deferredSeekSec = null;
+        try {
+          this.audio.currentTime = targetSec;
+        } catch {}
+      }
+      if (!this._isScrubbing) this.triggerSeekAnimation();
+      this.onTimeUpdate(true);
       if (window.lyricsManager) {
-        window.lyricsManager.updateTime(this.audio.currentTime);
+        window.lyricsManager.updateTime(targetSec);
       }
     }
     if (window.MiraveMediaBridge?.updateProgress && effDur > 0 && effDur < 999999) {
@@ -1919,8 +1986,15 @@ class AudioPlayer {
 
   onTimeUpdate(force = false) {
     if (this._isScrubbing && !force) return;
-    const cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? (this._ytPlayer.getCurrentTime() || 0) : (this.audio.currentTime || 0);
-    const dur = (this._useYtFallback && this._ytPlayer?.getDuration) ? (this._ytPlayer.getDuration() || this.currentSong?.durationSec || 0) : (this.audio.duration || this.currentSong?.durationSec || 0);
+    let cur = (this._useYtFallback && this._ytPlayer?.getCurrentTime) ? (this._ytPlayer.getCurrentTime() || 0) : (this.audio.currentTime || 0);
+    if (this._pendingSeekUntil && Date.now() < this._pendingSeekUntil) {
+      if (Math.abs(cur - this._pendingSeekTarget) <= 2.5) {
+        this._pendingSeekUntil = 0;
+      } else if (force || (cur < 1.5 && this._pendingSeekTarget > 2)) {
+        cur = this._pendingSeekTarget;
+      }
+    }
+    const dur = (this._useYtFallback && this._ytPlayer?.getDuration) ? (this._ytPlayer.getDuration() || this.currentSong?.durationSec || 0) : ((this.audio.duration && isFinite(this.audio.duration) ? this.audio.duration : 0) || this.currentSong?.durationSec || 0);
     const pct = dur > 0 ? (cur / dur) * 100 : 0;
 
     const curFormatted = this.formatTime(cur);
@@ -2586,23 +2660,39 @@ class AudioPlayer {
     return Boolean(this.audio && !this.audio.paused && !this.audio.ended && this.audio.readyState >= 2 && this.audio.currentTime > 0);
   }
 
+  // Logarithmic perceptual frequency mapping (20Hz-16kHz) so every bar tracks actual musical notes
+  getPerceptualBinValue(dataArray, idx, total) {
+    if (!dataArray || !dataArray.length) return 0;
+    const len = dataArray.length;
+    const maxUsefulBin = Math.max(8, Math.floor(len * 0.72));
+    const minRatio = 1 / maxUsefulBin;
+    const startFrac = Math.pow(minRatio, 1 - idx / Math.max(1, total));
+    const endFrac = Math.pow(minRatio, 1 - (idx + 1) / Math.max(1, total));
+    const startBin = Math.max(0, Math.min(len - 1, Math.floor(startFrac * maxUsefulBin)));
+    const endBin = Math.max(startBin, Math.min(len - 1, Math.floor(endFrac * maxUsefulBin)));
+    let peak = 0;
+    let sum = 0;
+    let count = 0;
+    for (let b = startBin; b <= endBin; b++) {
+      const v = dataArray[b] || 0;
+      if (v > peak) peak = v;
+      sum += v;
+      count++;
+    }
+    return count > 0 ? Math.round(peak * 0.65 + (sum / count) * 0.35) : 0;
+  }
+
   fillIdleSpectrum(arr) {
     if (!arr) return;
     const speed = Math.max(0.5, Number(this.fxState?.speed) || 1.0);
     const t = performance.now() * 0.001 * speed;
-    // Dynamic multi-band synthesis so visualizer & Sound Card stay lively on fallback/suspended streams
-    const beatPhase = (t * 2.15) % 1; // ~129 BPM pulse
-    const kick = Math.pow(Math.max(0, 1 - beatPhase * 2.6), 2.2);
-    const snarePhase = ((t * 2.15) + 0.5) % 1;
-    const snare = Math.pow(Math.max(0, 1 - snarePhase * 3.4), 2.4);
     const len = arr.length;
     for (let i = 0; i < len; i++) {
       const norm = i / Math.max(1, len - 1);
-      const bassEnv = Math.exp(-norm * 5.2) * (95 + 125 * kick);
-      const midEnv = Math.exp(-Math.pow((norm - 0.28) / 0.18, 2)) * (55 + 95 * snare + 35 * Math.sin(t * 4.3 + i * 0.45));
-      const highEnv = Math.exp(-Math.pow((norm - 0.65) / 0.25, 2)) * (30 + 55 * Math.abs(Math.sin(t * 7.8 + i * 0.9)));
-      const ripple = 18 * Math.sin(t * 3.2 + i * 0.35) + 12 * Math.cos(t * 5.7 - i * 0.22);
-      arr[i] = Math.max(8, Math.min(245, Math.round(bassEnv + midEnv + highEnv + ripple)));
+      const env = Math.exp(-norm * 2.8);
+      const wave = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 0.32);
+      const shimmer = 0.5 + 0.5 * Math.cos(t * 1.6 - i * 0.18);
+      arr[i] = Math.max(6, Math.min(145, Math.round(env * (34 + 62 * wave + 24 * shimmer))));
     }
   }
 
@@ -2610,7 +2700,7 @@ class AudioPlayer {
     if (this.visAnimFrame || !this.canvasCtx) return;
     this.resizeCanvas();
 
-    const bufferLength = this.analyser ? this.analyser.frequencyBinCount : 128;
+    const bufferLength = this.analyser ? this.analyser.frequencyBinCount : 256;
     const dataArray = new Uint8Array(bufferLength);
     if (!this.visLerpBars || this.visLerpBars.length !== 48) {
       this.visLerpBars = new Float32Array(48);
@@ -2629,12 +2719,10 @@ class AudioPlayer {
       const actuallyPlaying = this.isAudioActuallyPlaying();
       if (actuallyPlaying) {
         if (this.analyser && !this._useYtFallback) {
-          this.analyser.getByteFrequencyData(dataArray);
-          let hasEnergy = false;
-          for (let k = 0; k < 48; k++) {
-            if (dataArray[k] > 1) { hasEnergy = true; break; }
+          if (this.audioCtx?.state === 'suspended') {
+            this.audioCtx.resume().catch(() => {});
           }
-          if (!hasEnergy) this.fillIdleSpectrum(dataArray);
+          this.analyser.getByteFrequencyData(dataArray);
         } else {
           this.fillIdleSpectrum(dataArray);
         }
@@ -2672,8 +2760,8 @@ class AudioPlayer {
 
       let maxBar = 0;
       for (let i = 0; i < barCount; i++) {
-        const target = this.isPlaying ? (dataArray[i * 2] || 0) : 0;
-        const rate = this.isPlaying ? 0.35 : 0.16;
+        const target = this.isPlaying ? this.getPerceptualBinValue(dataArray, i, barCount) : 0;
+        const rate = this.isPlaying ? 0.38 : 0.16;
         this.visLerpBars[i] += (target - this.visLerpBars[i]) * rate;
         if (this.visLerpBars[i] > maxBar) maxBar = this.visLerpBars[i];
 
@@ -2765,8 +2853,7 @@ class AudioPlayer {
         const bw = (w / bars) * 0.72;
         const gap = (w / bars) * 0.28;
         for (let i = 0; i < bars; i++) {
-          const bin = Math.floor(i * (this.ambientDataArray.length / (bars * 1.15)));
-          const val = this.ambientDataArray[bin] || 0;
+          const val = this.getPerceptualBinValue(this.ambientDataArray, i, bars);
           const bh = Math.max(3, (val / 255) * (h - 10));
           const x = i * (bw + gap) + gap / 2;
           const y = h - bh;
@@ -2817,16 +2904,15 @@ class AudioPlayer {
         ctx.beginPath();
         ctx.moveTo(0, h);
         for (let i = 0; i < points; i++) {
-          const bin = Math.floor(i * (this.ambientDataArray.length / points));
-          const val = this.ambientDataArray[bin] || 0;
+          const val = this.getPerceptualBinValue(this.ambientDataArray, i, points);
           const normY = h - 6 - ((val / 255) * (h - 12));
           const x = i * sliceW;
           if (i === 0) {
             ctx.lineTo(x, normY);
           } else {
             const prevX = (i - 1) * sliceW;
-            const prevBin = Math.floor((i - 1) * (this.ambientDataArray.length / points));
-            const prevY = h - 6 - (((this.ambientDataArray[prevBin] || 0) / 255) * (h - 12));
+            const prevVal = this.getPerceptualBinValue(this.ambientDataArray, i - 1, points);
+            const prevY = h - 6 - ((prevVal / 255) * (h - 12));
             const cpX = (prevX + x) / 2;
             ctx.quadraticCurveTo(cpX, prevY, x, normY);
           }
@@ -2843,16 +2929,15 @@ class AudioPlayer {
         // Draw Glowing Album-Colored Wave Stroke
         ctx.beginPath();
         for (let i = 0; i < points; i++) {
-          const bin = Math.floor(i * (this.ambientDataArray.length / points));
-          const val = this.ambientDataArray[bin] || 0;
+          const val = this.getPerceptualBinValue(this.ambientDataArray, i, points);
           const normY = h - 6 - ((val / 255) * (h - 12));
           const x = i * sliceW;
           if (i === 0) {
             ctx.moveTo(x, normY);
           } else {
             const prevX = (i - 1) * sliceW;
-            const prevBin = Math.floor((i - 1) * (this.ambientDataArray.length / points));
-            const prevY = h - 6 - (((this.ambientDataArray[prevBin] || 0) / 255) * (h - 12));
+            const prevVal = this.getPerceptualBinValue(this.ambientDataArray, i - 1, points);
+            const prevY = h - 6 - ((prevVal / 255) * (h - 12));
             const cpX = (prevX + x) / 2;
             ctx.quadraticCurveTo(cpX, prevY, x, normY);
           }
@@ -2865,8 +2950,7 @@ class AudioPlayer {
         const barSlots = 14;
         const barStep = w / barSlots;
         for (let b = 0; b < barSlots; b++) {
-          const bin = Math.floor(b * (this.ambientDataArray.length / barSlots));
-          const val = this.ambientDataArray[bin] || 0;
+          const val = this.getPerceptualBinValue(this.ambientDataArray, b, barSlots);
           const barH = Math.max(2, (val / 255) * 16);
           ctx.fillStyle = `rgba(${pal.c1Str}, 0.55)`;
           ctx.fillRect(b * barStep + 4, h - barH, barStep - 8, barH);
@@ -2883,12 +2967,13 @@ class AudioPlayer {
       if (this.ambientDataArray) {
         if (actuallyPlaying) {
           if (this.analyser && !this._useYtFallback) {
-            this.analyser.getByteFrequencyData(this.ambientDataArray);
-            let hasEnergy = false;
-            for (let k = 0; k < 48; k++) {
-              if (this.ambientDataArray[k] > 1) { hasEnergy = true; break; }
+            if (this.audioCtx?.state === 'suspended') {
+              this.audioCtx.resume().catch(() => {});
             }
-            if (!hasEnergy) this.fillIdleSpectrum(this.ambientDataArray);
+            if (this.ambientDataArray.length !== this.analyser.frequencyBinCount) {
+              this.ambientDataArray = new Uint8Array(this.analyser.frequencyBinCount);
+            }
+            this.analyser.getByteFrequencyData(this.ambientDataArray);
           } else {
             this.fillIdleSpectrum(this.ambientDataArray);
           }
@@ -3188,7 +3273,7 @@ class AudioPlayer {
     this._scTriedId = song.id;
 
     const words = (t) => String(t || '').toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').match(/[\p{L}\p{N}]+/gu) || [];
-    const variants = (t) => (String(t || '').toLowerCase().match(/slowed|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|reverb|remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|instrumental|karaoke|8d|bass\s*boost|live|acoustic|edit|mix|tiktok|club|house|techno|phonk|hardstyle|amapiano|lofi|lo-fi|piano|guitar|extended|prod/g) || [])
+    const variants = (t) => (String(t || '').toLowerCase().match(/slowed|sped\s*up|speed\s*up|sped|slow|pitch(?:ed)?|nightcore|reverb|remix|remixed|rmx|dj|mashup|bootleg|flip|vip|rework|cover|instrumental|karaoke|8d|bass\s*boost|live|acoustic|edit|mix|tiktok|club|house|techno|phonk|hardstyle|amapiano|lofi|lo-fi|piano|guitar|extended|prod|jedag|jedug|koplo|funkot|breakbeat|horeg|parody|remake|tribute|drill|trap|jersey|brazilian|afro|reprod/g) || [])
       .map((v) => v.replace(/\s+/g, '')).sort().join();
 
     const title = words(song.title);
@@ -3201,12 +3286,15 @@ class AudioPlayer {
       const q = encodeURIComponent(wanted.join(' '));
       const res = await fetch(`${apiBase}/api/search?engine=soundcloud&q=${q}`, { signal: AbortSignal.timeout(8000) });
       const { songs = [] } = await res.json();
+      const targetDur = Number(song.durationSec) || 0;
       const matches = songs.filter((hit) => {
         const have = new Set(words(`${hit.title} ${hit.artist}`));
-        return String(hit.id).startsWith('sc_') && wanted.every((w) => have.has(w));
+        if (!String(hit.id).startsWith('sc_') || !wanted.every((w) => have.has(w))) return false;
+        if (targetDur > 30 && hit.durationSec > 0 && Math.abs(hit.durationSec - targetDur) > 25) return false;
+        return true;
       });
-      const want = variants(song.title);
-      const match = matches.find((hit) => variants(hit.title) === want)
+      const want = variants(`${song.title} ${song.artist}`);
+      const match = matches.find((hit) => variants(`${hit.title} ${hit.artist}`) === want)
         || (want ? matches[0] : null);
       if (!match || this.currentSong?.id !== song.id) return false;
 
@@ -3634,6 +3722,7 @@ document.addEventListener('visibilitychange', () => {
       if (p.audioCtx?.state === 'suspended') {
         p.audioCtx.resume().catch(() => {});
       }
+      if (p.currentSong) p.updateMediaSessionMetadata(p.currentSong);
       if (!p.ambientAnimFrame) p.startAmbientVisualizer();
       if (p.visualizerActive && !p.visAnimFrame) p.startVisualizerLoop();
     }
