@@ -24,10 +24,13 @@ const searchCache = new Map();    // queryKey -> { data, expiresAt }
 const lyricsCache = new Map();    // trackKey -> { syncedLyrics, plainLyrics }
 const trendingCache = { data: null, expiresAt: 0 };
 
+const IS_EMBEDDED = process.env.MIRAVE_EMBEDDED === '1';
+
 function setBoundedCache(map, key, value, maxSize = 120) {
+  const effectiveMax = IS_EMBEDDED ? Math.min(maxSize, 25) : maxSize;
   if (map.has(key)) map.delete(key);
   map.set(key, value);
-  while (map.size > maxSize) {
+  while (map.size > effectiveMax) {
     const oldestKey = map.keys().next().value;
     if (oldestKey !== undefined) map.delete(oldestKey);
     else break;
@@ -309,7 +312,7 @@ const hlsAudioCache = new Map(); // scId -> { buffer, mimeType, expiresAt }
 const hlsInFlight = new Map(); // scId -> Promise
 const MAX_HLS_SEGMENTS = 1200;
 const MAX_HLS_BYTES = 24 * 1024 * 1024;
-const MAX_HLS_CACHE_BYTES = 16 * 1024 * 1024;
+const MAX_HLS_CACHE_BYTES = IS_EMBEDDED ? 4 * 1024 * 1024 : 16 * 1024 * 1024;
 
 async function fetchHlsBuffer(scId, m3u8Url, mimeType) {
   const now = Date.now();

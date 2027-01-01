@@ -9,14 +9,27 @@ const __dirname = path.dirname(__filename);
 process.env.MIRAVE_EMBEDDED = '1';
 process.env.NO_OPEN = '1';
 
-// Low-RAM Chromium & V8 tuning (keeps audio/visualizer smooth while minimizing footprint)
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=64');
+// Low-RAM Chromium & V8 tuning: target < 200 MB total footprint
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('disable-gpu');
+app.commandLine.appendSwitch('disable-gpu-compositing');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=36 --optimize-for-size');
 app.commandLine.appendSwitch('renderer-process-limit', '1');
+app.commandLine.appendSwitch('process-per-site');
 app.commandLine.appendSwitch('disable-site-isolation-trials');
-app.commandLine.appendSwitch('disk-cache-size', String(10 * 1024 * 1024));
-app.commandLine.appendSwitch('media-cache-size', String(10 * 1024 * 1024));
-app.commandLine.appendSwitch('disable-features', 'TranslateUI,SpareRendererForSitePerProcess,BackForwardCache');
-app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-dev-shm-usage');
+app.commandLine.appendSwitch('disk-cache-size', String(1 * 1024 * 1024));
+app.commandLine.appendSwitch('media-cache-size', String(2 * 1024 * 1024));
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-domain-reliability');
+app.commandLine.appendSwitch('disable-sync');
+app.commandLine.appendSwitch('disable-extensions');
+app.commandLine.appendSwitch('disable-default-apps');
+app.commandLine.appendSwitch(
+  'disable-features',
+  'TranslateUI,SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,OptimizationHints,AutofillServerCommunication,CertificateTransparencyComponentUpdater,AudioServiceOutOfProcess'
+);
 
 let mainWindow = null;
 let serverInstance = null;
@@ -66,14 +79,21 @@ function createWindow(port) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
       spellcheck: false,
-      enableWebSQL: false
+      enableWebSQL: false,
+      webgl: false,
+      navigateOnDragDrop: false
     }
   });
 
   mainWindow.setMenuBarVisibility(false);
+  mainWindow.webContents.session.clearCache().catch(() => {});
   mainWindow.loadURL(`http://localhost:${port}`);
+
+  mainWindow.on('minimize', () => {
+    mainWindow?.webContents?.session?.clearCache().catch(() => {});
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) && !url.startsWith(`http://localhost:${port}`)) {

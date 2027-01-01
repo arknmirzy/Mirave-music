@@ -1,0 +1,49 @@
+/* ==========================================================================
+   MIRAVE - LOW-RAM / DESKTOP LITE MODE
+   Disables expensive GPU/compositor effects (backdrop-filter, 3D orbs,
+   infinite decorative keyframes, heavy blur glows) so desktop stays < 200 MB.
+   ========================================================================== */
+
+html.low-ram *,
+html.low-ram *::before,
+html.low-ram *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+html.low-ram .glass-3d-stage,
+html.low-ram .glass-3d-orb,
+html.low-ram .glass-3d-ring,
+html.low-ram .glass-3d-grid {
+  display: none !important;
+  animation: none !important;
+}
+
+html.low-ram .sidebar,
+html.low-ram .topbar,
+html.low-ram .player-bar,
+html.low-ram .right-drawer,
+html.low-ram .modal-box,
+html.low-ram .toast,
+html.low-ram .dropdown-menu,
+html.low-ram .context-menu {
+  background-color: rgba(14, 16, 24, 0.94) !important;
+}
+
+html.low-ram .lyrics-duo-glow,
+html.low-ram [class*="ambient-glow"],
+html.low-ram [class*="bg-blur"] {
+  filter: none !important;
+  animation: none !important;
+}
+
+html.low-ram .lyrics-duo-gif {
+  filter: none !important;
+}
+
+html.low-ram .view-content.active,
+html.low-ram .mirave-reveal {
+  animation: none !important;
+  transition: opacity 0.12s ease !important;
+}

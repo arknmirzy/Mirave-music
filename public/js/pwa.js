@@ -31,8 +31,9 @@ class PWAInstaller {
   }
 
   registerServiceWorker() {
-    if (this.isCapacitor) {
-      // Native APK serves bundled assets locally; unregister any stale SW that could cache old config
+    const isElectron = /Electron/i.test(navigator.userAgent);
+    if (this.isCapacitor || isElectron) {
+      // Native APK & Desktop Electron serve local assets directly; skip SW to save RAM & extra thread
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations()
           .then(regs => regs.forEach(r => r.unregister()))
