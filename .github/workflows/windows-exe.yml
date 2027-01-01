@@ -21,16 +21,55 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare desktop build files & install dependencies
-        working-directory: desktop
-        run: |
-          Copy-Item ..\server.js .\server.js -Force
-          Copy-Item ..\public .\public -Recurse -Force
-          npm install
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
 
-      - name: Build Windows Setup & Portable EXE
-        working-directory: desktop
-        run: npx electron-builder --win nsis portable
+      - name: Generate Windows ICO from icon-512.png
+        shell: pwsh
+        run: |
+          node -e "
+            const fs = require('fs');
+            const png = fs.readFileSync('public/icons/icon-512.png');
+            const hdr = Buffer.alloc(22);
+            hdr.writeUInt16LE(0, 0);
+            hdr.writeUInt16LE(1, 2);
+            hdr.writeUInt16LE(1, 4);
+            hdr.writeUInt8(0, 6);
+            hdr.writeUInt8(0, 7);
+            hdr.writeUInt8(0, 8);
+            hdr.writeUInt8(0, 9);
+            hdr.writeUInt16LE(1, 10);
+            hdr.writeUInt16LE(32, 12);
+            hdr.writeUInt32LE(png.length, 14);
+            hdr.writeUInt32LE(22, 18);
+            fs.writeFileSync('desktop/webview2/app.ico', Buffer.concat([hdr, png]));
+          "
+
+      - name: Build Native WebView2 Host
+        shell: pwsh
+        run: |
+          dotnet publish desktop/webview2/MiraveDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o desktop/dist-app
+
+      - name: Bundle Backend & Assets
+        shell: pwsh
+        run: |
+          Copy-Item (Get-Command node).Source desktop/dist-app/node.exe -Force
+          Copy-Item desktop/webview2/app.ico desktop/dist-app/app.ico -Force
+          Copy-Item server.js desktop/dist-app/server.js -Force
+          Copy-Item package.json desktop/dist-app/package.json -Force
+          Copy-Item public desktop/dist-app/public -Recurse -Force
+          Push-Location desktop/dist-app
+          npm install --omit=dev --no-audit --no-fund
+          Pop-Location
+
+      - name: Build Setup & Portable EXE with NSIS
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/dist-win | Out-Null
+          makensis desktop/installer.nsi
+          makensis desktop/portable.nsi
 
       - name: Upload Windows EXE Artifacts
         uses: actions/upload-artifact@v4

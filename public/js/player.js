@@ -2644,8 +2644,7 @@ class AudioPlayer {
 
   resizeCanvas() {
     if (!this.canvas) return;
-    const isLowRam = document.documentElement.classList.contains('low-ram');
-    const dpr = isLowRam ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.canvas.offsetWidth || this.canvas.parentElement?.clientWidth || 320;
     const h = this.canvas.offsetHeight || this.canvas.parentElement?.clientHeight || 180;
     this.canvas.width = Math.max(1, Math.round(w * dpr));
@@ -2707,13 +2706,7 @@ class AudioPlayer {
       this.visLerpBars = new Float32Array(48);
     }
 
-    let lastFrameAt = 0;
-    const draw = (now = 0) => {
-      if (document.documentElement.classList.contains('low-ram') && now && (now - lastFrameAt) < 42) {
-        this.visAnimFrame = requestAnimationFrame(draw);
-        return;
-      }
-      lastFrameAt = now;
+    const draw = () => {
       if (document.body.classList.contains('panel-animating')) {
         this.visAnimFrame = requestAnimationFrame(draw);
         return;
