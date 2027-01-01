@@ -2275,8 +2275,8 @@ export function startMiraveServer(listenPort = PORT) {
   });
 }
 
-// Start Server on all interfaces (0.0.0.0) when running standalone (skip on Vercel Serverless or embedded Electron)
-if (!process.env.VERCEL && !process.env.MIRAVE_EMBEDDED) {
+// Start Server on all interfaces (0.0.0.0) when running standalone or with MIRAVE_AUTO_START=1 (skip on Vercel or Electron import)
+if (!process.env.VERCEL && (!process.env.MIRAVE_EMBEDDED || process.env.MIRAVE_AUTO_START === '1')) {
   startMiraveServer(PORT).catch((err) => {
     console.error('Failed to start server:', err.message);
     process.exit(1);

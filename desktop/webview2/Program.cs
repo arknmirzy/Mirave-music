@@ -97,6 +97,7 @@ internal static class Program
             RedirectStandardError = false
         };
         psi.Environment["MIRAVE_EMBEDDED"] = "1";
+        psi.Environment["MIRAVE_AUTO_START"] = "1";
         psi.Environment["NO_OPEN"] = "1";
         psi.Environment["PORT"] = port.ToString();
 
