@@ -89,7 +89,7 @@ internal static class Program
         var psi = new ProcessStartInfo
         {
             FileName = nodeExe,
-            Arguments = $"--max-old-space-size=36 --optimize-for-size \"{serverJs}\"",
+            Arguments = $"--max-old-space-size=128 \"{serverJs}\"",
             WorkingDirectory = workDir,
             UseShellExecute = false,
             CreateNoWindow = true,
