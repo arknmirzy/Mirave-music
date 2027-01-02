@@ -8092,3 +8092,67 @@ body.apple-zoom-open #right-drawer.right-drawer.apple-zoom .lyric-line.active {
     transition: none !important;
   }
 }
+
+/* Auto-Update Notification Banner (Desktop, Local & APK) */
+.mirave-update-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 106px;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(380px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(18, 20, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px);
+  color: #f4f6fb;
+}
+.mirave-update-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mirave-update-info strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.mirave-update-info span {
+  font-size: 12px;
+  color: rgba(244, 246, 251, 0.72);
+}
+.mirave-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.mirave-update-btn {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f6fb;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mirave-update-btn.primary {
+  background: var(--accent, #ffffff);
+  color: #090b10;
+  border-color: transparent;
+}
+@media (max-width: 768px) {
+  .mirave-update-banner {
+    right: 12px;
+    left: 12px;
+    bottom: 136px;
+    max-width: none;
+    justify-content: space-between;
+  }
+}

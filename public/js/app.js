@@ -55,6 +55,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 6. Smooth 60fps Scroll Reveal (PC, Web & Mobile/APK)
   initScrollReveal();
+
+  // 7. Auto-update notification (all platforms except Vercel web)
+  setTimeout(checkAppUpdate, 3000);
 });
 
 function initScrollReveal() {
@@ -421,3 +424,105 @@ window.refreshHomeIfStale = () => {
     loadForYouAlbum();
   }
 };
+
+function parseSemver(verStr) {
+  const clean = String(verStr || '').trim().replace(/^v/i, '').split(/[-+]/)[0];
+  if (!/^\d+(?:\.\d+){0,2}$/.test(clean)) return null;
+  const parts = clean.split('.').map(n => parseInt(n, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  return parts;
+}
+
+function compareSemver(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] > b[i]) return 1;
+    if (a[i] < b[i]) return -1;
+  }
+  return 0;
+}
+
+async function checkAppUpdate() {
+  try {
+    const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
+    const isVercelWeb = !isCapacitor && window.location.hostname.endsWith('.vercel.app');
+    if (isVercelWeb) return;
+
+    const localVer = parseSemver(window.MIRAVE_VERSION || '3.0.0');
+    if (!localVer) return;
+
+    const res = await fetch('https://api.github.com/repos/arknmirzy/Mirave-music/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) return;
+    const rel = await res.json();
+    const tag = String(rel?.tag_name || '').trim();
+    const remoteVer = parseSemver(tag);
+    if (!remoteVer) return;
+
+    // Ignore date-based tags (e.g. v2027.x) when comparing against standard semver
+    if (remoteVer[0] >= 2000 && localVer[0] < 2000) return;
+    if (compareSemver(remoteVer, localVer) <= 0) return;
+    if (sessionStorage.getItem('mirave_update_dismissed') === tag) return;
+
+    const isAndroid = isCapacitor || /android/i.test(navigator.userAgent);
+    const isWindows = /windows/i.test(navigator.userAgent);
+    const assets = Array.isArray(rel.assets) ? rel.assets : [];
+    let downloadUrl = rel.html_url || 'https://github.com/arknmirzy/Mirave-music/releases/latest';
+    if (isAndroid) {
+      const apk = assets.find(a => /\.apk$/i.test(a.name || ''));
+      if (apk?.browser_download_url) downloadUrl = apk.browser_download_url;
+    } else if (isWindows) {
+      const exe = assets.find(a => /setup\.exe$/i.test(a.name || '')) || assets.find(a => /\.exe$/i.test(a.name || ''));
+      if (exe?.browser_download_url) downloadUrl = exe.browser_download_url;
+    }
+
+    showUpdateBanner(tag, downloadUrl);
+  } catch {
+    // Silent fail when offline or rate-limited
+  }
+}
+
+function showUpdateBanner(tag, downloadUrl) {
+  if (document.getElementById('mirave-update-banner')) return;
+  const isEn = window.i18n?.getLang?.() === 'en';
+  const banner = document.createElement('div');
+  banner.id = 'mirave-update-banner';
+  banner.className = 'mirave-update-banner';
+
+  const info = document.createElement('div');
+  info.className = 'mirave-update-info';
+
+  const title = document.createElement('strong');
+  title.textContent = isEn ? `Update Available (${tag})` : `Pembaruan Tersedia (${tag})`;
+
+  const desc = document.createElement('span');
+  desc.textContent = isEn
+    ? 'A newer version of Mirave Music is ready.'
+    : 'Versi terbaru Mirave Music sudah tersedia.';
+
+  info.append(title, desc);
+
+  const actions = document.createElement('div');
+  actions.className = 'mirave-update-actions';
+
+  const btnUpdate = document.createElement('a');
+  btnUpdate.className = 'mirave-update-btn primary';
+  btnUpdate.href = downloadUrl;
+  btnUpdate.target = '_blank';
+  btnUpdate.rel = 'noopener noreferrer';
+  btnUpdate.textContent = isEn ? 'Download' : 'Unduh';
+
+  const btnLater = document.createElement('button');
+  btnLater.type = 'button';
+  btnLater.className = 'mirave-update-btn';
+  btnLater.textContent = isEn ? 'Later' : 'Nanti';
+  btnLater.addEventListener('click', () => {
+    sessionStorage.setItem('mirave_update_dismissed', tag);
+    banner.remove();
+  });
+
+  actions.append(btnUpdate, btnLater);
+  banner.append(info, actions);
+  document.body.appendChild(banner);
+}

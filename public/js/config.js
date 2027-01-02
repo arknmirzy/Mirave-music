@@ -5,6 +5,7 @@
  * or a custom server URL saved in localStorage ('mirave_api_base').
  */
 (function initApiBase() {
+  window.MIRAVE_VERSION = '3.0.0';
   const isCapacitor = Boolean(window.Capacitor?.isNativePlatform?.() || window.location.protocol === 'capacitor:');
   // Penanda untuk gaya khusus aplikasi Android
   if (isCapacitor) document.documentElement.classList.add('is-apk');
