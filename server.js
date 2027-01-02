@@ -821,7 +821,7 @@ app.get('/api/stream', async (req, res) => {
 
     let streamResponse = await fetchWithHeaderTimeout(cached.url, {
       headers: fetchHeaders,
-    }, 4000);
+    }, 8000);
 
     // If cached URL expired or blocked (e.g. 403 from Vercel IP), fall back to SoundCloud
     if (!streamResponse.ok && streamResponse.status !== 206) {
@@ -834,7 +834,7 @@ app.get('/api/stream', async (req, res) => {
         cached = scFallback;
         streamResponse = await fetchWithHeaderTimeout(cached.url, {
           headers: fetchHeaders,
-        }, 4000);
+        }, 8000);
       }
     }
 

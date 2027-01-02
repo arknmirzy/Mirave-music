@@ -194,7 +194,7 @@ internal static class Program
                 "WebView2"
             );
             var options = new CoreWebView2EnvironmentOptions(
-                "--disk-cache-size=2097152 --media-cache-size=2097152 --disable-background-networking"
+                "--disk-cache-size=2097152 --media-cache-size=2097152"
             );
             var env = await CoreWebView2Environment.CreateAsync(null, userDataDir, options);
             await _webView.EnsureCoreWebView2Async(env);
@@ -214,7 +214,7 @@ internal static class Program
                 }
             };
 
-            _webView.Source = new Uri($"http://127.0.0.1:{_port}");
+            _webView.Source = new Uri($"http://localhost:{_port}");
         }
     }
 }

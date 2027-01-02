@@ -1441,7 +1441,7 @@ class AudioPlayer {
       }
       if (this.streamRetryCount === 1) {
         this.streamRetryCount = 2;
-        this.startYtFallback(this.currentSong);
+        this.startYtFallback(this.currentSong, { trySoundCloud: true });
         return;
       }
 
@@ -3421,7 +3421,13 @@ class AudioPlayer {
           height: '200',
           width: '200',
           videoId,
-          playerVars: { autoplay: 1, controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
+          playerVars: {
+            autoplay: 1,
+            controls: 0,
+            playsinline: 1,
+            rel: 0,
+            ...(window.location.protocol.startsWith('http') ? { origin: window.location.origin } : {})
+          },
           events: {
             onReady: (ev) => {
               if (this._useYtFallback && this.currentSong?.id === song.id) {
