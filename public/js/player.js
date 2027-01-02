@@ -3164,7 +3164,7 @@ class AudioPlayer {
           const names = {
             flat: 'NATURAL',
             bass: 'BASS BOOST',
-            vocal: 'VOKAL JERNIH',
+            vocal: window.i18n?.tr ? window.i18n.tr('VOKAL JERNIH', 'VOCAL CLARITY') : 'VOKAL JERNIH',
             treble: 'TREBLE BRIGHT'
           };
           statusLabel.textContent = names[preset] || preset.toUpperCase();
